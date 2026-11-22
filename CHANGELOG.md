@@ -3,6 +3,12 @@
 Notable changes per release. Releases before 0.2.1 are recorded in the git
 history and their tags.
 
+## Unreleased
+
+### Fixed
+
+- **Saving with an unreachable server no longer makes you wait.** When the phone is online but the server is slow or not answering (load, DNS trouble), a change is now kept on the device after about three seconds and syncs once the server is back, instead of waiting out the full timeout. Moving an event to another calendar while offline no longer waits on the server either (#28).
+
 ## 0.14.0 — 2026-11-22
 
 Calino 0.14.0 lets you style events by category and sync those styles between devices, pick any colour, and take a one-minute tour of the gestures. It also adds search commands, keyboard shortcuts, journal tags and a much wider quick add, and fixes how shared calendars, `tel:` contacts, attendees and offline saves behave.

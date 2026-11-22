@@ -61,6 +61,8 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.TimeoutCancellationException
+import kotlinx.coroutines.withTimeout
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -1520,13 +1522,19 @@ class CalDavRepository(
             WriteResult.Rejected(planResult.message)
         }
 
-        var destinationOutcome = attemptWrite(destination.calendar.url) {
-            putMoveDestination(
-                destination = destination,
-                href = plan.destination.href,
-                uid = plan.uid,
-                body = plan.destination.payload,
-            )
+        var destinationOutcome = if (networkAvailable()) {
+            attemptInteractiveWrite(destination.calendar.url) {
+                putMoveDestination(
+                    destination = destination,
+                    href = plan.destination.href,
+                    uid = plan.uid,
+                    body = plan.destination.payload,
+                )
+            }
+        } else {
+            // Offline: nothing to wait for. The planned move goes straight to
+            // the queue, destination first, as it would after a failed PUT.
+            Result.failure(OfflineWriteException())
         }
         val destinationError = destinationOutcome.exceptionOrNull()
         if (destinationError != null) {
@@ -2871,7 +2879,7 @@ class CalDavRepository(
                 preparedBaseData = cachedCalendarBase(source, it)
             }
         var outcome: Result<WrittenCalendarResource> = if (networkAvailable()) {
-            attemptWrite(source.calendar.url) {
+            attemptInteractiveWrite(source.calendar.url) {
                 writer.putPrepared(source.calendar, source.credentials, prepareWrite())
             }
         } else {
@@ -3150,7 +3158,7 @@ class CalDavRepository(
         val resourceHref = resourceHref(source.calendar.url, href, uid)
         val cached = withContext(ioDispatcher) { cache.loadResource(source.calendar.url, resourceHref) }
         var expectedEtag = normalizeEtag(etag) ?: cached?.etag
-        var outcome = attemptWrite(source.calendar.url) {
+        var outcome = attemptInteractiveWrite(source.calendar.url) {
             writer.delete(
                 calendar = source.calendar,
                 credentials = source.credentials,
@@ -3286,7 +3294,7 @@ class CalDavRepository(
                 preparedBaseData = cachedCardBase(source, it)
             }
         var outcome: Result<CardResource> = if (networkAvailable()) {
-            attemptWrite(source.addressBook.url) {
+            attemptInteractiveWrite(source.addressBook.url) {
                 cardWriter.putPrepared(source.addressBook, source.credentials, prepareWrite())
             }
         } else {
@@ -3417,7 +3425,7 @@ class CalDavRepository(
         val href = contact.href
             ?: return WriteResult.Rejected(WriteRejectionCode.CONTACT_NO_SERVER_RESOURCE_URL)
         var expectedEtag = contact.etag
-        var outcome = attemptWrite(source.addressBook.url) {
+        var outcome = attemptInteractiveWrite(source.addressBook.url) {
             cardWriter.delete(source.addressBook, source.credentials, href, expectedEtag)
         }
         var error = outcome.exceptionOrNull()
@@ -4732,14 +4740,43 @@ class CalDavRepository(
             dav?.code == CalDavErrorCode.NotFound || dav?.code == CalDavErrorCode.Gone
     }
 
-    private suspend fun <T> attemptWrite(url: String, operation: suspend () -> T): Result<T> =
+    /**
+     * The first attempt of a write the person is waiting on.
+     *
+     * A server that is slow or unreachable while the device itself is online
+     * (load, DNS) would otherwise hold the save for the transport's full
+     * timeout. Past [InteractiveWriteBudgetMillis] the attempt is abandoned and
+     * the write goes to the durable queue like any other transport failure; the
+     * queue's replay already copes with a request that did land after all (a
+     * CREATE verifies by GET after 412, an UPDATE rebases).
+     */
+    private suspend fun <T> attemptInteractiveWrite(url: String, operation: suspend () -> T): Result<T> =
+        attemptWrite(url, InteractiveWriteBudgetMillis, operation)
+
+    private suspend fun <T> attemptWrite(
+        url: String,
+        budgetMillis: Long? = null,
+        operation: suspend () -> T,
+    ): Result<T> =
         try {
             ensureAccountSyncCurrent()
             val value = withContext(ioDispatcher) {
                 ensureAccountSyncCurrent()
                 writeMutex.withLock {
                     ensureAccountSyncCurrent()
-                    operation()
+                    if (budgetMillis == null) {
+                        operation()
+                    } else {
+                        try {
+                            withTimeout(budgetMillis) { operation() }
+                        } catch (expired: TimeoutCancellationException) {
+                            throw CalDavException(
+                                CalDavErrorCode.Timeout,
+                                "The server did not answer in time; the change is saved here and syncs later.",
+                                expired,
+                            )
+                        }
+                    }
                 }
             }
             ensureAccountSyncCurrent()
@@ -4918,6 +4955,9 @@ class CalDavRepository(
     }
 
     companion object {
+        /** How long a save waits for the server before the queue takes it. */
+        private const val InteractiveWriteBudgetMillis = 3_000L
+
         /**
          * Months either side of today to request.
          *

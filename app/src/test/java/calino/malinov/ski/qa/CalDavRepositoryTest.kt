@@ -680,6 +680,54 @@ END:VCALENDAR
         )
     }
 
+    /**
+     * Issue #28, follow-up: the device is online but the server does not answer
+     * (load, DNS). The save must not wait out the transport's 15 s timeouts; past
+     * a short budget the write is queued and shown, as when offline.
+     */
+    @Test
+    fun `a save to a server that does not answer is queued within the budget`() = runBlocking {
+        val queueFile = java.io.File.createTempFile("calino-slow-queue", ".json").also { it.deleteOnExit() }
+        val store = FilePendingChangeStore(queueFile)
+        val repository = repository(FakeCache(), pendingStore = store)
+        // A PUT that never gets an answer until the test lets go of it.
+        val release = CountDownLatch(1)
+        server.dispatcher = object : okhttp3.mockwebserver.Dispatcher() {
+            override fun dispatch(request: okhttp3.mockwebserver.RecordedRequest): MockResponse {
+                if (request.method == "PUT") {
+                    release.await(60, TimeUnit.SECONDS)
+                    return MockResponse().setResponseCode(201)
+                }
+                val body = request.body.readUtf8()
+                return when {
+                    body.contains("VTODO") -> multiStatus(CalDavFixtures.Todos)
+                    body.contains("VJOURNAL") -> multiStatus(CalDavFixtures.Journals)
+                    else -> multiStatus(CalDavFixtures.Recurring)
+                }
+            }
+        }
+        repository.setSources(listOf(source(calendar("/dav.php/calendars/test-user/mail_events/"))))
+        repository.awaitSync()
+
+        val started = System.nanoTime()
+        val saved = try {
+            repository.addTask(NewTask("Slow server task", LocalDate.of(2026, 9, 8)))
+        } finally {
+            release.countDown()
+        }
+        val elapsedSeconds = (System.nanoTime() - started) / 1_000_000_000.0
+
+        assertTrue("write result: $saved", saved is WriteResult.Queued)
+        assertTrue("the save waited ${elapsedSeconds}s for a silent server", elapsedSeconds < 8.0)
+        val created = store.snapshot().filter { it.type == PendingChangeType.CREATE && it.component == "VTODO" }
+        assertEquals("one queued task create", 1, created.size)
+        assertEquals(
+            "the entry is visible locally",
+            "Slow server task",
+            repository.tasks().first { it.title == "Slow server task" }.title,
+        )
+    }
+
     @Test
     fun `a split made offline queues the new series before the old one`() = runBlocking {
         val queueFile = java.io.File.createTempFile("calino-split-queue", ".json").also { it.deleteOnExit() }
