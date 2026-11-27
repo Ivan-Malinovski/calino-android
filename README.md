@@ -8,30 +8,38 @@ It is written in Kotlin and Jetpack Compose and is the Android sister project to
 
 <table>
   <tr>
-    <td><img src="docs/screenshots/phone-month.png" alt="Month view pulled open above the day's agenda" width="200"></td>
-    <td><img src="docs/screenshots/phone-range.png" alt="Three-day range view" width="200"></td>
-    <td><img src="docs/screenshots/phone-event.png" alt="An event sheet open over the range view" width="200"></td>
-    <td><img src="docs/screenshots/phone-menu.png" alt="The add pill opened into its navigation menu" width="200"></td>
+    <td><img src="docs/screenshots/phone-month-2026-11.png" alt="Month view pulled open above the day's agenda" width="200"></td>
+    <td><img src="docs/screenshots/phone-menu-2026-11.png" alt="The view menu opened from the bottom pill" width="200"></td>
+    <td><img src="docs/screenshots/phone-dock-2026-11.png" alt="Three-day range view with the docked view bar at the bottom" width="200"></td>
+    <td><img src="docs/screenshots/phone-event-2026-11.png" alt="An event sheet open over the range view" width="200"></td>
   </tr>
   <tr>
-    <td><img src="docs/screenshots/phone-tasks.png" alt="Tasks grouped into overdue, today, this week and later" width="200"></td>
-    <td><img src="docs/screenshots/phone-journal.png" alt="Journal entries" width="200"></td>
-    <td><img src="docs/screenshots/phone-drawer.png" alt="Navigation drawer with views and calendars" width="200"></td>
-    <td><img src="docs/screenshots/phone-settings.png" alt="Settings" width="200"></td>
+    <td><img src="docs/screenshots/phone-tasks-2026-11.png" alt="Tasks grouped into overdue, today and this week" width="200"></td>
+    <td><img src="docs/screenshots/phone-journal-2026-11.png" alt="Journal entries" width="200"></td>
+    <td><img src="docs/screenshots/phone-drawer-2026-11.png" alt="Navigation drawer with views and calendars" width="200"></td>
+    <td><img src="docs/screenshots/phone-year-2026-11.png" alt="Year view shading each day by how busy it is" width="200"></td>
   </tr>
 </table>
 
-<sub>Screenshots use the built-in May 2026 sample data on the API 36 emulator; no real account data.</sub>
+<table>
+  <tr>
+    <td><img src="docs/screenshots/tablet-month-2026-11.png" alt="Tablet layout: the month grid beside the selected day's events and tasks" width="440"></td>
+    <td><img src="docs/screenshots/fold-tasks-2026-11.png" alt="Unfolded foldable layout: the task list beside the selected task" width="364"></td>
+  </tr>
+</table>
+
+<sub>Screenshots use the built-in May 2026 sample data on the API 36 emulator; no real account data. The tablet and foldable shots are the emulator set to those display sizes.</sub>
 
 ## Highlights
 
-- **One calendar that zooms.** Pull the week strip down into a month, pull again for detail, or switch between agenda, 1/3/7-day range and month views. Paging and zoom follow your finger.
+- **One calendar that zooms.** Pull the week strip down into a month, pull again for detail, or switch between agenda, 1/3/7-day range, month and year views. Paging and zoom follow your finger.
+- **Two bottom bars.** Tap the view icon on the bottom pill, or swipe up from the pill, for a menu of views and search. Press and hold the icon to swap the compact pill for a docked bar with an icon for each view and an add button; hold again to switch back.
 - **Events, tasks and journals.** Recurrence (with this / this-and-following / all edits), reminders, attendees, categories, travel time, priorities and completion, all stored as standard iCalendar.
 - **Contacts** through CardDAV or JMAP, including birthday and anniversary reminders.
 - **Reminders that arrive**: exact alarms with event and task actions, and a clear explanation in-app when Android is holding them back.
 - **Home-screen widgets** for agenda, calendar card and tasks, backed by the same cache as the app.
 - **Fits into Android**: calendar intents, `.ics` import and sharing, map links, launcher shortcuts, optional device-calendar import, and opt-in phone search and assistant access (both off by default, and they never write without you).
-- **Phones, tablets, landscape and foldables**, with split-pane layouts on large screens.
+- **Phones, tablets, landscape and foldables.** On a wide landscape screen, such as a tablet or an unfolded foldable, panes sit side by side: Month and Agenda beside the selected day, and the task list beside the selected task.
 - **Optional AI Photo Import**: turn a photo of a poster or ticket into an event using the provider and key you choose. Nothing is sent unless you use it.
 - **Experimental Wear OS companion** with agenda, tasks, a Tile and a complication, synced locally from the phone.
 
