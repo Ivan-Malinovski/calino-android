@@ -72,6 +72,7 @@ class CalDavAccountStore(
             calendars = calendars,
             addressBooks = addressBooks,
             protocol = form.protocol,
+            clientCertificateAlias = form.clientCertificateAlias,
         )
         update { existing ->
             val without = existing.filterNot { it.id == account.id }
@@ -131,6 +132,14 @@ class CalDavAccountStore(
             accounts.map { account ->
                 if (account.id != accountId || account.protocol == protocol) account
                 else account.copy(protocol = protocol, calendars = emptyList(), addressBooks = account.addressBooks)
+            }
+        }
+    }
+
+    fun setClientCertificate(accountId: String, alias: String?) {
+        update { accounts ->
+            accounts.map { account ->
+                if (account.id == accountId) account.copy(clientCertificateAlias = alias) else account
             }
         }
     }

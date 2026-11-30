@@ -3,14 +3,20 @@ package calino.malinov.ski.data.caldav
 import java.util.Base64
 
 /**
- * Basic-auth credentials for one account.
+ * What one account signs in with: Basic auth and, for a server behind mutual
+ * TLS, the alias of a certificate installed on the device.
  *
  * The header is built over UTF-8 bytes per RFC 7617. This is deliberate: the
  * Calino web app had to bypass its DAV library's built-in Basic support because
  * that library encoded Latin-1 and threw outright on any character above
  * U+00FF, which quietly locked out every non-ASCII password.
  */
-data class DavCredentials(val username: String, val password: String) {
+data class DavCredentials(
+    val username: String,
+    val password: String,
+    /** Names a certificate in Android's credential storage; not a secret. */
+    val clientCertificateAlias: String? = null,
+) {
 
     fun basicAuthHeader(): String {
         val raw = "$username:$password".toByteArray(Charsets.UTF_8)

@@ -4,6 +4,7 @@ import android.content.Context
 import android.content.SharedPreferences
 import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
+import calino.malinov.ski.data.model.CalDavAccount
 import java.security.KeyStore
 import java.util.Base64
 import javax.crypto.Cipher
@@ -22,6 +23,14 @@ interface CredentialStore {
     fun load(accountId: String): DavCredentials?
     fun clear(accountId: String)
 }
+
+/**
+ * The stored login for [account], naming the certificate that account presents.
+ * The store keeps the password only; the alias belongs to the account, so read
+ * credentials through here for anything that goes to the server.
+ */
+fun CredentialStore.loadFor(account: CalDavAccount): DavCredentials? =
+    load(account.id)?.copy(clientCertificateAlias = account.clientCertificateAlias)
 
 /** In-memory, for tests and for the no-account case. */
 class InMemoryCredentialStore : CredentialStore {

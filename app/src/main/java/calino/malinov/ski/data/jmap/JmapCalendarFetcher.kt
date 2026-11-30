@@ -58,7 +58,8 @@ class JmapClientProvider(private val http: DavHttp = DavHttp()) {
     /** The client for the origin of [url]; connects on first use. */
     suspend fun client(url: String, credentials: DavCredentials): JmapClient {
         val origin = serverOrigin(url)
-        val key = "$origin\u0000${credentials.username}\u0000${credentials.password}"
+        val key = "$origin\u0000${credentials.username}\u0000${credentials.password}" +
+            "\u0000${credentials.clientCertificateAlias.orEmpty()}"
         clients[key]?.let { return it }
         return lock.withLock {
             clients[key] ?: JmapClient(origin, credentials, http).also {

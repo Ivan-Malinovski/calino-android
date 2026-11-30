@@ -1,9 +1,12 @@
 package calino.malinov.ski.data.caldav
 
 import java.io.IOException
+import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.TimeUnit
 import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
+import javax.net.ssl.SSLException
+import javax.net.ssl.X509TrustManager
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
@@ -24,8 +27,15 @@ import okhttp3.Response
  * rejects the verbs this needs: `PROPFIND` and `REPORT` both raise
  * `ProtocolException`. The Calino web app hit the same wall and carries an
  * Android OkHttp plugin for exactly this reason.
+ *
+ * A TLS client certificate travels with [DavCredentials]: only a request made
+ * with an account's credentials can present that account's certificate.
  */
-class DavHttp(client: OkHttpClient? = null) {
+class DavHttp(
+    client: OkHttpClient? = null,
+    private val clientCertificates: ClientCertificateSource? = null,
+    private val serverTrust: () -> X509TrustManager = ::platformTrustManager,
+) {
 
     private val client: OkHttpClient = (client ?: OkHttpClient.Builder()
         .connectTimeout(TimeoutSeconds, TimeUnit.SECONDS)
@@ -38,6 +48,15 @@ class DavHttp(client: OkHttpClient? = null) {
         .followRedirects(false)
         .followSslRedirects(false)
         .build()
+
+    private val certificateClients = ConcurrentHashMap<String, OkHttpClient>()
+
+    /**
+     * Reads every client certificate again on next use. A renewed certificate
+     * can keep its alias. Connections made with the old one are never reused,
+     * because the next client has its own socket factory.
+     */
+    fun forgetClientCertificates() = certificateClients.clear()
 
     suspend fun request(
         method: String,
@@ -53,8 +72,14 @@ class DavHttp(client: OkHttpClient? = null) {
         credentials?.let { builder.header("Authorization", it.basicAuthHeader()) }
         val initial = builder.build()
         var current = initial
+        val transport = clientFor(credentials)
         for (redirectCount in 0..MaxRedirects) {
-            val response = client.newCall(current).await()
+            val response = try {
+                transport.newCall(current).await()
+            } catch (error: SSLException) {
+                forgetAfterFailure(credentials)
+                throw error
+            }
             val location = response.header("Location")
             val nextUrl = location?.let(current.url::resolve)
             if (response.status !in RedirectStatuses || nextUrl == null) return response
@@ -136,7 +161,8 @@ class DavHttp(client: OkHttpClient? = null) {
         val builder = Request.Builder().url(url).get()
         headers.forEach { (name, value) -> builder.header(name, value) }
         credentials?.let { builder.header("Authorization", it.basicAuthHeader()) }
-        val call = client.newBuilder().readTimeout(0, TimeUnit.MILLISECONDS).build().newCall(builder.build())
+        val call = clientFor(credentials).newBuilder().readTimeout(0, TimeUnit.MILLISECONDS).build()
+            .newCall(builder.build())
         return withContext(Dispatchers.IO) {
             suspendCancellableCoroutine { continuation ->
                 continuation.invokeOnCancellation { runCatching { call.cancel() } }
@@ -145,10 +171,34 @@ class DavHttp(client: OkHttpClient? = null) {
                     if (continuation.isActive) continuation.resume(DavStream(call, response))
                     else response.close()
                 } catch (error: IOException) {
+                    if (error is SSLException) forgetAfterFailure(credentials)
                     if (continuation.isActive) continuation.resumeWithException(error)
                 }
             }
         }
+    }
+
+    /**
+     * The transport for one set of credentials. An account that names a
+     * certificate is never contacted without it: a certificate that cannot be
+     * read fails the request instead.
+     */
+    private suspend fun clientFor(credentials: DavCredentials?): OkHttpClient {
+        val alias = credentials?.clientCertificateAlias ?: return client
+        certificateClients[alias]?.let { return it }
+        return withContext(Dispatchers.IO) {
+            val certificate = clientCertificates?.load(alias) ?: throw CalDavException(
+                CalDavErrorCode.Tls,
+                "The client certificate \"$alias\" could not be read. Choose it again.",
+            )
+            val created = client.presenting(certificate, serverTrust())
+            certificateClients.putIfAbsent(alias, created) ?: created
+        }
+    }
+
+    /** The certificate may have changed underneath a failed handshake, so the next attempt reads it again. */
+    private fun forgetAfterFailure(credentials: DavCredentials?) {
+        credentials?.clientCertificateAlias?.let(certificateClients::remove)
     }
 
     private suspend fun Call.await(): DavResponse = suspendCancellableCoroutine { continuation ->

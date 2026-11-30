@@ -401,6 +401,12 @@ Last successful sync: %2$s</string>
     <string name="set_search_terms_ai_photo_import">provider API key model</string>
     <string name="set_search_terms_advanced_motion">animation container transform</string>
     <string name="set_connection">Connection</string>
+    <string name="set_client_certificate">Client certificate</string>
+    <string name="set_client_certificate_none">None. Choose one if your server requires a client certificate (mutual TLS). Install it first in Android’s settings.</string>
+    <string name="set_client_certificate_chosen">%1$s · sent only to this account’s server.</string>
+    <string name="set_choose_certificate">Choose certificate</string>
+    <string name="set_change_certificate">Change certificate</string>
+    <string name="set_remove_certificate">Remove certificate</string>
     <string name="set_connected_over_jmap">Connected over JMAP</string>
     <string name="set_connected_over_caldav">Connected over CalDAV</string>
     <string name="set_use_caldav_instead">Use CalDAV instead</string>

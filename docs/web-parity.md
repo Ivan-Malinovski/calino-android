@@ -66,6 +66,12 @@ write failures in the pill lane and Settings → Calendars & sync).
 
 These are decisions, not omissions:
 
+- **Client certificates (mutual TLS) belong to an account.** The certificate
+  travels with that account's login in `DavCredentials`, so it reaches only
+  where the password does. Webcal subscriptions, the AI provider and the update
+  check never present it; a subscription behind mutual TLS therefore does not
+  work. The web app has no merged support yet: its draft PR #304 proposes one
+  app-wide certificate (checked 2026-11-30).
 - **The paper/ink design language** (Krellis heritage) replaces the web's plain
   app shell. Same information, different voice.
 - **One morphing calendar** instead of Month/Week pages: the zoom gesture is the

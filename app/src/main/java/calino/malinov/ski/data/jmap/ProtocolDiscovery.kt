@@ -1,7 +1,6 @@
 package calino.malinov.ski.data.jmap
 
 import calino.malinov.ski.data.caldav.CalDavDiscovery
-import calino.malinov.ski.data.caldav.DavCredentials
 import calino.malinov.ski.data.caldav.DavHttp
 import calino.malinov.ski.data.caldav.calDavErrorForThrowable
 import calino.malinov.ski.data.caldav.toCalDavCalendar
@@ -28,7 +27,7 @@ class ProtocolDiscovery(
     override suspend fun discover(form: CalDavForm): CalDavConnectResult {
         val entered = normalizeServerUrl(form.serverUrl)
             ?: return CalDavConnectResult.Failed("That server address could not be read.")
-        val credentials = DavCredentials(form.username, form.password)
+        val credentials = form.credentials()
         val detection = try {
             detectProtocol(entered, credentials, http)
         } catch (error: CancellationException) {

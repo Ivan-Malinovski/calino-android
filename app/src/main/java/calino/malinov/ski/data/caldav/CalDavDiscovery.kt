@@ -51,7 +51,7 @@ class CalDavDiscovery(private val http: DavHttp = DavHttp()) : CalDavClient {
         val entered = normalizeServerUrl(form.serverUrl)
             ?: return CalDavConnectResult.Failed("That server address could not be read.")
         return try {
-            val account = discoverAccount(entered, DavCredentials(form.username, form.password))
+            val account = discoverAccount(entered, form.credentials())
             if (account.calendars.isEmpty()) {
                 CalDavConnectResult.Failed("Connected, but that account has no calendars.")
             } else {

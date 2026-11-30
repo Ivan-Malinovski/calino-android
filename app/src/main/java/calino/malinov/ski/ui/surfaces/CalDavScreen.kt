@@ -136,6 +136,7 @@ fun CalendarAccountsSurface(
     onAddressBookEnabled: (accountId: String, addressBookId: String, enabled: Boolean) -> Unit = { _, _, _ -> },
     onRemoveAccount: (accountId: String) -> Unit,
     onAccountProtocolChanged: (accountId: String, protocol: CalendarProtocol) -> Unit = { _, _ -> },
+    onAccountCertificateChanged: (accountId: String, alias: String?) -> Unit = { _, _ -> },
     /** The calendars currently published into Android's calendar store. */
     projectedCalendarIds: Set<String> = emptySet(),
     onProjectedCalendarsChanged: (Set<String>) -> Unit = {},
@@ -373,6 +374,7 @@ fun CalendarAccountsSurface(
                             onRemove = { onRemoveAccount(account.id) },
                             hasPendingChanges = pendingChanges.any { it.accountId == account.id },
                             onUseCalDav = { onAccountProtocolChanged(account.id, CalendarProtocol.CalDav) },
+                            onCertificate = { alias -> onAccountCertificateChanged(account.id, alias) },
                             projectedCalendarIds = projectedCalendarIds,
                             onProjectionChanged = { calendarId, published ->
                                 setProjected(
@@ -708,6 +710,7 @@ private fun AccountCard(
     onRemove: () -> Unit,
     hasPendingChanges: Boolean,
     onUseCalDav: () -> Unit,
+    onCertificate: (alias: String?) -> Unit,
     projectedCalendarIds: Set<String>,
     onProjectionChanged: (calendarId: String, published: Boolean) -> Unit,
 ) = EditorSection(null) {
@@ -750,6 +753,9 @@ private fun AccountCard(
             color = CalinoColors.Ink3,
         )
     }
+    HorizontalDivider(color = CalinoColors.Line)
+    EditorLabel(t(R.string.set_client_certificate))
+    ClientCertificateField(account.clientCertificateAlias, account.serverUrl, onCertificate)
     HorizontalDivider(color = CalinoColors.Line)
     EditorLabel(t(R.string.set_calendars))
     account.calendars.forEach { calendar ->
@@ -1078,6 +1084,15 @@ private fun CredentialsStep(
                             },
                         ) { Text(if (revealPassword) hidePasswordLabel else showPasswordLabel, style = CalinoTypography.bodySmall) }
                     },
+                )
+            }
+        }
+        item {
+            EditorSection(t(R.string.set_client_certificate)) {
+                ClientCertificateField(
+                    alias = form.clientCertificateAlias,
+                    serverUrl = form.serverUrl,
+                    onAlias = { onForm(form.copy(clientCertificateAlias = it)) },
                 )
             }
         }

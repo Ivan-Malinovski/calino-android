@@ -59,6 +59,7 @@ object CalDavAccountJson {
                     .put("calendarUserAddresses", JSONArray(account.calendarUserAddresses.toList()))
                     .put("autoSchedule", account.autoSchedule)
                     .put("protocol", account.protocol.name)
+                    .put("clientCertificateAlias", account.clientCertificateAlias ?: JSONObject.NULL)
                     .put("calendars", calendars)
                     .put("addressBooks", addressBooks),
             )
@@ -130,6 +131,8 @@ object CalDavAccountJson {
             // Accounts saved before JMAP have no field and are CalDAV.
             protocol = CalendarProtocol.entries.firstOrNull { it.name == json.optString("protocol") }
                 ?: CalendarProtocol.CalDav,
+            clientCertificateAlias = if (json.isNull("clientCertificateAlias")) null
+            else json.optString("clientCertificateAlias").takeIf { it.isNotEmpty() },
         )
     }
 }

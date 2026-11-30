@@ -913,6 +913,11 @@ class PocRepositoryViewModel(application: Application) : AndroidViewModel(applic
         if (container.onAccountProtocolChanged(accountId, protocol)) syncState()
     }
 
+    fun onAccountCertificateChanged(accountId: String, alias: String?) {
+        container.onAccountCertificateChanged(accountId, alias)
+        syncState()
+    }
+
     fun onAccountRemoved(accountId: String) {
         container.onAccountRemoved(accountId)
         syncState()
@@ -2783,6 +2788,9 @@ private fun CalinoAppContent(pocViewModel: PocRepositoryViewModel) {
                         onRemoveAccount = { pocViewModel.onAccountRemoved(it) },
                         onAccountProtocolChanged = { accountId, protocol ->
                             pocViewModel.onAccountProtocolChanged(accountId, protocol)
+                        },
+                        onAccountCertificateChanged = { accountId, alias ->
+                            pocViewModel.onAccountCertificateChanged(accountId, alias)
                         },
                         projectedCalendarIds = pocViewModel.projectedCalendarIds,
                         onProjectedCalendarsChanged = { pocViewModel.onProjectedCalendarsChanged(it) },

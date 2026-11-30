@@ -5,6 +5,10 @@ history and their tags.
 
 ## Unreleased
 
+### Added
+
+- **Client certificates for servers behind mutual TLS.** Install the certificate in Android's settings, then choose it while adding an account or on the account's card under Calendars & sync. It is chosen per account and sent only to that account's server, for calendars, contacts and push. If it cannot be read, syncing stops with an error and queued changes wait until you choose one again. Calendars subscribed by URL cannot use a certificate.
+
 ### Fixed
 
 - **Saving with an unreachable server no longer makes you wait.** When the phone is online but the server is slow or not answering (load, DNS trouble), a change is now kept on the device after about three seconds and syncs once the server is back, instead of waiting out the full timeout. Moving an event to another calendar while offline no longer waits on the server either (#28).

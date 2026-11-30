@@ -401,6 +401,12 @@ Letzte erfolgreiche Synchronisierung: %2$s</string>
     <string name="set_search_terms_ai_photo_import">Anbieter API Schlüssel Modell</string>
     <string name="set_search_terms_advanced_motion">Animation Bewegung Container Übergang</string>
     <string name="set_connection">Verbindung</string>
+    <string name="set_client_certificate">Clientzertifikat</string>
+    <string name="set_client_certificate_none">Keines. Wähle eines, wenn dein Server ein Clientzertifikat verlangt (gegenseitiges TLS). Installiere es zuerst in den Android-Einstellungen.</string>
+    <string name="set_client_certificate_chosen">%1$s · wird nur an den Server dieses Kontos gesendet.</string>
+    <string name="set_choose_certificate">Zertifikat wählen</string>
+    <string name="set_change_certificate">Zertifikat ändern</string>
+    <string name="set_remove_certificate">Zertifikat entfernen</string>
     <string name="set_connected_over_jmap">Verbunden über JMAP</string>
     <string name="set_connected_over_caldav">Verbunden über CalDAV</string>
     <string name="set_use_caldav_instead">Stattdessen CalDAV verwenden</string>

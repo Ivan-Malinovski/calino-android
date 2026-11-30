@@ -401,6 +401,12 @@ Seneste vellykkede synkronisering: %2$s</string>
     <string name="set_search_terms_ai_photo_import">udbyder API nøgle model</string>
     <string name="set_search_terms_advanced_motion">animation bevægelse container overgang</string>
     <string name="set_connection">Forbindelse</string>
+    <string name="set_client_certificate">Klientcertifikat</string>
+    <string name="set_client_certificate_none">Intet. Vælg et, hvis din server kræver et klientcertifikat (gensidig TLS). Installer det først i Androids indstillinger.</string>
+    <string name="set_client_certificate_chosen">%1$s · sendes kun til denne kontos server.</string>
+    <string name="set_choose_certificate">Vælg certifikat</string>
+    <string name="set_change_certificate">Skift certifikat</string>
+    <string name="set_remove_certificate">Fjern certifikat</string>
     <string name="set_connected_over_jmap">Forbundet via JMAP</string>
     <string name="set_connected_over_caldav">Forbundet via CalDAV</string>
     <string name="set_use_caldav_instead">Brug CalDAV i stedet</string>

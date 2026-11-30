@@ -10,6 +10,7 @@ import calino.malinov.ski.data.caldav.AccountRediscoveryResult
 import calino.malinov.ski.data.caldav.CalDavDiscovery
 import calino.malinov.ski.data.caldav.CalDavFetcher
 import calino.malinov.ski.data.caldav.CalDavWriter
+import calino.malinov.ski.data.caldav.CardDavDiscovery
 import calino.malinov.ski.data.caldav.CardDavFetcher
 import calino.malinov.ski.data.caldav.ProtocolCalendarFetcher
 import calino.malinov.ski.data.caldav.ProtocolContactFetcher
@@ -21,6 +22,7 @@ import calino.malinov.ski.data.caldav.DavHttp
 import calino.malinov.ski.data.caldav.FileCalendarCache
 import calino.malinov.ski.data.caldav.KeystoreCredentialStore
 import calino.malinov.ski.data.caldav.SharedPreferencesAccountPersistence
+import calino.malinov.ski.data.caldav.loadFor
 import calino.malinov.ski.data.jmap.JmapCalendarFetcher
 import calino.malinov.ski.data.jmap.JmapCalendarWriter
 import calino.malinov.ski.data.jmap.JmapContactsDiscovery
@@ -62,6 +64,7 @@ import calino.malinov.ski.notify.LocalReminderStore
 import calino.malinov.ski.notify.ReminderActions
 import calino.malinov.ski.notify.ReminderSchedulerBridge
 import calino.malinov.ski.notify.Reminders
+import calino.malinov.ski.platform.KeyChainClientCertificates
 import calino.malinov.ski.platform.AndroidCalendarSource
 import calino.malinov.ski.platform.AndroidCalendarWriter
 import calino.malinov.ski.platform.CalendarProjection
@@ -144,7 +147,9 @@ class CalinoContainer private constructor(context: Context) {
      */
     val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 
-    private val http = DavHttp()
+    private val clientCertificates = KeyChainClientCertificates(application)
+
+    private val http = DavHttp(clientCertificates = clientCertificates)
 
     val fixtureRepository = FixtureRepository()
 
@@ -186,7 +191,9 @@ class CalinoContainer private constructor(context: Context) {
     private val jmapPush = JmapPushController(
         scope = scope,
         accounts = { accountStore.accounts() },
-        credentials = { credentialStore.load(it) },
+        credentials = { id ->
+            accountStore.accounts().firstOrNull { it.id == id }?.let(credentialStore::loadFor)
+        },
         clients = jmapClients,
         requestSync = { syncConnectedAccounts() },
     )
@@ -286,6 +293,7 @@ class CalinoContainer private constructor(context: Context) {
         repository = calDavRepository,
         discovery = calDavDiscovery,
         jmapDiscovery = jmapDiscovery,
+        cardDiscovery = CardDavDiscovery(http),
         jmapContactsDiscovery = jmapContactsDiscovery,
         scope = scope,
     )
@@ -400,6 +408,7 @@ class CalinoContainer private constructor(context: Context) {
     )
 
     init {
+        clientCertificates.watch(http::forgetClientCertificates)
         calDavRepository.onPendingChangeEnqueued = {
             backgroundSyncScheduler.enqueueImmediate(hasAccounts, backgroundSyncStore.cadence())
         }
@@ -577,6 +586,21 @@ class CalinoContainer private constructor(context: Context) {
         jmapPush.reconcile()
         updateActiveRepository()
         return true
+    }
+
+    /**
+     * Sets, replaces or removes the certificate an account presents. Queued
+     * writes stay and go out with the new choice, so an expired certificate can
+     * be replaced without adding the account again.
+     */
+    fun onAccountCertificateChanged(accountId: String, alias: String?) {
+        accountStore.setClientCertificate(accountId, alias)
+        http.forgetClientCertificates()
+        jmapClients.clear()
+        connections.onClientCertificateChanged()
+        jmapPush.reconcile()
+        updateActiveRepository()
+        scope.launch { syncConnectedAccounts() }
     }
 
     fun onAccountRemoved(accountId: String) {

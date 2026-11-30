@@ -1,5 +1,7 @@
 package calino.malinov.ski.data.model
 
+import calino.malinov.ski.data.caldav.DavCredentials
+
 /**
  * A connected CalDAV account and the collections discovered under it.
  *
@@ -21,6 +23,8 @@ data class CalDavAccount(
     val autoSchedule: Boolean = false,
     /** Detected when the account connected; the person can override it. */
     val protocol: CalendarProtocol = CalendarProtocol.CalDav,
+    /** Alias of the installed certificate presented to this server, for mutual TLS. */
+    val clientCertificateAlias: String? = null,
 )
 
 /**
@@ -54,4 +58,9 @@ data class CalDavForm(
     val displayName: String = "",
     /** Set by detection, never typed; the sheet fills it in once discovery answers. */
     val protocol: CalendarProtocol = CalendarProtocol.CalDav,
-)
+    /** Chosen in the system certificate picker; null connects without one. */
+    val clientCertificateAlias: String? = null,
+) {
+    /** What discovery signs in with. */
+    fun credentials(): DavCredentials = DavCredentials(username, password, clientCertificateAlias)
+}

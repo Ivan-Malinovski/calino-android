@@ -97,6 +97,9 @@ class CalDavConnectionManager(
         applySources(refreshAfterSourceChange = false)
     }
 
+    /** The same collections, reached with a different certificate; nothing cached or queued is dropped. */
+    fun onClientCertificateChanged() = applySources(refreshAfterSourceChange = false)
+
     /** Re-reads the enabled set without touching the network. */
     fun onCalendarsToggled() = applySources(refreshAfterSourceChange = false)
 
@@ -124,7 +127,7 @@ class CalDavConnectionManager(
         if (accounts.size != accountIds.size) return AccountRediscoveryResult.AccountsRemoved
         accounts.forEach { account ->
             if (!isCurrent()) return AccountRediscoveryResult.AccountsRemoved
-            val credentials = credentialStore.load(account.id)
+            val credentials = credentialStore.loadFor(account)
             if (credentials == null) {
                 // Do not let in-memory discovery survive a lost Keystore key
                 // or missing encrypted credential and feed a stale source
@@ -199,7 +202,7 @@ class CalDavConnectionManager(
     private suspend fun rediscover(
         account: CalDavAccount,
         applyAfterDiscovery: Boolean = true,
-        credentials: DavCredentials? = credentialStore.load(account.id),
+        credentials: DavCredentials? = credentialStore.loadFor(account),
         isCurrent: () -> Boolean = { true },
     ) {
         credentials ?: return
@@ -285,7 +288,7 @@ class CalDavConnectionManager(
         refreshAfterSourceChange: Boolean = true,
     ) {
         val calendarSources = accountStore.accounts().flatMap { account ->
-            val credentials = credentialStore.load(account.id) ?: return@flatMap emptyList()
+            val credentials = credentialStore.loadFor(account) ?: return@flatMap emptyList()
             val enabled = account.calendars.filter { it.enabled }.map { it.id }.toSet()
             discovered[account.id].orEmpty()
                 .filter { it.url in enabled }
@@ -305,7 +308,7 @@ class CalDavConnectionManager(
                 }
         }
         val cardSources = accountStore.accounts().flatMap { account ->
-            val credentials = credentialStore.load(account.id) ?: return@flatMap emptyList()
+            val credentials = credentialStore.loadFor(account) ?: return@flatMap emptyList()
             val enabled = account.addressBooks.filter { it.enabled }.map { it.url }.toSet()
             discoveredAddressBooks[account.id].orEmpty()
                 .filter { it.url in enabled }

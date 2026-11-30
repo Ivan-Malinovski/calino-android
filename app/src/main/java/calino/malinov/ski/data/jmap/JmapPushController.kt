@@ -51,7 +51,9 @@ class JmapPushController(
                 .filter { it.protocol == CalendarProtocol.Jmap }
                 .mapNotNull { account -> credentials(account.id)?.let { account to it } }
                 .associate { (account, credentials) ->
-                    account.id to Triple(account, credentials, "${account.serverUrl}\u0000${credentials.username}\u0000${credentials.password.hashCode()}")
+                    val key = "${account.serverUrl}\u0000${credentials.username}\u0000${credentials.password.hashCode()}" +
+                        "\u0000${credentials.clientCertificateAlias.orEmpty()}"
+                    account.id to Triple(account, credentials, key)
                 }
             for ((id, entry) in running.entries.toList()) {
                 if (wanted[id]?.third != entry.key) {
