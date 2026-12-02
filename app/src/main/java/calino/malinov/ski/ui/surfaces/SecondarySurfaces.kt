@@ -2,6 +2,8 @@ package calino.malinov.ski.ui.surfaces
 
 import androidx.compose.ui.graphics.vector.ImageVector
 import calino.malinov.ski.ui.components.CategoryStyledText
+import calino.malinov.ski.ui.components.looksLikeEmail
+import calino.malinov.ski.ui.components.openLink
 import calino.malinov.ski.ui.components.cardFill
 import calino.malinov.ski.ui.components.categoryEdge
 import calino.malinov.ski.ui.components.categoryTexture
@@ -1414,7 +1416,17 @@ private fun EventDetailContent(
                     modifier = Modifier.padding(horizontal = 22.dp, vertical = 4.dp)) } }
             }
             event.organizer?.let { organizer ->
-                item { PreviewStaticRow(CalinoIcon.Users, context.getString(R.string.ed_organizer), organizer.name) }
+                item {
+                    PreviewStaticRow(
+                        CalinoIcon.Users,
+                        context.getString(R.string.ed_organizer),
+                        organizer.name,
+                        onClick = organizer.address.takeIf(::looksLikeEmail)?.let { address ->
+                            { openLink(context, "mailto:$address") }
+                        },
+                        onClickLabel = context.getString(R.string.ed_email_person, organizer.name),
+                    )
+                }
             }
             if (event.attendees.isNotEmpty()) item {
                 val counts = event.attendees.groupingBy { it.participationStatus.uppercase() }.eachCount()
@@ -1430,11 +1442,30 @@ private fun EventDetailContent(
                 PreviewStaticRow(CalinoIcon.Users, context.getString(R.string.ed_responses), summary)
                 Column(Modifier.fillMaxWidth().padding(start = 38.dp, end = 20.dp, bottom = 8.dp)) {
                     event.attendees.forEach { attendee ->
-                        Text(
-                            "${attendee.name.ifBlank { attendee.email }} · ${localizedParticipationStatus(attendee.participationStatus, context)}",
-                            style = CalinoTypography.bodySmall,
-                            color = CalinoColors.Ink2,
-                        )
+                        val person = attendee.name.ifBlank { attendee.email }
+                        // The address is the contact point: tapping the line
+                        // opens a mail composer addressed to this person.
+                        Box(
+                            Modifier
+                                .fillMaxWidth()
+                                .heightIn(min = 44.dp)
+                                .then(
+                                    if (looksLikeEmail(attendee.email)) {
+                                        Modifier.clickable(
+                                            onClickLabel = context.getString(R.string.ed_email_person, person),
+                                        ) { openLink(context, "mailto:${attendee.email}") }
+                                    } else {
+                                        Modifier
+                                    },
+                                ),
+                            contentAlignment = Alignment.CenterStart,
+                        ) {
+                            Text(
+                                "$person · ${localizedParticipationStatus(attendee.participationStatus, context)}",
+                                style = CalinoTypography.bodySmall,
+                                color = CalinoColors.Ink2,
+                            )
+                        }
                     }
                 }
             }
@@ -1769,8 +1800,21 @@ private fun PreviewAttachmentRow(event: CalEvent, attachment: EventAttachment) {
 }
 
 @Composable
-private fun PreviewStaticRow(icon: CalinoIcon, labelText: String, value: String, prompt: Boolean = false) {
-    Row(Modifier.fillMaxWidth().heightIn(min = 52.dp), verticalAlignment = Alignment.CenterVertically) {
+private fun PreviewStaticRow(
+    icon: CalinoIcon,
+    labelText: String,
+    value: String,
+    prompt: Boolean = false,
+    onClick: (() -> Unit)? = null,
+    onClickLabel: String? = null,
+) {
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .heightIn(min = 52.dp)
+            .then(if (onClick != null) Modifier.clickable(onClickLabel = onClickLabel, onClick = onClick) else Modifier),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
         CalinoIcon(icon, tint = CalinoColors.Ink2, modifier = Modifier.size(22.dp), contentDescription = null)
         Column(Modifier.padding(start = 16.dp)) {
             label(labelText)

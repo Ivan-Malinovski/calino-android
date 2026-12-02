@@ -226,6 +226,7 @@
     <string name="ed_invitation">%1$s invitation</string>
     <string name="ed_response_save_error">Svaret kunne ikke gemmes.</string>
     <string name="ed_organizer">Arrangør</string>
+    <string name="ed_email_person">Send e-mail til %1$s</string>
     <string name="ed_responses">Svar</string>
     <string name="ed_accepted">accepteret</string>
     <string name="ed_pending">afventer</string>

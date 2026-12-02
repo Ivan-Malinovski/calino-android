@@ -4218,7 +4218,15 @@ fun ZoomHandle(level: Int, caption: String, modifier: Modifier = Modifier, onCli
 }
 
 @Composable
-fun DetailRow(icon: CalinoIcon, label: String, value: String?, modifier: Modifier = Modifier, onClick: (() -> Unit)? = null) {
+fun DetailRow(
+    icon: CalinoIcon,
+    label: String,
+    value: String?,
+    modifier: Modifier = Modifier,
+    onClick: (() -> Unit)? = null,
+    /** Make phone numbers and email addresses in [value] tappable. Ignored when the whole row is already a button. */
+    linkify: Boolean = false,
+) {
     if (value.isNullOrBlank()) return
     val locale = LocalCalinoLocale
     val description = stringResource(R.string.cal_label_value, label, value)
@@ -4244,7 +4252,9 @@ fun DetailRow(icon: CalinoIcon, label: String, value: String?, modifier: Modifie
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
             Text(label.uppercase(locale), color = CalinoColors.Ink3, fontFamily = Mono, fontSize = 9.5.sp, lineHeight = 11.5.sp, fontWeight = FontWeight.Bold, letterSpacing = .8.sp)
-            Text(value, color = CalinoColors.Ink, fontSize = 14.5.sp, lineHeight = 21.75.sp)
+            val valueStyle = androidx.compose.ui.text.TextStyle(fontSize = 14.5.sp, lineHeight = 21.75.sp)
+            if (linkify && onClick == null) LinkedText(value, style = valueStyle, color = CalinoColors.Ink)
+            else Text(value, color = CalinoColors.Ink, fontSize = 14.5.sp, lineHeight = 21.75.sp)
         }
     }
 }

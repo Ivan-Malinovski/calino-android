@@ -26,6 +26,39 @@ class CalinoMarkdownTest {
         assertTrue(paragraph.content.any { it is CalinoMarkdownInline.Link })
     }
 
+    private fun inlines(markdown: String) =
+        (parseCalinoMarkdown(markdown).blocks.first() as CalinoMarkdownBlock.Paragraph).content
+
+    @Test
+    fun linksPhoneNumbersAndEmailAddressesInPlainText() {
+        val links = inlines("Call +45 12 34 56 78 or write ivan@example.com.")
+            .filterIsInstance<CalinoMarkdownInline.Link>()
+
+        assertEquals(listOf("tel:+4512345678", "mailto:ivan@example.com"), links.map { it.destination })
+        assertEquals(
+            listOf(CalinoMarkdownInline.Text("+45 12 34 56 78")),
+            links.first().content,
+        )
+    }
+
+    @Test
+    fun phoneNumbersInsideEmphasisAreLinkedButCodeAndExistingLinksAreNot() {
+        val strong = inlines("**+45 12 34 56 78**").single() as CalinoMarkdownInline.Strong
+        assertTrue(strong.content.single() is CalinoMarkdownInline.Link)
+
+        assertTrue(inlines("`+45 12 34 56 78`").single() is CalinoMarkdownInline.Code)
+
+        val link = inlines("[+45 12 34 56 78](https://example.com)").single() as CalinoMarkdownInline.Link
+        assertEquals("https://example.com", link.destination)
+        assertEquals(listOf(CalinoMarkdownInline.Text("+45 12 34 56 78")), link.content)
+    }
+
+    @Test
+    fun anExplicitTelLinkIsKept() {
+        val link = inlines("[Reception](tel:+4512345678)").single() as CalinoMarkdownInline.Link
+        assertEquals("tel:+4512345678", link.destination)
+    }
+
     @Test
     fun parsesGfmTaskListsAndTables() {
         val document = parseCalinoMarkdown(

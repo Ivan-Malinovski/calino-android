@@ -44,7 +44,7 @@ import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.SolidColor
-import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.AnnotatedString
@@ -252,14 +252,19 @@ private fun TableCell.Alignment.toCalinoAlignment(): CalinoMarkdownAlignment = w
     TableCell.Alignment.RIGHT -> CalinoMarkdownAlignment.Right
 }
 
-private fun parseInline(parent: Node): List<CalinoMarkdownInline> = childrenOf(parent).flatMap { node ->
+/**
+ * [linkable] is false inside an existing link, where a phone number must not
+ * become a second, nested link. Autolink has already turned URLs and email
+ * addresses into [Link] nodes; phone numbers are the part it does not know.
+ */
+private fun parseInline(parent: Node, linkable: Boolean = true): List<CalinoMarkdownInline> = childrenOf(parent).flatMap { node ->
     when (node) {
-        is CommonMarkText -> listOf(CalinoMarkdownInline.Text(node.literal.orEmpty()))
+        is CommonMarkText -> node.literal.orEmpty().let { if (linkable) withPhoneLinks(it) else listOf(CalinoMarkdownInline.Text(it)) }
         is Code -> listOf(CalinoMarkdownInline.Code(node.literal.orEmpty()))
-        is StrongEmphasis -> listOf(CalinoMarkdownInline.Strong(parseInline(node)))
-        is Emphasis -> listOf(CalinoMarkdownInline.Emphasis(parseInline(node)))
-        is Strikethrough -> listOf(CalinoMarkdownInline.Strikethrough(parseInline(node)))
-        is Link -> listOf(CalinoMarkdownInline.Link(node.destination.orEmpty(), parseInline(node)))
+        is StrongEmphasis -> listOf(CalinoMarkdownInline.Strong(parseInline(node, linkable)))
+        is Emphasis -> listOf(CalinoMarkdownInline.Emphasis(parseInline(node, linkable)))
+        is Strikethrough -> listOf(CalinoMarkdownInline.Strikethrough(parseInline(node, linkable)))
+        is Link -> listOf(CalinoMarkdownInline.Link(node.destination.orEmpty(), parseInline(node, linkable = false)))
         is Image -> listOf(
             CalinoMarkdownInline.Image(
                 alt = inlinePlainText(node),
@@ -268,10 +273,26 @@ private fun parseInline(parent: Node): List<CalinoMarkdownInline> = childrenOf(p
         )
         is SoftLineBreak, is HardLineBreak -> listOf(CalinoMarkdownInline.LineBreak)
         is HtmlInline -> listOf(CalinoMarkdownInline.Text(node.literal.orEmpty()))
-        is Paragraph -> parseInline(node)
+        is Paragraph -> parseInline(node, linkable)
         is TaskListItemMarker -> emptyList()
-        is CustomNode -> parseInline(node)
+        is CustomNode -> parseInline(node, linkable)
         else -> emptyList()
+    }
+}
+
+/** Splits [text] around the phone numbers in it, each becoming a `tel:` link. */
+private fun withPhoneLinks(text: String): List<CalinoMarkdownInline> {
+    val phones = findPhoneNumbers(text)
+    if (phones.isEmpty()) return listOf(CalinoMarkdownInline.Text(text))
+    return buildList {
+        var cursor = 0
+        phones.forEach { phone ->
+            if (phone.start > cursor) add(CalinoMarkdownInline.Text(text.substring(cursor, phone.start)))
+            val shown = text.substring(phone.start, phone.end)
+            add(CalinoMarkdownInline.Link(phone.uri, listOf(CalinoMarkdownInline.Text(shown))))
+            cursor = phone.end
+        }
+        if (cursor < text.length) add(CalinoMarkdownInline.Text(text.substring(cursor)))
     }
 }
 
@@ -563,7 +584,7 @@ private fun CalinoMarkdownInlineText(
     val annotated = buildAnnotatedString {
         content.forEach { appendCalinoMarkdownInline(it, palette.Accent, palette.Ink, palette.Ink2) }
     }
-    val uriHandler = LocalUriHandler.current
+    val context = LocalContext.current
     val hasLinks = annotated.getStringAnnotations(MarkdownLinkAnnotation, 0, annotated.length).isNotEmpty()
     // ClickableText is built on BasicText and does not supply Text's
     // LocalContentColor fallback. An unspecified color therefore rendered the
@@ -580,7 +601,7 @@ private fun CalinoMarkdownInlineText(
                     .getStringAnnotations(MarkdownLinkAnnotation, offset, offset)
                     .firstOrNull()
                     ?.item
-                    ?.let { uriHandler.openUri(it) }
+                    ?.let { openLink(context, it) }
             },
         )
     } else {
@@ -634,7 +655,7 @@ private fun AnnotatedString.Builder.appendCalinoMarkdownInline(
 }
 
 private fun isSafeMarkdownUri(destination: String): Boolean =
-    destination.trim().lowercase().let { it.startsWith("https://") || it.startsWith("http://") || it.startsWith("mailto:") }
+    destination.trim().lowercase().let { it.startsWith("https://") || it.startsWith("http://") || it.startsWith("mailto:") || it.startsWith("tel:") }
 
 private val MarkdownTaskMarker = Regex("(?m)^(\\s*(?:[-+*]|\\d+[.)])\\s+)\\[([ xX])]((?=\\s)|$)")
 

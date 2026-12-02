@@ -55,6 +55,11 @@ write failures in the pill lane and Settings → Calendars & sync).
 - Android Calendar Provider: outbound projection (`platform/CalendarProjection*`)
   and device-calendar import/write-back (`docs/calendar-provider.md`).
 - AppFunctions and phone search (Samsung Finder and similar), both off by default.
+- Tappable phone numbers and email addresses in descriptions, task notes,
+  journal entries, contact notes and the attendee/organizer lines: `tel:` opens
+  the dialer (never places a call), `mailto:` the mail composer
+  (`ui/components/TextEntities.kt`, `LinkedText.kt`). The web app only links what
+  Markdown already autolinks.
 - Reminders and notifications with actions, overdue-task nagging (`notify/`).
 - Undo offers and the 30-day local trash.
 - The offline queue: a write lands locally and flushes on the next sync

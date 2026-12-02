@@ -558,7 +558,7 @@ private fun ContactDetailPane(
                     }
                 }
             }
-            if (contact.note.isNotBlank()) item(key = "notes") { DetailRow(CalinoIcon.Note, stringResource(R.string.ed_contact_notes), contact.note) }
+            if (contact.note.isNotBlank()) item(key = "notes") { DetailRow(CalinoIcon.Note, stringResource(R.string.ed_contact_notes), contact.note, linkify = true) }
         }
         if (!pillInLane) {
             // The split layout has no card and no lane: the pane keeps its

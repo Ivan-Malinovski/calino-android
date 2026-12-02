@@ -832,14 +832,17 @@ private fun fixtureEvents(): List<CalEvent> {
 - [ ] Capture decisions
 - [ ] Send the follow-up
 
-Open the [design brief](https://example.com/calino-design-brief) before the meeting.""",
+Open the [design brief](https://example.com/calino-design-brief) before the meeting.
+
+Studio front desk: +45 20 26 18 15 (or 20 26 18 15 from inside Denmark).
+Questions? Write to studio@example.com.""",
             attendees = listOf(Attendee("Maya", "maya@example.com"), Attendee("Ivo", "ivo@example.com")),
             calendarId = "work",
         ),
         timed(
             "evt-lunch", "Lunch with Maya", FixtureRepository.FixtureDate, Rose, LocalTime.of(12, 30), 90,
             location = "Café Lumen",
-            notes = "**Booking:** [View the reservation](https://example.com/reservation)",
+            notes = "**Booking:** [View the reservation](https://example.com/reservation)\n\nCall the café on **+45 31 44 08 77** if we are late, or mail lumen@example.com.",
             calendarId = "personal",
             travelTimeMinutes = 30,
         ),
@@ -940,7 +943,9 @@ private fun fixtureTasks(): List<CalTask> {
 
 - [ ] Tulips
 - [ ] Oat milk
-- [x] Coffee beans""",
+- [x] Coffee beans
+
+Florist: 555-123-4567""",
         ),
         CalTask("task-done", "Book accommodation", Blue, day.minusDays(1), done = true, category = "Travel"),
         CalTask("task-renew", "Renew car insurance", Rose, LocalDate.of(2026, 5, 28), category = "Admin", priority = 6),
@@ -1016,7 +1021,7 @@ private fun fixtureContacts(): List<Contact> = listOf(
         phones = listOf(ContactPhone("+45 20 26 18 15", ContactPhoneType.Cell, isPrimary = true)),
         birthday = LocalDate.of(1988, 5, 24),
         categories = listOf("Design", "Neighbors"),
-        note = "Brings excellent cake to the courtyard table.",
+        note = "Brings excellent cake to the courtyard table.\nCake orders: +45 20 26 18 15 or ada.cakes@example.com",
     ),
     Contact(
         id = "contact-chen",

@@ -226,6 +226,7 @@
     <string name="ed_invitation">Einladung %1$s</string>
     <string name="ed_response_save_error">Die Antwort konnte nicht gespeichert werden.</string>
     <string name="ed_organizer">Organisator</string>
+    <string name="ed_email_person">E-Mail an %1$s</string>
     <string name="ed_responses">Antworten</string>
     <string name="ed_accepted">zugesagt</string>
     <string name="ed_pending">ausstehend</string>
