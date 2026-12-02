@@ -24,6 +24,7 @@ Calino 0.15.0 makes the month grid fit more and read better (display size, two-l
 
 ### Fixed
 
+- **Home-screen widgets keep their size on Samsung phones.** The widget's correction for the launcher shrinking it could be skipped, leaving the agenda drawn too small. It now follows the launcher's current setting.
 - **Settings category bar stays with the pages.** Swiping between Settings pages kept the bar behind and made it jump when the page settled. It now follows the pages as you swipe.
 - **Phone calendars can be turned on.** Settings > Calendars asked for calendar access only after calendars were already visible, so a fresh install never offered them. The card now appears right away and asks for access itself, and the list refreshes after you grant it (#24).
 - **Contacts with typed phone numbers load in release builds.** Numbers typed `HOME,VOICE`, as Nextcloud writes for landlines, are read correctly (#29).
