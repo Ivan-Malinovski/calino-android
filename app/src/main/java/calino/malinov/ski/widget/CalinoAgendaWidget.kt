@@ -1,8 +1,8 @@
 package calino.malinov.ski.widget
 
 import calino.malinov.ski.R
-import android.appwidget.AppWidgetManager
 import android.content.Context
+import android.os.Bundle
 import android.content.Intent
 import android.net.Uri
 import androidx.compose.runtime.Composable
@@ -21,7 +21,7 @@ import androidx.glance.GlanceModifier
 import androidx.glance.LocalSize
 import androidx.glance.action.clickable
 import androidx.glance.appwidget.GlanceAppWidget
-import androidx.glance.appwidget.GlanceAppWidgetManager
+import androidx.glance.appwidget.LocalAppWidgetOptions
 import androidx.glance.appwidget.SizeMode
 import androidx.glance.appwidget.action.actionStartActivity
 import androidx.glance.appwidget.cornerRadius
@@ -100,9 +100,12 @@ abstract class CalinoAgendaWidget internal constructor(
             untitledLabel = context.getString(R.string.sys_no_title),
         )
 
-        val scale = widgetScaleFor(launcherResizeRatio(context, id))
-
         provideContent {
+            // Read inside the composition, from the options the session keeps
+            // current: a launcher changes `hsResizeRatio` when the grid or the
+            // fold state changes, and a scale taken once per session would
+            // keep compensating for a ratio that no longer applies.
+            val scale = widgetScaleFor(launcherResizeRatio(LocalAppWidgetOptions.current))
             CompositionLocalProvider(LocalWidgetScale provides scale) {
                 Body(currentSnapshot(container), options)
             }
@@ -115,12 +118,7 @@ abstract class CalinoAgendaWidget internal constructor(
      * Read from the widget's options bundle; see [LocalWidgetScale] for why the
      * widget has to know.
      */
-    private fun launcherResizeRatio(context: Context, id: GlanceId): Float = runCatching {
-        val widgetId = GlanceAppWidgetManager(context).getAppWidgetId(id)
-        AppWidgetManager.getInstance(context)
-            .getAppWidgetOptions(widgetId)
-            .getFloat("hsResizeRatio", 1f)
-    }.getOrDefault(1f)
+    private fun launcherResizeRatio(options: Bundle): Float = options.getFloat("hsResizeRatio", 1f)
 
     /**
      * The repository's snapshot, read *inside* the composition.
