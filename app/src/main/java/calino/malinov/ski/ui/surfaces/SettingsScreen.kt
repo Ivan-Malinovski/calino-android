@@ -2022,10 +2022,10 @@ private fun CalinoWeekStart.localizedLabel(): String = when (this) {
 
 @Composable
 private fun CalinoDisplaySize.localizedLabel(): String = when (this) {
+    CalinoDisplaySize.Larger -> t(R.string.set_size_110)
     CalinoDisplaySize.Default -> t(R.string.set_size_default)
-    CalinoDisplaySize.Compact -> t(R.string.set_size_90)
-    CalinoDisplaySize.Smaller -> t(R.string.set_size_80)
-    CalinoDisplaySize.Smallest -> t(R.string.set_size_70)
+    CalinoDisplaySize.Smaller -> t(R.string.set_size_90)
+    CalinoDisplaySize.Smallest -> t(R.string.set_size_80)
 }
 
 @Composable

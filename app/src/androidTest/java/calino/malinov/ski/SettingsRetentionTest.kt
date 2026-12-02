@@ -1,10 +1,10 @@
 package calino.malinov.ski
 
+import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.assertIsSelected
-import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onRoot
@@ -35,11 +35,13 @@ class SettingsRetentionTest : CalinoUiTest() {
     @Test fun everyAppearanceChoiceFitsAndDarkHoldsAcrossNavigation() {
         openSettingsSection(Display)
         compose.onNodeWithContentDescription("System theme preview").performScrollTo()
-        val viewport = compose.onRoot().getBoundsInRoot()
+        // Pixels, not dp: Display size rescales density inside the app, so a
+        // card's dp bounds and the root's would be in different units.
+        val viewport = compose.onRoot().fetchSemanticsNode().boundsInRoot
         listOf("Light", "System", "Dark").forEach { name ->
             val choice = compose.onNodeWithContentDescription("$name theme preview")
             choice.assertIsDisplayed()
-            val bounds = choice.getBoundsInRoot()
+            val bounds = choice.fetchSemanticsNode().boundsInRoot
             assertTrue("$name appearance is clipped", bounds.left >= viewport.left && bounds.right <= viewport.right)
         }
         compose.onNodeWithContentDescription("Dark theme preview").performClick()

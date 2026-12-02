@@ -199,18 +199,23 @@ enum class CalinoThemeChoice(val label: String) {
  * applied to Calino only. Text follows the layout, and the person's font size
  * still applies on top.
  *
- * Smaller steps shrink touch lanes in proportion, so the floor is deliberately
- * well above what would push a 44dp control below a comfortable tap.
+ * The default is already a tenth below the system density (the percentages are
+ * relative to it), and smaller steps shrink touch lanes in proportion, so the
+ * floor is deliberately well above what would push a 44dp control below a
+ * comfortable tap.
  */
 enum class CalinoDisplaySize(val label: String, val scale: Float) {
-    Default("Default", 1f),
-    Compact("Compact", 0.9f),
-    Smaller("Smaller", 0.8f),
-    Smallest("Smallest", 0.7f),
+    /** The size Calino used to default to, now an option for people who want it bigger. */
+    Larger("110%", 0.99f),
+    /** Calino's own 100 %: a tenth smaller than the system density. */
+    Default("Default", 0.9f),
+    Smaller("90%", 0.81f),
+    Smallest("80%", 0.72f),
     ;
 
     companion object {
         fun fromName(name: String?): CalinoDisplaySize =
+            // "Compact" was the old 90 %, which is the new default size.
             entries.firstOrNull { it.name == name } ?: Default
     }
 }

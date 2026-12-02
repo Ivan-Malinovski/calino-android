@@ -39,13 +39,15 @@ class RangeSpanningEventTest : CalinoUiTest() {
         compose.onNodeWithText("12:00 AM · 17 h 15 min", substring = true, useUnmergedTree = true).assertExists()
         capture("range-span-morning")
         // Scroll the shared rail into the afternoon, capturing a live frame
-        // as well as the settled geometry at the actual Wednesday end.
+        // as well as the settled geometry at the actual Wednesday end. Stop
+        // short of the end of the rail: a pointer still held past it keeps the
+        // overscroll stretch invalidating every frame, so the app never idles.
         val grid = compose.onNodeWithTag(RangePagerTag).fetchSemanticsNode().boundsInRoot
         val origin = Offset(grid.left + grid.width * .8f, grid.top + grid.height * .8f)
         compose.onRoot().performTouchInput {
             down(origin)
             moveTo(origin - Offset(0f, 40f), delayMillis = 16)
-            moveTo(origin - Offset(0f, 550f), delayMillis = 300)
+            moveTo(origin - Offset(0f, 300f), delayMillis = 300)
         }
         capture("range-span-scroll")
         compose.onRoot().performTouchInput { up() }

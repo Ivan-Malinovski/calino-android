@@ -60,9 +60,10 @@ write failures in the pill lane and Settings → Calendars & sync).
   the dialer (never places a call), `mailto:` the mail composer
   (`ui/components/TextEntities.kt`, `LinkedText.kt`). The web app only links what
   Markdown already autolinks.
-- Display size (Settings → Display): scales the whole app's density to 90, 80
-  or 70 % so more fits on a small or high-density phone, the in-app equivalent
-  of lowering the system DPI for Calino only.
+- Display size (Settings → Display): Calino's own 100 % is a tenth below the
+  system density, with 110 % above it and 90 or 80 % below, so more fits on a
+  small or high-density phone: the in-app equivalent of lowering the system DPI
+  for Calino only.
 - Optional two-line event titles in the expanded month grid (Settings → Display,
   off by default): only a card whose title does not fit on one line grows to two
   lines; the rest stay one line. Each day's cards stack from the bottom of that
@@ -76,7 +77,7 @@ write failures in the pill lane and Settings → Calendars & sync).
   room for second lines (`monthRowHeightScales`), so a past week is the first to
   fall back to one line. A lane's room is judged per day, since days stack on
   their own: wraps on different days do not add up. Rows still too short for a
-  taller lane stay one line; Display size 80 % makes room.
+  taller lane stay one line; Display size 90 % makes room.
 - Reminders and notifications with actions, overdue-task nagging (`notify/`).
 - Undo offers and the 30-day local trash.
 - The offline queue: a write lands locally and flushes on the next sync
