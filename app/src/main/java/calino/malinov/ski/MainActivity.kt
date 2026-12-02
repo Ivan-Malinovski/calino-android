@@ -239,7 +239,7 @@ import calino.malinov.ski.design.CalinoThemes
 import calino.malinov.ski.util.CalinoThemeChoice
 import androidx.compose.ui.unit.Density
 import calino.malinov.ski.state.LocalTaskLookup
-import calino.malinov.ski.state.FixtureNow
+import calino.malinov.ski.state.SampleClock
 import calino.malinov.ski.state.CalinoFoldPosture
 import calino.malinov.ski.state.LocalFoldPosture
 import kotlin.math.roundToInt
@@ -740,7 +740,7 @@ class MainActivity : ComponentActivity() {
  * Compose-state facade over the process-wide [CalinoContainer].
  *
  * Two repositories exist and one is active at a time. With no account
- * connected the fixture repository serves the frozen May 2026 sample data, so
+ * connected the fixture repository serves the sample data, so
  * the app is never an empty shell; connecting an account switches to the
  * CalDAV-backed one. [activeRepository] is Compose state, so the swap
  * recomposes and the observer bridge re-subscribes on its own.
@@ -1058,8 +1058,8 @@ class PocRepositoryViewModel(application: Application) : AndroidViewModel(applic
 @Composable
 fun CalinoApp() {
     val pocViewModel = viewModel<PocRepositoryViewModel>()
-    // The clock runs for real once an account is connected; with only the
-    // fixture data it stays frozen so the sample stays deterministic.
+    // The clock runs for real with or without an account. Only the device-test
+    // runner freezes the sample (SampleClock.frozen) so its dates are exact.
     val now by rememberCalinoNow(live = pocViewModel.hasLiveData)
     val deviceDefaults = rememberCalinoDeviceDefaults()
     // Read before the theme, not inside it: the palette is a function of a
@@ -1323,12 +1323,10 @@ private fun CalinoAppContent(pocViewModel: PocRepositoryViewModel) {
         })
     }
     var selectedContactId by rememberSaveable { mutableStateOf<String?>(null) }
-    // The fixture data lives around May 2026, so that is where the sample
-    // app opens. Real calendars are anchored on the actual date instead --
-    // landing a connected account on the fixture month shows an empty
-    // calendar and reads as a broken integration.
+    // Both the sample calendar and a real one open on today: the sample data
+    // is laid out around the current week (see SampleClock).
     var selectedDate by rememberSaveable(stateSaver = LocalDateSaver) {
-        mutableStateOf(if (pocViewModel.hasLiveData) LocalDate.now() else FixtureNow.today)
+        mutableStateOf(if (pocViewModel.hasLiveData) LocalDate.now() else SampleClock.today())
     }
     var sampleNoticeDismissed by rememberSaveable { mutableStateOf(false) }
     // How much room the feedback lane above the add pill is currently taking,
@@ -1362,7 +1360,7 @@ private fun CalinoAppContent(pocViewModel: PocRepositoryViewModel) {
     // Connecting the first account mid-session moves the calendar to today
     // for the same reason.
     LaunchedEffect(pocViewModel.hasLiveData) {
-        if (pocViewModel.hasLiveData && selectedDate == FixtureNow.today) {
+        if (pocViewModel.hasLiveData && selectedDate == SampleClock.today()) {
             selectedDate = LocalDate.now()
         }
     }

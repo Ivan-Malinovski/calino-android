@@ -44,7 +44,7 @@ android {
         // line as the web/Capacitor Android app.
         versionCode = appVersionCode
         versionName = repositoryVersion
-        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+        testInstrumentationRunner = "calino.malinov.ski.CalinoTestRunner"
         resValue("bool", "calino_update_check_enabled", (!playStoreBuild).toString())
     }
 

@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="host_sample_notice">Eksempelkalender for maj 2026\nTilføj en kalender til dine datoer</string>
+    <string name="host_sample_notice">Eksempelkalender\nTilføj en kalender til dine datoer</string>
     <string name="host_sample_dismiss">Luk besked om eksempelkalender</string>
     <string name="host_export_write_error">Kalendereksporten kunne ikke gemmes.</string>
     <string name="host_import_read_error">Kalenderfilen kunne ikke læses.</string>

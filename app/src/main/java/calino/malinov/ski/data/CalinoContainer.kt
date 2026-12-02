@@ -76,6 +76,7 @@ import calino.malinov.ski.data.model.CategoryStyleRule
 import calino.malinov.ski.data.settings.SettingsSyncState
 import calino.malinov.ski.data.settings.SettingsSyncer
 import calino.malinov.ski.state.CalinoPreferenceStore
+import calino.malinov.ski.state.SampleClock
 import kotlinx.coroutines.flow.MutableStateFlow
 import java.time.Instant
 import calino.malinov.ski.state.SharedPreferencesPreferenceStore
@@ -151,7 +152,7 @@ class CalinoContainer private constructor(context: Context) {
 
     private val http = DavHttp(clientCertificates = clientCertificates)
 
-    val fixtureRepository = FixtureRepository()
+    val fixtureRepository = FixtureRepository(anchor = SampleClock.anchor())
 
     private val credentialStore: CredentialStore = KeystoreCredentialStore(application)
 
@@ -468,7 +469,7 @@ class CalinoContainer private constructor(context: Context) {
      * Begin planning reminders from live data, and apply anything the shade
      * queued while there was no repository to apply it to.
      *
-     * Only started by the UI: fixture mode is frozen May 2026 sample data and
+     * Only started by the UI: fixture mode is sample data and
      * must never schedule a real alarm, and a process woken only to re-arm
      * reads the stored plan instead of recomputing one.
      */

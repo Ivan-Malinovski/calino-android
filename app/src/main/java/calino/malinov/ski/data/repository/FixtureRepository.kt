@@ -261,20 +261,29 @@ data class UndoableChange internal constructor(
 )
 
 /** Fixture-only local repository. It has no CalDAV, accounts, or network path. */
-class FixtureRepository : CalinoRepository {
+class FixtureRepository(
+    /**
+     * The Monday the sample data is laid out around. Every sample date is the
+     * frozen May 2026 layout moved by whole weeks, so weekdays (and every
+     * weekly rule) stay as authored. The default is the frozen date the tests
+     * assert against; the app passes the current week.
+     */
+    private val anchor: LocalDate = FixtureDate,
+) : CalinoRepository {
     companion object {
         /** A fixture series is expanded this far ahead of its first day, in years. */
         private const val TaskSeriesSpan = 1L
         private const val MaxTaskSeriesRows = 400
 
+        /** The frozen anchor: Monday 2026-05-18, the layout the sample was authored on. */
         val FixtureDate: LocalDate = LocalDate.of(2026, 5, 18)
     }
 
     private val state = mutableStateOf(
         CalinoSnapshot(
-            events = fixtureEvents(),
-            tasks = fixtureTasks(),
-            journals = fixtureJournals(),
+            events = fixtureEvents(anchor),
+            tasks = fixtureTasks(anchor),
+            journals = fixtureJournals(anchor),
             contacts = fixtureContacts(),
             addressBooks = FixtureAddressBooks,
         ),
@@ -714,7 +723,7 @@ class FixtureRepository : CalinoRepository {
     }
 
     /**
-     * Restore the frozen May 2026 dataset.
+     * Restore the sample dataset around the repository's anchor.
      *
      * The container is process-scoped and instrumented tests share one process,
      * so a test that completes a task or files an event would otherwise be
@@ -733,9 +742,9 @@ class FixtureRepository : CalinoRepository {
         nextContactId = 1
         update {
             CalinoSnapshot(
-                events = fixtureEvents(),
-                tasks = fixtureTasks(),
-                journals = fixtureJournals(),
+                events = fixtureEvents(anchor),
+                tasks = fixtureTasks(anchor),
+                journals = fixtureJournals(anchor),
                 contacts = fixtureContacts(),
                 addressBooks = FixtureAddressBooks,
                 revision = it.revision,
@@ -815,17 +824,30 @@ private fun allDay(
     recurrence = recurrence,
 )
 
-private fun fixtureEvents(): List<CalEvent> {
-    val may = { day: Int -> LocalDate.of(2026, 5, day) }
-    val april = { day: Int -> LocalDate.of(2026, 4, day) }
-    val june = { day: Int -> LocalDate.of(2026, 6, day) }
-    val weeklyGym = "FREQ=WEEKLY;BYDAY=TU;UNTIL=20260630T235959Z"
-    val weeklyCall = "FREQ=WEEKLY;BYDAY=TH;UNTIL=20260630T235959Z"
+/**
+ * A date authored on the May 2026 layout, moved to sit around [anchor].
+ * [FixtureRepository.FixtureDate] is Monday, so a whole-week shift keeps every
+ * weekday and every BYDAY rule as written.
+ */
+private fun LocalDate.moved(anchor: LocalDate): LocalDate =
+    plusDays(ChronoUnit.DAYS.between(FixtureRepository.FixtureDate, anchor))
+
+private fun fixtureDate(anchor: LocalDate, year: Int, month: Int, day: Int): LocalDate =
+    LocalDate.of(year, month, day).moved(anchor)
+
+private fun fixtureEvents(anchor: LocalDate): List<CalEvent> {
+    val may = { day: Int -> fixtureDate(anchor, 2026, 5, day) }
+    val april = { day: Int -> fixtureDate(anchor, 2026, 4, day) }
+    val june = { day: Int -> fixtureDate(anchor, 2026, 6, day) }
+    // The authored series ran to 30 June, 43 days after the anchor.
+    val until = fixtureDate(anchor, 2026, 6, 30).format(FixtureExceptionDate) + "T235959Z"
+    val weeklyGym = "FREQ=WEEKLY;BYDAY=TU;UNTIL=$until"
+    val weeklyCall = "FREQ=WEEKLY;BYDAY=TH;UNTIL=$until"
     return listOf(
         // Existing POC identity and May 18 records stay stable.
         timed(
-            "evt-design", "Design review", FixtureRepository.FixtureDate, Blue, LocalTime.of(10, 0), 60,
-            "FREQ=WEEKLY;BYDAY=MO;UNTIL=20260630T235959Z", "Studio",
+            "evt-design", "Design review", anchor, Blue, LocalTime.of(10, 0), 60,
+            "FREQ=WEEKLY;BYDAY=MO;UNTIL=$until", "Studio",
             notes = """## Review checklist
 
 - [x] Share the prototype
@@ -840,7 +862,7 @@ Questions? Write to studio@example.com.""",
             calendarId = "work",
         ),
         timed(
-            "evt-lunch", "Lunch with Maya", FixtureRepository.FixtureDate, Rose, LocalTime.of(12, 30), 90,
+            "evt-lunch", "Lunch with Maya", anchor, Rose, LocalTime.of(12, 30), 90,
             location = "Café Lumen",
             notes = "**Booking:** [View the reservation](https://example.com/reservation)\n\nCall the café on **+45 31 44 08 77** if we are late, or mail lumen@example.com.",
             calendarId = "personal",
@@ -876,12 +898,12 @@ Questions? Write to studio@example.com.""",
         // fixes. Its master is April 24; the band must still show May 22-23.
         allDay(
             "evt-studio-residency", "Studio Residency", april(24), Plum, "work",
-            endDate = april(25), recurrence = "FREQ=WEEKLY;BYDAY=FR;UNTIL=20260630T235959Z",
+            endDate = april(25), recurrence = "FREQ=WEEKLY;BYDAY=FR;UNTIL=$until",
         ),
         timed("evt-st-patricks-lunch", "St. Patrick's Lunch", may(17), Amber, LocalTime.of(12, 0), 90, location = "The Green Room"),
         // A CONFERENCE link only: it adds a Join action without changing any
         // text the calendar surfaces show.
-        timed("evt-code-review", "Code Review Session", FixtureRepository.FixtureDate, Rose, LocalTime.of(14, 0), 60, calendarId = "work")
+        timed("evt-code-review", "Code Review Session", anchor, Rose, LocalTime.of(14, 0), 60, calendarId = "work")
             .copy(
                 conferenceUrl = "https://meet.google.com/cal-inoc-rev",
                 // One link and one inline file: the detail card's two ways to open.
@@ -892,7 +914,7 @@ Questions? Write to studio@example.com.""",
             ),
         // Written for New York's clock: 09:00 there, wherever the device is.
         // Shows the detail card's "in New York" line and the editor's zone.
-        LocalDate.of(2026, 5, 19).atTime(9, 0).atZone(java.time.ZoneId.of("America/New_York"))
+        may(19).atTime(9, 0).atZone(java.time.ZoneId.of("America/New_York"))
             .withZoneSameInstant(java.time.ZoneId.systemDefault()).toLocalDateTime().let { start ->
                 timed("evt-ny-sync", "New York office sync", start.toLocalDate(), Blue, start.toLocalTime(), 45, calendarId = "work")
                     .copy(zoneId = "America/New_York")
@@ -905,10 +927,10 @@ Questions? Write to studio@example.com.""",
         allDay("evt-family-vacation", "Family Vacation", may(24), Amber, "travel", endDate = may(26)),
         timed("evt-doctor", "Doctor Checkup", may(24), Rose, LocalTime.of(9, 30), 60, location = "North Clinic"),
         timed("evt-brunch", "Brunch with Friends", may(27), Blue, LocalTime.of(12, 0), 120, location = "Cafe Rouge"),
-        timed("evt-yoga", "Yoga Class", may(27), Blue, LocalTime.of(18, 0), 60, "FREQ=WEEKLY;BYDAY=WE;UNTIL=20260630T235959Z"),
+        timed("evt-yoga", "Yoga Class", may(27), Blue, LocalTime.of(18, 0), 60, "FREQ=WEEKLY;BYDAY=WE;UNTIL=$until"),
         timed("evt-client-05-28", "Client Call · Acme Corp", may(28), Rose, LocalTime.of(11, 0), 30, location = "Google Meet", calendarId = "work"),
         timed("evt-gym-05-28", "Gym Session", may(28), Blue, LocalTime.of(7, 0), 60),
-        timed("evt-manager", "One-on-One with Manager", may(29), Rose, LocalTime.of(16, 0), 30, "FREQ=WEEKLY;BYDAY=FR;UNTIL=20260630T235959Z", calendarId = "work"),
+        timed("evt-manager", "One-on-One with Manager", may(29), Rose, LocalTime.of(16, 0), 30, "FREQ=WEEKLY;BYDAY=FR;UNTIL=$until", calendarId = "work"),
         timed("evt-retrospective", "Q1 Retrospective", may(30), Rose, LocalTime.of(15, 0), 90, location = "Conference Room C", calendarId = "work"),
         timed("evt-report", "Monthly Report Deadline", may(31), Rose, LocalTime.of(11, 0), 60, calendarId = "work"),
     ).map { event -> fixtureCategories[event.id]?.let { event.copy(categories = it) } ?: event }
@@ -929,8 +951,9 @@ private val fixtureCategories = mapOf(
     "evt-brunch" to listOf("Maybe"),
 )
 
-private fun fixtureTasks(): List<CalTask> {
-    val day = FixtureRepository.FixtureDate
+private fun fixtureTasks(anchor: LocalDate): List<CalTask> {
+    val day = anchor
+    val may = { d: Int -> fixtureDate(anchor, 2026, 5, d) }
     return listOf(
         CalTask(
             "task-inbox", "Review calendar notes", Green, day, category = "Work",
@@ -948,11 +971,11 @@ private fun fixtureTasks(): List<CalTask> {
 Florist: 555-123-4567""",
         ),
         CalTask("task-done", "Book accommodation", Blue, day.minusDays(1), done = true, category = "Travel"),
-        CalTask("task-renew", "Renew car insurance", Rose, LocalDate.of(2026, 5, 28), category = "Admin", priority = 6),
-        CalTask("task-dentist", "Schedule dentist appointment", Blue, LocalDate.of(2026, 5, 25)),
-        CalTask("task-documentation", "Update documentation", Green, LocalDate.of(2026, 5, 20), done = true, category = "Work"),
+        CalTask("task-renew", "Renew car insurance", Rose, may(28), category = "Admin", priority = 6),
+        CalTask("task-dentist", "Schedule dentist appointment", Blue, may(25)),
+        CalTask("task-documentation", "Update documentation", Green, may(20), done = true, category = "Work"),
         CalTask("task-weekend", "Plan weekend trip", Green, day, done = true),
-        CalTask("task-goals", "Review Q1 goals", Plum, LocalDate.of(2026, 5, 15), category = "Work"),
+        CalTask("task-goals", "Review Q1 goals", Plum, may(15), category = "Work"),
         CalTask("task-week-plumber", "Call the plumber", Amber, day.plusDays(6), startDate = day,
             notes = "Find a convenient time this week. Hold and drag to schedule, or use Schedule from the menu."),
         CalTask("task-week-flights", "Book summer flights", Blue, day.plusDays(9), startDate = day.plusDays(3), category = "Travel"),
@@ -989,7 +1012,8 @@ private fun fixtureRepeatingTask(
     )
 }
 
-private fun fixtureJournals(): List<JournalEntry> {
+private fun fixtureJournals(anchor: LocalDate): List<JournalEntry> {
+    val may = { d: Int -> fixtureDate(anchor, 2026, 5, d) }
     fun entry(
         id: String,
         date: LocalDate,
@@ -998,13 +1022,13 @@ private fun fixtureJournals(): List<JournalEntry> {
         categories: List<String> = emptyList(),
     ) = JournalEntry(id, date, title, body, categories = categories)
     return listOf(
-        entry("journal-1", FixtureRepository.FixtureDate, "A clear Monday", "A small, useful beginning to the week.", listOf("Personal")),
-        entry("journal-may-08", LocalDate.of(2026, 5, 8), "", "A quiet day to reset and notice what is working."),
-        entry("journal-may-15", LocalDate.of(2026, 5, 15), "Lunch with Mom", "Good food, familiar stories, and time away from the screen.", listOf("Personal")),
-        entry("journal-may-16", LocalDate.of(2026, 5, 16), "Design Sprint — Day 1", "The first sketches made the problem feel smaller.", listOf("Work", "Ideas")),
-        entry("journal-may-22", LocalDate.of(2026, 5, 22), "Product Planning Workshop", "The team left with three decisions and one useful question.", listOf("Work")),
-        entry("journal-may-27", LocalDate.of(2026, 5, 27), "Brunch with Friends", "A sunny table and no rush to leave.", listOf("Personal")),
-        entry("journal-may-30", LocalDate.of(2026, 5, 30), "Q1 Retrospective", "Keep the small rituals; remove the needless handoffs.", listOf("Work")),
+        entry("journal-1", anchor, "A clear Monday", "A small, useful beginning to the week.", listOf("Personal")),
+        entry("journal-may-08", may(8), "", "A quiet day to reset and notice what is working."),
+        entry("journal-may-15", may(15), "Lunch with Mom", "Good food, familiar stories, and time away from the screen.", listOf("Personal")),
+        entry("journal-may-16", may(16), "Design Sprint — Day 1", "The first sketches made the problem feel smaller.", listOf("Work", "Ideas")),
+        entry("journal-may-22", may(22), "Product Planning Workshop", "The team left with three decisions and one useful question.", listOf("Work")),
+        entry("journal-may-27", may(27), "Brunch with Friends", "A sunny table and no rush to leave.", listOf("Personal")),
+        entry("journal-may-30", may(30), "Q1 Retrospective", "Keep the small rituals; remove the needless handoffs.", listOf("Work")),
     )
 }
 

@@ -196,7 +196,7 @@ import calino.malinov.ski.qa.monthSelectorMorphProgress
 import calino.malinov.ski.qa.monthUnfoldPhase
 import calino.malinov.ski.qa.monthCanvasVisibleDuringWeekPreview
 import calino.malinov.ski.util.CalinoDefaultView
-import calino.malinov.ski.state.FixtureNow
+import calino.malinov.ski.state.SampleClock
 import calino.malinov.ski.state.LocalCalinoNow
 import calino.malinov.ski.state.LocalCalinoPreferences
 import calino.malinov.ski.state.LocalTimeFormat
@@ -594,7 +594,7 @@ fun HomeScreen(
     visibleCalendarIds: Set<String> = emptySet(),
     filterCalendarVisibility: Boolean = false,
     modifier: Modifier = Modifier,
-    initialDate: LocalDate = FixtureNow.today,
+    initialDate: LocalDate = SampleClock.today(),
     onOpenMenu: (() -> Unit)? = null,
     onDateChanged: (LocalDate) -> Unit = {},
     onDayClick: ((LocalDate) -> Unit)? = null,

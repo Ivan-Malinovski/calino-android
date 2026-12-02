@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="host_sample_notice">May 2026 sample calendar\nAdd a calendar for your dates</string>
+    <string name="host_sample_notice">Sample calendar\nAdd a calendar for your dates</string>
     <string name="host_sample_dismiss">Dismiss sample calendar notice</string>
     <string name="host_export_write_error">The calendar export could not be written.</string>
     <string name="host_import_read_error">That calendar file could not be read.</string>

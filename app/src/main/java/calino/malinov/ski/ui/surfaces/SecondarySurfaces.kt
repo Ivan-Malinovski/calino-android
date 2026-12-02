@@ -195,7 +195,7 @@ import calino.malinov.ski.data.parser.PocQuickAddKind
 import calino.malinov.ski.data.parser.parseQuickAdd
 import calino.malinov.ski.design.CalinoColors
 import calino.malinov.ski.design.CalinoMotion
-import calino.malinov.ski.state.FixtureNow
+import calino.malinov.ski.state.SampleClock
 import calino.malinov.ski.state.LocalCalinoNow
 import calino.malinov.ski.state.LocalCalinoPreferences
 import calino.malinov.ski.state.LocalTimeFormat
@@ -382,13 +382,13 @@ fun EventActionMenu(
 private const val CompletionVisualSettleMillis = 400L
 
 /**
- * The fixture anchor, for sample records and preview defaults only.
+ * The sample's today, for sample records and preview defaults only.
  *
  * Anything that means "today" reads [LocalCalinoNow] instead -- this used to be
  * a fourth frozen copy of the date and it made every Today/Tomorrow control
  * point at May 2026 even with a real account connected.
  */
-private val May18 = FixtureNow.today
+private val May18: LocalDate get() = SampleClock.today()
 
 @Composable @ReadOnlyComposable
 private fun eventColor(event: CalEvent) = CalinoColors.forEvent(Color(event.color))

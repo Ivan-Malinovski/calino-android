@@ -147,7 +147,7 @@ fun JournalSurface(
     onEditingChanged: (Boolean) -> Unit = {},
     openEntryId: String? = null,
     onOpenEntryConsumed: () -> Unit = {},
-    newEntryDate: LocalDate = LocalDate.of(2026, 5, 18),
+    newEntryDate: LocalDate = calino.malinov.ski.state.SampleClock.today(),
     onOpenMenu: (() -> Unit)? = null,
     onOpenSearch: (() -> Unit)? = null,
     startEntryRequest: Int = 0,

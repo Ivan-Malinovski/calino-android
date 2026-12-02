@@ -91,7 +91,7 @@ import calino.malinov.ski.ui.components.AgendaTaskRow
 import calino.malinov.ski.ui.components.CalinoMonthHeading
 import calino.malinov.ski.ui.components.rememberMonthYearPicker
 import calino.malinov.ski.ui.components.calinoPressable
-import calino.malinov.ski.state.FixtureNow
+import calino.malinov.ski.state.SampleClock
 import calino.malinov.ski.state.LocalCalinoNow
 import calino.malinov.ski.state.LocalTimeFormat
 import calino.malinov.ski.ui.home.MonthPagerPageCount
@@ -143,7 +143,7 @@ fun AgendaScreen(
     tasks: List<CalTask>,
     pendingInvitations: List<CalEvent> = emptyList(),
     modifier: Modifier = Modifier,
-    initialDate: LocalDate = FixtureNow.today,
+    initialDate: LocalDate = SampleClock.today(),
     onOpenMenu: (() -> Unit)? = null,
     onDateChanged: (LocalDate) -> Unit = {},
     /** A mounted root preview must not publish a new committed reading date. */
