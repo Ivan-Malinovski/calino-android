@@ -44,6 +44,7 @@ import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -156,7 +157,9 @@ import calino.malinov.ski.util.CalinoWeekStart
 import calino.malinov.ski.util.LocalCalinoLocale
 import calino.malinov.ski.util.WidgetEarlierToday
 import calino.malinov.ski.util.WidgetLookAhead
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.first
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
@@ -294,7 +297,6 @@ fun SettingsSurface(
     }
 
     LaunchedEffect(section) {
-        sectionRailState.animateScrollToItem(SettingsSection.entries.indexOf(section))
         // A chip tap is an explicit destination. Let animateScrollToPage use
         // the pager's scroll mutex to replace an in-progress finger settle;
         // skipping while scrolling lets the old settle overwrite the tap.
@@ -303,6 +305,19 @@ fun SettingsSurface(
         ) {
             sectionPagerState.animateScrollToPage(section.ordinal)
         }
+        // The rail follows the pager while it moves (below); this puts it on
+        // the chosen chip when the pager did not move, on first composition
+        // and while search keeps the pager out of the tree.
+        sectionRailState.centreOnPosition(section.ordinal.toFloat())
+    }
+
+    // The rail rides along with the pager, a frame behind the finger at most:
+    // the chip row is centred on the point between the two chips the swipe is
+    // between, so the selected chip never waits for the settle to come into
+    // view and never jumps once it does.
+    LaunchedEffect(sectionPagerState) {
+        snapshotFlow { sectionPagerState.currentPage + sectionPagerState.currentPageOffsetFraction }
+            .collectLatest { position -> sectionRailState.centreOnPosition(position) }
     }
 
     // The section rail remains an accessible shortcut, while the pager is the
@@ -527,6 +542,36 @@ fun SettingsSurface(
                 onDismiss = { subscribeOpen = false },
                 onSubscribe = onSubscribeWebcal,
             )
+        }
+    }
+}
+
+/**
+ * Scrolls so the viewport's centre sits on [position]: a whole number is that
+ * item's centre, a fraction a point between it and the next item's. Absolute
+ * rather than a delta, so a stale layout pass cannot make it overshoot, and
+ * the scroll bounds keep the first and last chips from being dragged off the
+ * edge. When the two items are not laid out yet it brings the first one into
+ * view and measures again.
+ */
+private suspend fun LazyListState.centreOnPosition(position: Float) {
+    val lower = kotlin.math.floor(position).toInt().coerceIn(0, SettingsSection.entries.lastIndex)
+    val upper = kotlin.math.ceil(position).toInt().coerceIn(0, SettingsSection.entries.lastIndex)
+    val fraction = (position - lower).coerceIn(0f, 1f)
+    repeat(2) { attempt ->
+        val items = layoutInfo.visibleItemsInfo
+        val a = items.firstOrNull { it.index == lower }
+        val b = items.firstOrNull { it.index == upper }
+        if (a != null && b != null) {
+            val viewportCentre = (layoutInfo.viewportStartOffset + layoutInfo.viewportEndOffset) / 2f
+            val distance = (b.offset + b.size / 2f) - (a.offset + a.size / 2f)
+            val lowerStart = viewportCentre - a.size / 2f - fraction * distance
+            scrollToItem(lower, scrollOffset = (-lowerStart).toInt())
+            return
+        }
+        if (attempt == 0) {
+            scrollToItem(lower)
+            snapshotFlow { layoutInfo.visibleItemsInfo.any { it.index == lower } }.first { it }
         }
     }
 }
