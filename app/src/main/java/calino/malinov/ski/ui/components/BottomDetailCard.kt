@@ -28,6 +28,9 @@ fun BottomDetailCard(
     allowDownwardDismissInEndPanel: Boolean = false,
     surfaceKind: CalinoSurfaceKind = CalinoSurfaceKind.Detail,
     handleColor: Color = CalinoColors.Canvas,
+    // How tall the card would like to be; the host still caps it at the
+    // tallest a sheet goes, so only a card with little to show gets shorter.
+    preferredSurfaceHeight: androidx.compose.ui.unit.Dp? = null,
     // The card's action pill, hosted in the pill lane rather than in the card,
     // so it can change shape in place instead of leaving with the card.
     pill: (@Composable () -> Unit)? = null,
@@ -39,6 +42,7 @@ fun BottomDetailCard(
         onDismiss = onDismiss,
         modifier = modifier,
         contentDescription = stringResource(R.string.cal_dismiss_detail_card),
+        preferredSurfaceHeight = preferredSurfaceHeight,
         pill = pill,
         dismissConfirmationActive = dismissConfirmationActive,
         dismissRequiresConfirmation = dismissRequiresConfirmation,

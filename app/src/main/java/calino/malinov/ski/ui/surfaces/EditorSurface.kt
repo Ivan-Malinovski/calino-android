@@ -44,6 +44,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -64,6 +65,8 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import calino.malinov.ski.data.model.Attendee
@@ -245,11 +248,26 @@ fun EditorSurface(
         )
     }
 
+    // A form with little in it should not open a sheet the height of a full
+    // one: the header and the form report how tall they are, and the sheet
+    // asks for that plus its own handle and divider. The host caps it at the
+    // tallest a sheet goes, so a long form still scrolls. Whole dp, so a
+    // growing section retargets the sheet's height in steps, not every pixel.
+    val editorDensity = LocalDensity.current
+    var headerHeightPx by remember { mutableIntStateOf(0) }
+    var formHeightPx by remember { mutableIntStateOf(0) }
+    val preferredSheetHeight = if (headerHeightPx > 0 && formHeightPx > 0) {
+        with(editorDensity) { (headerHeightPx + formHeightPx).toDp() }
+            .let { kotlin.math.ceil(it.value).dp + EditorSheetChrome }
+            .coerceAtLeast(EditorSheetMinHeight)
+    } else null
+
     ImeResizeWhile(shown)
     BottomDetailCard(
         visible = shown,
         onDismiss = dismiss,
         modifier = Modifier.fillMaxSize(),
+        preferredSurfaceHeight = preferredSheetHeight,
         canStartDismiss = { !showDiscard && editorScrollState.value == 0 },
         resetKey = showDiscard,
         dismissConfirmationActive = showDiscard,
@@ -297,14 +315,16 @@ fun EditorSurface(
         },
     ) { detailModifier ->
         Column(detailModifier.fillMaxSize().background(CalinoColors.Canvas)) {
-            EditorHeader(
-                draft = draft,
-                onInput = { input ->
-                    draft = draft.applyInput(input, baseDate, defaultDurationMinutes).rematchedFrom(draft, autoCategoryRules)
-                },
-                onDismiss = dismiss,
-                onPhoto = onPhoto,
-            )
+            Box(Modifier.onSizeChanged { headerHeightPx = it.height }) {
+                EditorHeader(
+                    draft = draft,
+                    onInput = { input ->
+                        draft = draft.applyInput(input, baseDate, defaultDurationMinutes).rematchedFrom(draft, autoCategoryRules)
+                    },
+                    onDismiss = dismiss,
+                    onPhoto = onPhoto,
+                )
+            }
             HorizontalDivider(color = CalinoColors.Ink.copy(alpha = .09f))
 
             // The form's viewport ends at the keyboard, so the field being
@@ -313,8 +333,14 @@ fun EditorSurface(
             Box(Modifier.weight(1f).fillMaxWidth().imeOverlapPadding()) {
                 Column(
                     Modifier
-                        .fillMaxSize()
+                        // Width only: a fillMaxSize here would set the form's
+                        // minimum height to the viewport, and the measured
+                        // height would be the viewport's, never the content's.
+                        .fillMaxWidth()
                         .verticalScroll(editorScrollState)
+                        // After the scroll, so it sees the form's own height
+                        // and not the viewport it scrolls in.
+                        .onSizeChanged { formHeightPx = it.height }
                         .padding(horizontal = 20.dp),
                 ) {
                     if (!draft.isEditing) {
@@ -398,6 +424,10 @@ fun EditorSurface(
         }
     }
 }
+
+/** The card's drag handle (24) and the rule under the header (1). */
+private val EditorSheetChrome = 25.dp
+private val EditorSheetMinHeight = 280.dp
 
 private fun addLabelFor(draft: EditorDraft, context: android.content.Context, dateFormat: java.time.format.DateTimeFormatter): String = when (draft.kind) {
     PocQuickAddKind.Event -> if (draft.isEditing) {
