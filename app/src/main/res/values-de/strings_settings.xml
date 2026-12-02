@@ -13,6 +13,16 @@
     <string name="set_journal">Journal</string>
     <string name="set_surfaces">Ansichten</string>
     <string name="set_contacts">Kontakte</string>
+    <string name="set_display_size">Anzeigegröße</string>
+    <string name="set_app_size">App-Größe</string>
+    <string name="set_make_everything_in_calino_smaller_to_fit_more_on_screen">Alles in Calino verkleinern, damit mehr auf den Bildschirm passt</string>
+    <string name="set_size_default">Standard</string>
+    <string name="set_size_90">90%%</string>
+    <string name="set_size_80">80%%</string>
+    <string name="set_two_line_titles">Zweizeilige Termintitel</string>
+    <string name="set_let_event_titles_wrap_in_the_month_grid_when_there_is_room">Titel im Monatsraster umbrechen, wenn Platz ist</string>
+    <string name="set_search_terms_two_line_titles">umbruch zweizeilig titel monat termine namen abgeschnitten</string>
+    <string name="set_size_70">70%%</string>
     <string name="set_theme">Design</string>
     <string name="set_appearance_light_dark_system">appearance light dark system</string>
     <string name="set_default_view">Standardansicht</string>
@@ -379,6 +389,7 @@ Letzte erfolgreiche Synchronisierung: %2$s</string>
     <string name="set_search_terms_time_format">Uhr 12 24 Stunden</string>
     <string name="set_search_terms_journal">Navigation Notizen Tagebuch</string>
     <string name="set_search_terms_contacts">Navigation Kontakte</string>
+    <string name="set_search_terms_app_size">größe zoom dpi skalierung kleiner größer anzeige</string>
     <string name="set_search_terms_theme">Erscheinungsbild hell dunkel System</string>
     <string name="set_search_terms_default_view">Kalender Startansicht</string>
     <string name="set_search_terms_first_day">Kalender Raster</string>

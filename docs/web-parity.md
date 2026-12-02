@@ -60,6 +60,19 @@ write failures in the pill lane and Settings → Calendars & sync).
   the dialer (never places a call), `mailto:` the mail composer
   (`ui/components/TextEntities.kt`, `LinkedText.kt`). The web app only links what
   Markdown already autolinks.
+- Display size (Settings → Display): scales the whole app's density to 90, 80
+  or 70 % so more fits on a small or high-density phone, the in-app equivalent
+  of lowering the system DPI for Calino only.
+- Optional two-line event titles in the expanded month grid (Settings → Display,
+  off by default): only a card whose title does not fit on one line grows to two
+  lines; the rest stay one line. A lane is as tall as its tallest card in that
+  week row. Lanes grow from the top down while everything the density setting
+  shows still fits, so a taller card never pushes an event into "+n"
+  (`monthRowLanes`). Like the web's adaptive rows, the current week and the
+  weeks after it come first: past weeks shrink (never below one card under the
+  date) to give those weeks room for second lines (`monthRowHeightScales`), so a
+  past week is the first to fall back to one line. Rows still too short for a
+  taller lane stay one line; Display size 80 % makes room.
 - Reminders and notifications with actions, overdue-task nagging (`notify/`).
 - Undo offers and the 30-day local trash.
 - The offline queue: a write lands locally and flushes on the next sync

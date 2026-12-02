@@ -13,6 +13,16 @@
     <string name="set_journal">Journal</string>
     <string name="set_surfaces">Surfaces</string>
     <string name="set_contacts">Contacts</string>
+    <string name="set_display_size">Display size</string>
+    <string name="set_app_size">App size</string>
+    <string name="set_make_everything_in_calino_smaller_to_fit_more_on_screen">Make everything in Calino smaller to fit more on screen</string>
+    <string name="set_size_default">Default</string>
+    <string name="set_size_90">90%%</string>
+    <string name="set_size_80">80%%</string>
+    <string name="set_two_line_titles">Two-line event titles</string>
+    <string name="set_let_event_titles_wrap_in_the_month_grid_when_there_is_room">Let event titles wrap in the month grid when there is room</string>
+    <string name="set_search_terms_two_line_titles">wrap two line titles month events names cut off</string>
+    <string name="set_size_70">70%%</string>
     <string name="set_theme">Theme</string>
     <string name="set_appearance_light_dark_system">appearance light dark system</string>
     <string name="set_default_view">Default view</string>
@@ -379,6 +389,7 @@ Last successful sync: %2$s</string>
     <string name="set_search_terms_time_format">clock 12 24 hour</string>
     <string name="set_search_terms_journal">navigation notes journal</string>
     <string name="set_search_terms_contacts">navigation contacts</string>
+    <string name="set_search_terms_app_size">size zoom dpi scale smaller bigger display</string>
     <string name="set_search_terms_theme">appearance light dark system</string>
     <string name="set_search_terms_default_view">calendar start view</string>
     <string name="set_search_terms_first_day">calendar grid</string>

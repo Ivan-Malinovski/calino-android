@@ -13,6 +13,16 @@
     <string name="set_journal">Dagbog</string>
     <string name="set_surfaces">Visninger</string>
     <string name="set_contacts">Kontakter</string>
+    <string name="set_display_size">Skærmstørrelse</string>
+    <string name="set_app_size">Appstørrelse</string>
+    <string name="set_make_everything_in_calino_smaller_to_fit_more_on_screen">Gør alt i Calino mindre, så der er plads til mere på skærmen</string>
+    <string name="set_size_default">Standard</string>
+    <string name="set_size_90">90%%</string>
+    <string name="set_size_80">80%%</string>
+    <string name="set_two_line_titles">Begivenhedstitler på to linjer</string>
+    <string name="set_let_event_titles_wrap_in_the_month_grid_when_there_is_room">Lad titler ombrydes i månedsvisningen, når der er plads</string>
+    <string name="set_search_terms_two_line_titles">ombryd to linjer titler måned begivenheder navne afkortet</string>
+    <string name="set_size_70">70%%</string>
     <string name="set_theme">Tema</string>
     <string name="set_appearance_light_dark_system">appearance light dark system</string>
     <string name="set_default_view">Standardvisning</string>
@@ -379,6 +389,7 @@ Seneste vellykkede synkronisering: %2$s</string>
     <string name="set_search_terms_time_format">ur 12 24 timer</string>
     <string name="set_search_terms_journal">navigation noter dagbog</string>
     <string name="set_search_terms_contacts">navigation kontakter</string>
+    <string name="set_search_terms_app_size">størrelse zoom dpi skala mindre større skærm</string>
     <string name="set_search_terms_theme">udseende lys mørk system</string>
     <string name="set_search_terms_default_view">kalender startvisning</string>
     <string name="set_search_terms_first_day">kalender gitter</string>

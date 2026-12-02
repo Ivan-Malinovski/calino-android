@@ -237,6 +237,7 @@ import androidx.core.view.WindowCompat
 import calino.malinov.ski.design.CalinoTheme
 import calino.malinov.ski.design.CalinoThemes
 import calino.malinov.ski.util.CalinoThemeChoice
+import androidx.compose.ui.unit.Density
 import calino.malinov.ski.state.LocalTaskLookup
 import calino.malinov.ski.state.FixtureNow
 import calino.malinov.ski.state.CalinoFoldPosture
@@ -1087,6 +1088,18 @@ fun CalinoApp() {
     // The lane owns delayed work (a write's "Saved" beat, an offer's window),
     // so a recreated Activity has to take its timer down with it.
     androidx.compose.runtime.DisposableEffect(pillLane) { onDispose { pillLane.close() } }
+    // The display size scales the density for the whole tree, so every dp,
+    // sp and fold measurement below it agrees with what is drawn. It animates
+    // so choosing a size reads as the app resizing, not a relaunch.
+    val systemDensity = LocalDensity.current
+    val displayScale by androidx.compose.animation.core.animateFloatAsState(
+        preferences.displaySize.scale,
+        androidx.compose.animation.core.tween(280),
+        label = "display size",
+    )
+    CompositionLocalProvider(
+        LocalDensity provides Density(systemDensity.density * displayScale, systemDensity.fontScale),
+    ) {
     CalinoTheme(if (dark) CalinoThemes.PaperDark else CalinoThemes.PaperLight) {
         SystemBarAppearance(light = !dark)
         CompositionLocalProvider(
@@ -1108,6 +1121,7 @@ fun CalinoApp() {
                 }
             }
         }
+    }
     }
 }
 

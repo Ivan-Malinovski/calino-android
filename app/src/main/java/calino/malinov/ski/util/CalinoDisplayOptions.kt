@@ -188,3 +188,29 @@ enum class CalinoThemeChoice(val label: String) {
             entries.firstOrNull { it.name == name } ?: Default
     }
 }
+
+/**
+ * How large the whole app draws, as a fraction of the system display size.
+ *
+ * Android lets a person shrink everything in Settings, but not every phone
+ * offers it (and Samsung's per-app screen zoom is not on every device). On a
+ * narrow screen the default size leaves a month cell too small for an event
+ * title, so this scales the app's own density: the same effect as a lower DPI,
+ * applied to Calino only. Text follows the layout, and the person's font size
+ * still applies on top.
+ *
+ * Smaller steps shrink touch lanes in proportion, so the floor is deliberately
+ * well above what would push a 44dp control below a comfortable tap.
+ */
+enum class CalinoDisplaySize(val label: String, val scale: Float) {
+    Default("Default", 1f),
+    Compact("Compact", 0.9f),
+    Smaller("Smaller", 0.8f),
+    Smallest("Smallest", 0.7f),
+    ;
+
+    companion object {
+        fun fromName(name: String?): CalinoDisplaySize =
+            entries.firstOrNull { it.name == name } ?: Default
+    }
+}

@@ -3509,6 +3509,10 @@ private fun MonthGridHitTargets(
     onEventClick: ((CalEvent) -> Unit)? = null,
     onEventAction: ((EventMenuAction, CalEvent) -> Unit)? = null,
     weekGutter: Dp = 0.dp,
+    /** Lane heights the painted cards use per week row; the tap lanes follow them. */
+    rowLanes: List<MonthRowLanes>? = null,
+    /** Each expanded row's height as a multiple of an equal row; null is level. */
+    rowScales: List<Float>? = null,
 ) {
     // Read here rather than inside the draw scope, which is not composable.
     val today = LocalCalinoNow.current.today
@@ -3523,17 +3527,20 @@ private fun MonthGridHitTargets(
     }
     val chipHeightPx = with(density) { 20.dp.toPx() }
     val chipGapPx = with(density) { 2.dp.toPx() }
+    val oneLineLanes = remember(chipHeightPx, chipGapPx) { MonthRowLanes(FloatArray(0), chipGapPx, chipHeightPx) }
+    fun lanesFor(row: Int): MonthRowLanes = rowLanes?.getOrNull(row) ?: oneLineLanes
     val chipAreaHeightPx = (
         detailedRowHeightPx - with(density) { 2.dp.toPx() } -
             with(density) { 25.dp.toPx() } - with(density) { 1.dp.toPx() } -
             with(density) { 2.dp.toPx() }
         ).coerceAtLeast(0f)
-    val eventCapacity = monthCellChipCapacity(
-        chipAreaHeightPx,
-        chipHeightPx,
-        chipGapPx,
-        eventDensity.maxItems,
-    )
+    fun scaleFor(row: Int): Float = rowScales?.getOrNull(row) ?: 1f
+    val eventCapacities = remember(rowLanes, rowScales, rows, chipAreaHeightPx, detailedRowHeightPx, eventDensity, oneLineLanes) {
+        List(rows) { row ->
+            val area = (chipAreaHeightPx + detailedRowHeightPx * (scaleFor(row) - 1f)).coerceAtLeast(0f)
+            lanesFor(row).fit(area, eventDensity.maxItems)
+        }
+    }
     val compactWeekRow = ((compactDay.startOfWeek(weekStart).toEpochDay() - start.toEpochDay()) / 7L)
         .toInt()
         .coerceIn(0, rows - 1)
@@ -3546,7 +3553,7 @@ private fun MonthGridHitTargets(
         onEventAction,
         zoom,
         compactWeekRow,
-        eventCapacity,
+        eventCapacities,
     ) {
         if (
             !interactionEnabled ||
@@ -3564,7 +3571,7 @@ private fun MonthGridHitTargets(
                     // gesture that began on a neighboring surface.
                     if (zoom <= 1f && row != compactWeekRow) continue
                     val date = start.plusDays(index.toLong())
-                    events[date].orEmpty().take(eventCapacity).forEach { event -> if (event != null) add(date to event) }
+                    events[date].orEmpty().take(eventCapacities[row]).forEach { event -> if (event != null) add(date to event) }
                 }
             }
         }
@@ -3652,7 +3659,8 @@ private fun MonthGridHitTargets(
             val weight = if (row == compactWeekRow) 1f else compactOtherRowWeight
             compactAvailableHeightPx * weight / compactTotalRowWeight
         } else {
-            compactEqualRowHeightPx + (detailedRowHeightPx - compactEqualRowHeightPx) * detailProgress
+            compactEqualRowHeightPx +
+                (detailedRowHeightPx * scaleFor(row) - compactEqualRowHeightPx) * detailProgress
         }
         val cellWidth =
             ((constraints.maxWidth - gridLeftPx - horizontalPaddingPx) / 7).coerceAtLeast(1)
@@ -3664,7 +3672,6 @@ private fun MonthGridHitTargets(
             )
         }
         val eventHitHeightPx = 44.dp.roundToPx().toFloat()
-        val eventHitPitchPx = with(density) { 22.dp.toPx() }
         val eventPlaceables = measurables.drop(cellCount).map { measurable ->
             measurable.measure(
                 Constraints.fixed(cellWidth, eventHitHeightPx.roundToInt().coerceAtLeast(1)),
@@ -3709,7 +3716,7 @@ private fun MonthGridHitTargets(
                     val dateEvents = if (zoom <= 1f && row != compactWeekRow) {
                         emptyList()
                     } else {
-                        events[date].orEmpty().take(eventCapacity)
+                        events[date].orEmpty().take(eventCapacities[row])
                     }
                     if (rowHidden) {
                         eventIndex += dateEvents.count { it != null }
@@ -3722,8 +3729,7 @@ private fun MonthGridHitTargets(
                             val placeable = eventPlaceables.getOrNull(eventIndex++) ?: return@forEachIndexed
                             placeable.placeRelative(
                                 x = gridLeftPx + column * cellWidth,
-                                y = eventTop.roundToInt() + eventOffset *
-                                    eventHitPitchPx.roundToInt(),
+                                y = eventTop.roundToInt() + lanesFor(row).top(eventOffset).roundToInt(),
                             )
                         }
                     }
@@ -3825,6 +3831,7 @@ private fun StaticMonthGrid(
     val today = LocalCalinoNow.current.today
     val locale = LocalCalinoLocale
     val eventDensity = LocalCalinoPreferences.current.eventDensity
+    val twoLineTitles = LocalCalinoPreferences.current.monthTwoLineTitles
     val showWeekNumbers = LocalCalinoPreferences.current.showWeekNumbers
     val geometry = remember(month, weekStart) { monthGridGeometry(month, weekStart) }
     val start = geometry.start
@@ -3839,7 +3846,7 @@ private fun StaticMonthGrid(
     val dateStyle = CompactWeekDateStyle
     val weekdayStyle = CompactWeekWeekdayStyle
     val eventStyle = remember {
-        ComposeTextStyle(fontSize = 10.5.sp, lineHeight = 12.sp)
+        ComposeTextStyle(fontSize = 10.5.sp, lineHeight = CompactEventLineHeight)
     }
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val horizontalPadding = CompactWeekMetrics.HorizontalPadding
@@ -3865,7 +3872,8 @@ private fun StaticMonthGrid(
         val detailedDateSizePx = with(density) { 25.dp.toPx() }
         val eventMarkerGapPx = with(density) { 3.dp.toPx() }
         val eventAreaHeightPx = with(density) { 7.dp.toPx() }
-        val chipHeightPx = with(density) { 20.dp.toPx() }
+        val oneLineChipHeightPx = with(density) { 20.dp.toPx() }
+        val eventLineHeightPx = with(density) { eventStyle.lineHeight.toPx() }
         val chipGapPx = with(density) { 2.dp.toPx() }
         val chipHorizontalPaddingPx = with(density) { 2.dp.toPx() }
         // No colour rail any more, so the title starts at the card's own
@@ -3899,22 +3907,6 @@ private fun StaticMonthGrid(
         val eventTextMaxWidth = (cellWidthPx - chipHorizontalPaddingPx * 2f - chipTextStartPx - chipTextEndPx)
             .roundToInt()
             .coerceAtLeast(1)
-        val eventLayouts = remember(geometry, events, eventTextMaxWidth, density) {
-            buildMap {
-                monthEvents.values.flatten().forEach { event ->
-                    put(
-                        event.id,
-                        textMeasurer.measure(
-                            text = event.title,
-                            style = eventStyle,
-                            overflow = TextOverflow.Ellipsis,
-                            maxLines = 1,
-                            constraints = Constraints(maxWidth = eventTextMaxWidth),
-                        ),
-                    )
-                }
-            }
-        }
         val cellDates = remember(geometry) {
             List(rows * 7) { index -> start.plusDays(index.toLong()) }
         }
@@ -3950,29 +3942,150 @@ private fun StaticMonthGrid(
         // rolls up into "+n" once the stack would run past the bottom of its
         // row -- a fixed two-card limit was hiding events under a "+1" with
         // half the cell still empty.
-        val chipPitchPx = chipHeightPx + chipGapPx
         val chipAreaHeightPx = (
             detailedRowHeightPx - dateTopPaddingPx - detailedDateSizePx - dateGapPx -
                 with(density) { 2.dp.toPx() }
             ).coerceAtLeast(0f)
-        val chipCapacity = monthCellChipCapacity(chipAreaHeightPx, chipHeightPx, chipGapPx, eventDensity.maxItems)
+        val twoLineChipHeightPx = monthTwoLineChipHeightPx(oneLineChipHeightPx, eventLineHeightPx)
+        val oneLineLayouts = remember(geometry, events, eventTextMaxWidth, density) {
+            buildMap {
+                monthEvents.values.flatten().forEach { event ->
+                    put(
+                        event.id,
+                        textMeasurer.measure(
+                            text = event.title,
+                            style = eventStyle,
+                            overflow = TextOverflow.Ellipsis,
+                            maxLines = 1,
+                            constraints = Constraints(maxWidth = eventTextMaxWidth),
+                        ),
+                    )
+                }
+            }
+        }
+        // Only measured when the setting is on. A card's title may take a
+        // second line, but a title that fits on one line keeps a one-line card.
+        val twoLineLayouts = remember(geometry, events, eventTextMaxWidth, twoLineTitles, density) {
+            if (!twoLineTitles) emptyMap() else buildMap {
+                monthEvents.values.flatten().forEach { event ->
+                    put(
+                        event.id,
+                        textMeasurer.measure(
+                            text = event.title,
+                            style = eventStyle,
+                            overflow = TextOverflow.Ellipsis,
+                            maxLines = 2,
+                            constraints = Constraints(maxWidth = eventTextMaxWidth),
+                        ),
+                    )
+                }
+            }
+        }
+        // Whether each card's own title needs a second line. A span's title
+        // belongs to the whole run of days it covers, so the run shares one
+        // answer.
+        val wrapFlags = remember(
+            cellEvents, twoLineLayouts, cellWidthPx, twoLineTitles, density,
+        ) {
+            val flags = List(rows * 7) { index -> BooleanArray(cellEvents[index].size) }
+            if (twoLineTitles) {
+                for (row in 0 until rows) for (column in 0 until 7) {
+                    val index = row * 7 + column
+                    cellEvents[index].forEachIndexed { lane, event ->
+                        if (event == null) return@forEachIndexed
+                        val span = expandedMonthSpanSegment(event, cellDates[index], column)
+                        if (!span.isSpan) {
+                            flags[index][lane] = (twoLineLayouts[event.id]?.lineCount ?: 1) > 1
+                        } else if (!span.continuesFromPrevious) {
+                            var end = column
+                            while (end < 6 && cellEvents[index + end - column + 1].getOrNull(lane)?.id == event.id) end++
+                            val runWidth = (cellWidthPx * (end - column + 1) - chipHorizontalPaddingPx * 2f -
+                                chipTextStartPx - chipTextEndPx).roundToInt().coerceAtLeast(1)
+                            val wraps = textMeasurer.measure(
+                                text = event.title,
+                                style = eventStyle,
+                                maxLines = 2,
+                                constraints = Constraints(maxWidth = runWidth),
+                            ).lineCount > 1
+                            for (c in column..end) flags[index + c - column][lane] = wraps
+                        }
+                    }
+                }
+            }
+            flags
+        }
+        // Lanes are shared by the days of a week row, so a span stays level.
+        // A lane keeps the taller pitch when any of its cards wraps, but a
+        // card whose title fits on one line is still drawn one line high. A
+        // row only grows when everything the density setting shows still fits.
+        val rowLaneWraps = remember(cellEvents, wrapFlags) {
+            List(rows) { row ->
+                val laneCount = (0 until 7).maxOf { column -> cellEvents[row * 7 + column].size }
+                List(laneCount) { lane ->
+                    (0 until 7).any { column -> wrapFlags[row * 7 + column].getOrElse(lane) { false } }
+                }
+            }
+        }
+        // Past weeks give up height to the current and coming weeks, the way
+        // the web's adaptive rows do, so those get their second lines first.
+        // Only with two-line titles on; otherwise every row stays level.
+        val rowScales = remember(
+            rowLaneWraps, twoLineTitles, today, geometry, chipAreaHeightPx, detailedRowHeightPx,
+            eventDensity, density,
+        ) {
+            val firstLiveRow = (0 until rows).firstOrNull { row ->
+                !start.plusDays(row * 7L + 6).isBefore(today)
+            } ?: rows
+            if (!twoLineTitles) List(rows) { 1f } else monthRowHeightScales(
+                rowLaneWraps = rowLaneWraps,
+                firstLiveRow = firstLiveRow,
+                equalRowPx = detailedRowHeightPx,
+                chromePx = detailedRowHeightPx - chipAreaHeightPx,
+                oneLineHeightPx = oneLineChipHeightPx,
+                twoLineHeightPx = twoLineChipHeightPx,
+                gapPx = chipGapPx,
+                overflowHeightPx = overflowHeightPx,
+                densityCap = eventDensity.maxItems,
+            )
+        }
+        val rowChipAreas = remember(rowScales, detailedRowHeightPx, chipAreaHeightPx) {
+            List(rows) { row ->
+                (chipAreaHeightPx + detailedRowHeightPx * (rowScales[row] - 1f)).coerceAtLeast(0f)
+            }
+        }
+        val rowLanes = remember(
+            rowLaneWraps, rowChipAreas, eventDensity, twoLineTitles, density,
+        ) {
+            List(rows) { row ->
+                monthRowLanes(
+                    laneWraps = rowLaneWraps[row],
+                    oneLineHeightPx = oneLineChipHeightPx,
+                    twoLineHeightPx = twoLineChipHeightPx,
+                    gapPx = chipGapPx,
+                    areaPx = rowChipAreas[row],
+                    densityCap = eventDensity.maxItems,
+                )
+            }
+        }
         // The "+n" line is 14dp of text, not a 20dp card, so a rolled-up day
         // charges it at that height instead of surrendering a whole card slot.
         // In the band where a cell holds two cards and no more, that is the
         // difference between one card under a "+2" and two under a "+1".
-        val overflowChipCapacity = monthCellOverflowChipCapacity(
-            chipAreaHeightPx,
-            chipHeightPx,
-            chipGapPx,
-            overflowHeightPx,
-            eventDensity.maxItems,
-        )
-        val shownCounts = remember(geometry, events, chipCapacity, overflowChipCapacity) {
-            cellEvents.map { dayEvents ->
-                monthCellShownCount(dayEvents.size, chipCapacity, overflowChipCapacity)
+        val shownCounts = remember(geometry, events, rowLanes, rowChipAreas, eventDensity) {
+            cellEvents.mapIndexed { index, dayEvents ->
+                val lanes = rowLanes[index / 7]
+                val areaPx = rowChipAreas[index / 7]
+                monthCellShownCount(
+                    dayEvents.size,
+                    lanes.fit(areaPx, eventDensity.maxItems),
+                    lanes.fit(
+                        (areaPx - overflowHeightPx - chipGapPx).coerceAtLeast(0f),
+                        eventDensity.maxItems,
+                    ),
+                )
             }
         }
-        val overflowLayouts = remember(geometry, events, chipCapacity, overflowChipCapacity, density) {
+        val overflowLayouts = remember(geometry, events, shownCounts, density) {
             cellEvents.mapIndexed { index, dayEvents ->
                 val overflow = dayEvents.count { it != null } -
                     dayEvents.take(shownCounts[index]).count { it != null }
@@ -4096,7 +4209,7 @@ private fun StaticMonthGrid(
                         compactRowHeightFor(row)
                     } else {
                         compactEqualRowHeightPx +
-                            (detailedRowHeightPx - compactEqualRowHeightPx) * detailProgress
+                            (detailedRowHeightPx * rowScales[row] - compactEqualRowHeightPx) * detailProgress
                     }
                 }
                 fun rowTopFor(row: Int): Float {
@@ -4471,6 +4584,7 @@ private fun StaticMonthGrid(
 
                     val dayEvents = cellEvents[index]
                     val shownCount = shownCounts[index]
+                    val lanes = rowLanes[row]
                     val eventAreaTop = dateTop + dateSizePx + dateGapPx
                     val rawWidths = compactMarkerWidths[index]
                     val totalGap = eventMarkerGapPx * (rawWidths.size - 1).coerceAtLeast(0)
@@ -4507,7 +4621,10 @@ private fun StaticMonthGrid(
                             val chipRight = cellLeft + cellWidthPx -
                                 if (span.continuesToNext) 0f else chipHorizontalPaddingPx
                             val chipWidth = (chipRight - chipLeft).coerceAtLeast(1f)
-                            val chipTop = eventAreaTop + chipPitchPx * eventIndex
+                            val chipTop = eventAreaTop + lanes.top(eventIndex)
+                            val chipWraps = wrapFlags[index].getOrElse(eventIndex) { false } &&
+                                lanes.height(eventIndex) > oneLineChipHeightPx
+                            val chipHeightPx = if (chipWraps) lanes.height(eventIndex) else oneLineChipHeightPx
                             val fromX = if (hasMarker) markerX else chipLeft
                             val fromY = if (hasMarker) markerTop else chipTop
                             val fromWidth = if (hasMarker) markerWidth else chipWidth
@@ -4528,20 +4645,19 @@ private fun StaticMonthGrid(
                             fun chipPath(inset: Float = 0f): Path {
                                 val rect = Rect(x + inset, y + inset, x + width - inset, y + height - inset)
                                 if (span.continuesFromPreviousWeek || span.continuesToNextWeek) {
-                                    val arrow = min(rect.width / 3f, rect.height * .42f)
-                                    return Path().apply {
-                                        moveTo(
-                                            if (span.continuesFromPreviousWeek) rect.left else rect.left + leftCorner,
-                                            if (span.continuesFromPreviousWeek) rect.center.y else rect.top,
-                                        )
-                                        if (span.continuesFromPreviousWeek) lineTo(rect.left + arrow, rect.top)
-                                        lineTo(rect.right - if (span.continuesToNextWeek) arrow else rightCorner, rect.top)
-                                        if (span.continuesToNextWeek) lineTo(rect.right, rect.center.y)
-                                        lineTo(rect.right - if (span.continuesToNextWeek) arrow else rightCorner, rect.bottom)
-                                        if (span.continuesFromPreviousWeek) lineTo(rect.left + arrow, rect.bottom)
-                                        else lineTo(rect.left + leftCorner, rect.bottom)
-                                        close()
-                                    }
+                                    // The point is sized on the card itself and the
+                                    // border follows it inward, so the border is as
+                                    // thick on the slopes as along the top.
+                                    val outer = Rect(x, y, x + width, y + height)
+                                    return monthArrowPath(
+                                        rect = outer,
+                                        arrow = min(outer.width / 3f, outer.height * .42f),
+                                        pointFromPrevious = span.continuesFromPreviousWeek,
+                                        pointToNext = span.continuesToNextWeek,
+                                        leftCorner = leftCorner,
+                                        rightCorner = rightCorner,
+                                        inset = inset,
+                                    )
                                 }
                                 return Path().apply {
                                 addRoundRect(
@@ -4566,7 +4682,8 @@ private fun StaticMonthGrid(
                                     style = Stroke(width = chipBorderPx),
                                 )
                                 val textProgress = smoothStep(((morph - .5f) / .5f).coerceIn(0f, 1f))
-                                if (textProgress > .01f) eventLayouts[event.id]?.let { layout ->
+                                val layouts = if (chipWraps) twoLineLayouts else oneLineLayouts
+                                if (textProgress > .01f) layouts[event.id]?.let { layout ->
                                     drawText(
                                         layout,
                                         topLeft = Offset(
@@ -4597,7 +4714,7 @@ private fun StaticMonthGrid(
                                 layout,
                                 topLeft = Offset(
                                     cellLeft + (cellWidthPx - layout.size.width) / 2f,
-                                    eventAreaTop + chipPitchPx * shownCount +
+                                    eventAreaTop + lanes.top(shownCount) +
                                         (overflowHeightPx - layout.size.height) / 2f,
                                 ),
                                 color = faded(colors.Ink3, overflowProgress),
@@ -4648,8 +4765,12 @@ private fun StaticMonthGrid(
                             val index = row * 7 + column
                             val date = cellDates[index]
                             val dayEvents = cellEvents[index]
+                            val lanes = rowLanes[row]
                             dayEvents.take(shownCounts[index]).forEachIndexed { lane, event ->
                                 if (event == null) return@forEachIndexed
+                                val chipWraps = wrapFlags[index].getOrElse(lane) { false } &&
+                                    lanes.height(lane) > oneLineChipHeightPx
+                                val chipHeightPx = if (chipWraps) lanes.height(lane) else oneLineChipHeightPx
                                 val span = expandedMonthSpanSegment(event, date, column)
                                 if (!span.isSpan || span.continuesFromPrevious) return@forEachIndexed
                                 var endColumn = column
@@ -4666,7 +4787,7 @@ private fun StaticMonthGrid(
                                     if (endSpan.continuesToNextWeek) 0f else chipHorizontalPaddingPx
                                 val chipTop = rowTopFor(row) + dateTopPaddingPx +
                                     (compactDateSizePx + (detailedDateSizePx - compactDateSizePx) * detailProgress) +
-                                    dateGapPx + chipPitchPx * lane
+                                    dateGapPx + lanes.top(lane)
                                 // Run the whole bar through the marker-to-card
                                 // morph its day segments take, so a span opens
                                 // and closes with the rest of the grid instead
@@ -4696,44 +4817,24 @@ private fun StaticMonthGrid(
                                 val markerCornerPx = with(density) { 2.dp.toPx() }
                                 val runCornerPx = markerCornerPx + (chipCornerPx - markerCornerPx) * morph
                                 fun weeklyPath(inset: Float = 0f): Path {
-                                    val left = leftEdge + inset
-                                    val right = rightEdge - inset
-                                    val pathTop = top + inset
-                                    val pathBottom = bottom - inset
-                                    val pathHeight = (pathBottom - pathTop).coerceAtLeast(0f)
                                     val corner = (runCornerPx - inset).coerceAtLeast(0f)
-                                    val arrow = min((right - left) / 3f, pathHeight * .42f)
                                     return if (
                                         span.continuesFromPreviousWeek || endSpan.continuesToNextWeek
-                                    ) Path().apply {
-                                        moveTo(
-                                            if (span.continuesFromPreviousWeek) left else left + corner,
-                                            if (span.continuesFromPreviousWeek) (pathTop + pathBottom) / 2f else pathTop,
+                                    ) {
+                                        val outer = Rect(leftEdge, top, rightEdge, bottom)
+                                        monthArrowPath(
+                                            rect = outer,
+                                            arrow = min(outer.width / 3f, outer.height * .42f),
+                                            pointFromPrevious = span.continuesFromPreviousWeek,
+                                            pointToNext = endSpan.continuesToNextWeek,
+                                            leftCorner = runCornerPx,
+                                            rightCorner = runCornerPx,
+                                            inset = inset,
                                         )
-                                        if (span.continuesFromPreviousWeek) lineTo(left + arrow, pathTop)
-                                        if (endSpan.continuesToNextWeek) {
-                                            lineTo(right - arrow, pathTop)
-                                            lineTo(right, (pathTop + pathBottom) / 2f)
-                                            lineTo(right - arrow, pathBottom)
-                                        } else {
-                                            lineTo(right - corner, pathTop)
-                                            quadraticTo(right, pathTop, right, pathTop + corner)
-                                            lineTo(right, pathBottom - corner)
-                                            quadraticTo(right, pathBottom, right - corner, pathBottom)
-                                        }
-                                        if (span.continuesFromPreviousWeek) {
-                                            lineTo(left + arrow, pathBottom)
-                                        } else {
-                                            lineTo(left + corner, pathBottom)
-                                            quadraticTo(left, pathBottom, left, pathBottom - corner)
-                                            lineTo(left, pathTop + corner)
-                                            quadraticTo(left, pathTop, left + corner, pathTop)
-                                        }
-                                        close()
                                     } else Path().apply {
                                         addRoundRect(
                                             RoundRect(
-                                                Rect(left, pathTop, right, pathBottom),
+                                                Rect(leftEdge + inset, top + inset, rightEdge - inset, bottom - inset),
                                                 cornerRadius = CornerRadius(corner),
                                             ),
                                         )
@@ -4764,7 +4865,7 @@ private fun StaticMonthGrid(
                                     text = event.title,
                                     style = eventStyle,
                                     overflow = TextOverflow.Ellipsis,
-                                    maxLines = 1,
+                                    maxLines = if (chipWraps) 2 else 1,
                                     constraints = Constraints(
                                         maxWidth = (textRight - textLeft).roundToInt().coerceAtLeast(1),
                                     ),
@@ -4822,6 +4923,8 @@ private fun StaticMonthGrid(
                 onEventClick = onEventClick,
                 onEventAction = onEventAction,
                 weekGutter = weekGutter,
+                rowLanes = rowLanes,
+                rowScales = rowScales,
             )
         }
     }
@@ -5138,6 +5241,148 @@ internal fun monthCellChipCapacity(
 internal fun monthCellMarkerCap(density: CalinoEventDensity, rendererMax: Int): Int =
     min(rendererMax, density.maxItems)
 
+/** The event-title line height every expanded-month card measures with. */
+private val CompactEventLineHeight = 12.sp
+
+/** A card tall enough for two lines of the event style: the one-line card plus one more line. */
+internal fun monthTwoLineChipHeightPx(oneLineHeightPx: Float, lineHeightPx: Float): Float =
+    oneLineHeightPx + lineHeightPx
+
+/**
+ * The stacked card lanes of one week row. Every day in the row shares them, so
+ * a multi-day span stays level across its days. A lane is one line tall unless
+ * a title in it needs a second line, in which case that lane alone is taller:
+ * a card whose title fits on one line stays one line.
+ */
+internal class MonthRowLanes(
+    private val heightsPx: FloatArray,
+    private val gapPx: Float,
+    private val oneLineHeightPx: Float,
+) {
+    private val tops = FloatArray(heightsPx.size + 1).also { tops ->
+        var y = 0f
+        heightsPx.forEachIndexed { lane, height ->
+            tops[lane] = y
+            y += height + gapPx
+        }
+        tops[heightsPx.size] = y
+    }
+
+    /** Distance from the top of the card area to the top of [lane]. */
+    fun top(lane: Int): Float =
+        if (lane <= heightsPx.size) tops[lane.coerceAtLeast(0)]
+        else tops[heightsPx.size] + (lane - heightsPx.size) * (oneLineHeightPx + gapPx)
+
+    fun height(lane: Int): Float = heightsPx.getOrElse(lane) { oneLineHeightPx }
+
+    /** Whether any lane here is taller than a one-line card. */
+    val hasTallLane: Boolean get() = heightsPx.any { it > oneLineHeightPx }
+
+    /**
+     * How many lanes, counted from the top, end inside [areaPx], never more
+     * than [densityCap]. Lanes past the measured ones count as one-line cards.
+     */
+    fun fit(areaPx: Float, densityCap: Int): Int {
+        val cap = densityCap.coerceAtLeast(0)
+        var count = 0
+        while (count < cap && top(count) + height(count) <= areaPx) count++
+        return count
+    }
+}
+
+/**
+ * The lanes of one week row. [laneWraps] says, per lane, whether a title there
+ * needs a second line. Wrapping lanes are made taller from the top down for as
+ * long as every lane the user's [densityCap] shows still fits in [areaPx], so a
+ * taller card never costs anyone an event. A lane that no longer fits stays one
+ * line while the ones above it keep their second line.
+ */
+internal fun monthRowLanes(
+    laneWraps: List<Boolean>,
+    oneLineHeightPx: Float,
+    twoLineHeightPx: Float,
+    gapPx: Float,
+    areaPx: Float,
+    densityCap: Int,
+): MonthRowLanes {
+    val shown = min(laneWraps.size, densityCap.coerceAtLeast(0))
+    val extraPx = twoLineHeightPx - oneLineHeightPx
+    var usedPx = shown * oneLineHeightPx + gapPx * (shown - 1).coerceAtLeast(0)
+    val heights = FloatArray(laneWraps.size) { lane ->
+        if (lane < shown && laneWraps[lane] && usedPx + extraPx <= areaPx) {
+            usedPx += extraPx
+            twoLineHeightPx
+        } else {
+            oneLineHeightPx
+        }
+    }
+    return MonthRowLanes(heights, gapPx, oneLineHeightPx)
+}
+
+/**
+ * How tall each expanded week row is, as a multiple of the equal row height, so
+ * the weeks that matter get room for taller cards.
+ *
+ * The web app's adaptive month rows open the focus week first, then the weeks
+ * after it, and the weeks before it last. This is the same rule for a grid whose
+ * rows start out equal: [firstLiveRow] is the first week that has not finished
+ * (rows above it are past). A live row that would like more than an equal share
+ * to show every card the density setting allows -- with its wrapping titles on
+ * two lines -- takes the difference from the past rows, the oldest first, and
+ * past rows never shrink below one-line cards under the date. Live rows are
+ * served in order, the current week before the ones after it. Nothing moves
+ * when no live row wants more, so a grid with room to spare stays level.
+ *
+ * Rows always add up to [rowLaneWraps]`.size` equal rows.
+ */
+internal fun monthRowHeightScales(
+    rowLaneWraps: List<List<Boolean>>,
+    firstLiveRow: Int,
+    equalRowPx: Float,
+    chromePx: Float,
+    oneLineHeightPx: Float,
+    twoLineHeightPx: Float,
+    gapPx: Float,
+    overflowHeightPx: Float,
+    densityCap: Int,
+): List<Float> {
+    val rows = rowLaneWraps.size
+    val level = List(rows) { 1f }
+    if (rows == 0 || equalRowPx <= 0f || firstLiveRow <= 0 || firstLiveRow >= rows) return level
+    val cap = densityCap.coerceAtLeast(0)
+    val extraPx = twoLineHeightPx - oneLineHeightPx
+    fun need(wraps: List<Boolean>, tall: Boolean): Float {
+        val shown = min(wraps.size, cap)
+        var stack = shown * oneLineHeightPx + gapPx * (shown - 1).coerceAtLeast(0)
+        if (tall) stack += extraPx * wraps.take(shown).count { it }
+        if (wraps.size > shown) stack += overflowHeightPx + gapPx
+        return chromePx + stack
+    }
+    val floorPx = chromePx + oneLineHeightPx
+    // What each past row can give up, and what each live row still asks for.
+    val heights = FloatArray(rows) { equalRowPx }
+    val spare = FloatArray(rows) { row ->
+        if (row >= firstLiveRow) 0f
+        else (equalRowPx - maxOf(need(rowLaneWraps[row], tall = false), floorPx)).coerceAtLeast(0f)
+    }
+    var available = spare.sum()
+    for (row in firstLiveRow until rows) {
+        if (available <= 0f) break
+        val want = (need(rowLaneWraps[row], tall = true) - equalRowPx).coerceAtLeast(0f)
+        val give = min(want, available)
+        heights[row] += give
+        available -= give
+    }
+    // The past rows pay for exactly what the live rows took, oldest first.
+    var owed = spare.sum() - available
+    for (row in 0 until firstLiveRow) {
+        val take = min(spare[row], owed)
+        heights[row] -= take
+        owed -= take
+    }
+    return List(rows) { heights[it] / equalRowPx }
+}
+
 internal fun monthCellChipCapacity(chipAreaHeightPx: Float, chipHeightPx: Float, chipGapPx: Float): Int {
     val pitch = chipHeightPx + chipGapPx
     if (pitch <= 0f) return 0
@@ -5274,6 +5519,123 @@ internal data class ExpandedMonthSpanSegment(
     val continuesFromPreviousWeek: Boolean,
     val continuesToNextWeek: Boolean,
 )
+
+/**
+ * The outline of a multi-day card that carries on into the neighbouring week:
+ * a pennant with a sharp point (and a point on the side it arrives from).
+ *
+ * [rect] is the card itself. With an [inset] the outline is moved inward by
+ * that distance *perpendicular to every edge*, slopes included, which is what a
+ * border stroked along it needs to stay one thickness all the way round.
+ * Insetting each side by the same amount along x and y instead leaves the
+ * slanted edges thinner, so the border reads as uneven and jagged there.
+ */
+internal fun monthArrowPath(
+    rect: Rect,
+    arrow: Float,
+    pointFromPrevious: Boolean,
+    pointToNext: Boolean,
+    leftCorner: Float,
+    rightCorner: Float,
+    inset: Float = 0f,
+): Path {
+    val (corners, radii) = monthArrowVertices(rect, arrow, pointFromPrevious, pointToNext, leftCorner, rightCorner)
+    return roundedPolygonPath(
+        insetConvexPolygon(corners, inset),
+        radii.map { (it - inset).coerceAtLeast(0f) },
+    )
+}
+
+/** The vertices of [monthArrowPath], clockwise from the top-left, with their corner radii (0 = sharp). */
+internal fun monthArrowVertices(
+    rect: Rect,
+    arrow: Float,
+    pointFromPrevious: Boolean,
+    pointToNext: Boolean,
+    leftCorner: Float,
+    rightCorner: Float,
+): Pair<List<Offset>, List<Float>> {
+    val cy = rect.center.y
+    val corners = ArrayList<Offset>(8)
+    val radii = ArrayList<Float>(8)
+    fun vertex(x: Float, y: Float, radius: Float) {
+        corners += Offset(x, y)
+        radii += radius
+    }
+    if (pointFromPrevious) vertex(rect.left + arrow, rect.top, 0f) else vertex(rect.left, rect.top, leftCorner)
+    if (pointToNext) {
+        vertex(rect.right - arrow, rect.top, 0f)
+        vertex(rect.right, cy, 0f)
+        vertex(rect.right - arrow, rect.bottom, 0f)
+    } else {
+        vertex(rect.right, rect.top, rightCorner)
+        vertex(rect.right, rect.bottom, rightCorner)
+    }
+    if (pointFromPrevious) {
+        vertex(rect.left + arrow, rect.bottom, 0f)
+        vertex(rect.left, cy, 0f)
+    } else {
+        vertex(rect.left, rect.bottom, leftCorner)
+    }
+    return corners to radii
+}
+
+/**
+ * [vertices] (a convex polygon, clockwise on screen) with every edge moved
+ * [distance] inward; each new vertex is where its two moved edges meet.
+ */
+internal fun insetConvexPolygon(vertices: List<Offset>, distance: Float): List<Offset> {
+    if (distance <= 0f) return vertices
+    val count = vertices.size
+    fun normal(from: Offset, to: Offset): Offset {
+        val dx = to.x - from.x
+        val dy = to.y - from.y
+        val length = kotlin.math.sqrt(dx * dx + dy * dy)
+        return if (length <= 0f) Offset.Zero else Offset(-dy / length, dx / length)
+    }
+    return List(count) { i ->
+        val before = normal(vertices[(i + count - 1) % count], vertices[i])
+        val after = normal(vertices[i], vertices[(i + 1) % count])
+        val scale = distance / (1f + before.x * after.x + before.y * after.y).coerceAtLeast(.2f)
+        Offset(vertices[i].x + (before.x + after.x) * scale, vertices[i].y + (before.y + after.y) * scale)
+    }
+}
+
+/**
+ * A closed polygon whose vertices are rounded by a quadratic curve that starts
+ * and ends [radii] along its two edges (never more than half an edge). A
+ * radius of 0 leaves the vertex sharp.
+ */
+internal fun roundedPolygonPath(vertices: List<Offset>, radii: List<Float>): Path {
+    val corners = roundedPolygonCorners(vertices, radii)
+    return Path().apply {
+        moveTo(corners[0].second.x, corners[0].second.y)
+        for (i in 1 until corners.size) {
+            lineTo(corners[i].first.x, corners[i].first.y)
+            quadraticTo(vertices[i].x, vertices[i].y, corners[i].second.x, corners[i].second.y)
+        }
+        lineTo(corners[0].first.x, corners[0].first.y)
+        quadraticTo(vertices[0].x, vertices[0].y, corners[0].second.x, corners[0].second.y)
+        close()
+    }
+}
+
+/** Where each rounded vertex's curve starts (on the edge before it) and ends (on the edge after). */
+internal fun roundedPolygonCorners(vertices: List<Offset>, radii: List<Float>): List<Pair<Offset, Offset>> {
+    val count = vertices.size
+    return List(count) { i ->
+        val here = vertices[i]
+        fun toward(other: Offset): Offset {
+            val dx = other.x - here.x
+            val dy = other.y - here.y
+            val length = kotlin.math.sqrt(dx * dx + dy * dy)
+            if (length <= 0f) return here
+            val reach = min(radii[i], length / 2f) / length
+            return Offset(here.x + dx * reach, here.y + dy * reach)
+        }
+        toward(vertices[(i + count - 1) % count]) to toward(vertices[(i + 1) % count])
+    }
+}
 
 internal fun expandedMonthSpanSegment(
     event: CalEvent,

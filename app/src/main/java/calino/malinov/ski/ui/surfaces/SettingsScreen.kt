@@ -147,6 +147,7 @@ import calino.malinov.ski.ui.components.CompactSegmentedControl
 import calino.malinov.ski.util.CalinoDefaultDuration
 import calino.malinov.ski.util.CalinoDefaultReminder
 import calino.malinov.ski.util.CalinoDefaultView
+import calino.malinov.ski.util.CalinoDisplaySize
 import calino.malinov.ski.util.CalinoEventDensity
 import calino.malinov.ski.util.CalinoEventSyncRange
 import calino.malinov.ski.util.CalinoTimeFormat
@@ -196,9 +197,11 @@ private val SettingsSearchEntries = listOf(
     SettingsSearchEntry(R.string.set_journal, SettingsSection.Display, R.string.set_surfaces, "navigation", R.string.set_search_terms_journal),
     SettingsSearchEntry(R.string.set_contacts, SettingsSection.Display, R.string.set_surfaces, "navigation", R.string.set_search_terms_contacts),
     SettingsSearchEntry(R.string.set_theme, SettingsSection.Display, R.string.set_theme, "appearance light dark system", R.string.set_search_terms_theme),
+    SettingsSearchEntry(R.string.set_app_size, SettingsSection.Display, R.string.set_display_size, "zoom dpi scale smaller", R.string.set_search_terms_app_size),
     SettingsSearchEntry(R.string.set_default_view, SettingsSection.Display, R.string.set_display, "calendar start", R.string.set_search_terms_default_view),
     SettingsSearchEntry(R.string.set_first_day_of_week, SettingsSection.Display, R.string.set_display, "calendar grid", R.string.set_search_terms_first_day),
     SettingsSearchEntry(R.string.set_show_week_numbers, SettingsSection.Display, R.string.set_display, "Show week numbers"),
+    SettingsSearchEntry(R.string.set_two_line_titles, SettingsSection.Display, R.string.set_display, "month wrap event titles", R.string.set_search_terms_two_line_titles),
     SettingsSearchEntry(R.string.set_show_pull_bar, SettingsSection.Display, R.string.set_display, "zoom", R.string.set_search_terms_pull_bar),
     SettingsSearchEntry(R.string.set_calendar_edge_swipes, SettingsSection.Display, R.string.set_display, "calendar zoom gestures transitions swipe year agenda", R.string.set_calendar_edge_swipes_search),
     SettingsSearchEntry(R.string.set_menu_pill, SettingsSection.Display, R.string.set_display, "navigation", R.string.set_search_terms_menu_pill),
@@ -832,6 +835,16 @@ private fun AppearanceSettings() {
                 }
             }
         }
+        SettingsGroup(t(R.string.set_display_size)) {
+            SettingChoiceRow(
+                label = t(R.string.set_app_size),
+                description = t(R.string.set_make_everything_in_calino_smaller_to_fit_more_on_screen),
+                options = CalinoDisplaySize.entries,
+                selected = preferences.displaySize,
+                labelOf = { it.localizedLabel() },
+                onSelected = preferences.setDisplaySize,
+            )
+        }
     }
 }
 
@@ -861,6 +874,12 @@ private fun CalendarSettings() {
                 t(R.string.set_an_iso_week_number_rail_down_the_left_of_the_month_grid),
                 preferences.showWeekNumbers,
                 preferences.setShowWeekNumbers,
+            )
+            SettingToggleRow(
+                t(R.string.set_two_line_titles),
+                t(R.string.set_let_event_titles_wrap_in_the_month_grid_when_there_is_room),
+                preferences.monthTwoLineTitles,
+                preferences.setMonthTwoLineTitles,
             )
             SecondaryZoneSetting(preferences.secondaryZoneId, preferences.setSecondaryZoneId)
             SettingToggleRow(
@@ -1984,6 +2003,14 @@ private fun CalinoWeekStart.localizedLabel(): String = when (this) {
     CalinoWeekStart.System -> t(R.string.set_system)
     CalinoWeekStart.Monday -> t(R.string.set_monday)
     CalinoWeekStart.Sunday -> t(R.string.set_sunday)
+}
+
+@Composable
+private fun CalinoDisplaySize.localizedLabel(): String = when (this) {
+    CalinoDisplaySize.Default -> t(R.string.set_size_default)
+    CalinoDisplaySize.Compact -> t(R.string.set_size_90)
+    CalinoDisplaySize.Smaller -> t(R.string.set_size_80)
+    CalinoDisplaySize.Smallest -> t(R.string.set_size_70)
 }
 
 @Composable
