@@ -3,6 +3,7 @@ package calino.malinov.ski.qa
 import calino.malinov.ski.ui.home.monthCellChipCapacity
 import calino.malinov.ski.ui.home.monthRowHeightScales
 import calino.malinov.ski.ui.home.monthRowLanes
+import calino.malinov.ski.ui.home.packedByDay
 import calino.malinov.ski.ui.home.monthTwoLineChipHeightPx
 import calino.malinov.ski.ui.home.monthCellMarkerCap
 import calino.malinov.ski.ui.home.monthCellOverflowChipCapacity
@@ -156,6 +157,48 @@ class MonthCellDensityTest {
     }
 
     @Test
+    fun `a tall title only pushes down its own day`() {
+        // Day 0 has a one-line card over "b"; day 1 a wrapping card over "c";
+        // day 2 a span "s" over day 2 and 3 with "d" under day 3 only.
+        val ids = listOf(
+            listOf("a", "b"),
+            listOf("x", "c"),
+            listOf("s", null),
+            listOf("s", "d"),
+        )
+        val wraps = listOf(
+            listOf(false, false),
+            listOf(true, false),
+            listOf(false, false),
+            listOf(false, false),
+        )
+        val row = lanes(listOf(true, false), 300f).packedByDay(
+            ids, wraps, 2, twoLineHeight, chipHeight, chipGap,
+        )
+        assertEquals(20f, row.height(0, 0), 0f)
+        assertEquals(32f, row.height(0, 1), 0f)
+        // Under the short card, "b" closes up; under the tall one, "c" waits.
+        assertEquals(22f, row.top(1, 0), 0f)
+        assertEquals(34f, row.top(1, 1), 0f)
+        // A span starts under the lowest card above any day it covers.
+        assertEquals(0f, row.top(0, 2), 0f)
+        assertEquals(0f, row.top(0, 3), 0f)
+        assertEquals(22f, row.top(1, 3), 0f)
+    }
+
+    @Test
+    fun `a span stays level when one of its days sits lower`() {
+        // Day 0 holds a tall card in lane 0; the span in lane 1 covers days 0 and 1.
+        val ids = listOf(listOf("t", "s"), listOf(null, "s"))
+        val wraps = listOf(listOf(true, false), listOf(false, false))
+        val row = lanes(listOf(true, false), 300f).packedByDay(
+            ids, wraps, 2, twoLineHeight, chipHeight, chipGap,
+        )
+        assertEquals(34f, row.top(1, 0), 0f)
+        assertEquals(34f, row.top(1, 1), 0f)
+    }
+
+    @Test
     fun `a row of titles that all fit one line stays one line`() {
         val row = lanes(listOf(false, false, false), 300f)
         assertEquals(false, row.hasTallLane)
@@ -232,9 +275,9 @@ class MonthCellDensityTest {
         )
         assertEquals(0.74f, result[0], .001f)
         assertEquals(0.74f, result[1], .001f)
-        // Only 52 was available of the 54 asked for.
-        assertEquals(1.52f, result[2], .001f)
-        assertEquals(1f, result[3], 0f)
+        // The two past weeks give 52; the empty week after gives the last 2 of the 54 asked for.
+        assertEquals(1.54f, result[2], .001f)
+        assertEquals(0.98f, result[3], .001f)
         assertEquals(4f, result.sum(), .001f)
     }
 
@@ -257,9 +300,49 @@ class MonthCellDensityTest {
     }
 
     @Test
-    fun `a grid with no past week stays level`() {
-        assertEquals(listOf(1f, 1f), scales(listOf(listOf(true, true, true), listOf(true)), firstLive = 0))
-        // A month that is entirely past has nothing to prioritise either.
+    fun `the current week at the top of the grid borrows from weeks with room after it`() {
+        // Row 0 is the current week and wants 54 more. Row 1 holds one wrapping
+        // card (54 + 32 = 86 of 100) and row 2 is empty (74 needed): 14 + 26 spare.
+        val result = scales(listOf(listOf(true, true, true), listOf(true), emptyList()), firstLive = 0)
+        assertEquals(1.40f, result[0], .001f)
+        // The weeks furthest ahead pay first.
+        assertEquals(0.74f, result[2], .001f)
+        assertEquals(0.86f, result[1], .001f)
+        assertEquals(3f, result.sum(), .001f)
+    }
+
+    @Test
+    fun `wraps on different days of a week do not add up`() {
+        // Three lanes wrap, but never more than one per day: 54 + 3*20 + 2*2 + 12 = 130.
+        val result = monthRowHeightScales(
+            listOf(listOf(true, true, true), emptyList()), 0, equalRow, chrome, chipHeight,
+            twoLineHeight, chipGap, overflowHeight, denseCap,
+            rowDayWraps = listOf(
+                listOf(listOf(true, false, false), listOf(false, true, false), listOf(false, false, true)),
+                List(7) { emptyList() },
+            ),
+        )
+        assertEquals(1.26f, result[0], .001f)
+        assertEquals(0.74f, result[1], .001f)
+    }
+
+    @Test
+    fun `a lane stays tall when its wraps sit on different days`() {
+        // 3 lanes: 20+2+20+2+20 = 64, +12 per stacked wrap. Room for one extra (76) only.
+        val perDay = lanes(
+            listOf(true, true, true), 76f,
+        )
+        assertEquals(1, (0 until 3).count { perDay.height(it) > chipHeight })
+        val spread = monthRowLanes(
+            listOf(true, true, true), chipHeight, twoLineHeight, chipGap, 76f, denseCap,
+            dayWraps = listOf(listOf(true, false, false), listOf(false, true, false), listOf(false, false, true)),
+        )
+        assertEquals(3, (0 until 3).count { spread.height(it) > chipHeight })
+    }
+
+    @Test
+    fun `a grid with no live week stays level`() {
+        // A month that is entirely past has nothing to prioritise.
         assertEquals(listOf(1f, 1f), scales(listOf(listOf(true, true, true), listOf(true)), firstLive = 2))
     }
 

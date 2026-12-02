@@ -65,13 +65,17 @@ write failures in the pill lane and Settings → Calendars & sync).
   of lowering the system DPI for Calino only.
 - Optional two-line event titles in the expanded month grid (Settings → Display,
   off by default): only a card whose title does not fit on one line grows to two
-  lines; the rest stay one line. A lane is as tall as its tallest card in that
-  week row. Lanes grow from the top down while everything the density setting
-  shows still fits, so a taller card never pushes an event into "+n"
+  lines; the rest stay one line. Each day's cards stack from the bottom of that
+  day's own card above (`packedByDay`), so one tall title pushes down only its
+  own day, not the whole week; a multi-day span still starts level across the
+  days it covers. Lanes grow from the top down while everything the density
+  setting shows still fits, so a taller card never pushes an event into "+n"
   (`monthRowLanes`). Like the web's adaptive rows, the current week and the
   weeks after it come first: past weeks shrink (never below one card under the
-  date) to give those weeks room for second lines (`monthRowHeightScales`), so a
-  past week is the first to fall back to one line. Rows still too short for a
+  date), then the weeks furthest ahead where they have room, to give those weeks
+  room for second lines (`monthRowHeightScales`), so a past week is the first to
+  fall back to one line. A lane's room is judged per day, since days stack on
+  their own: wraps on different days do not add up. Rows still too short for a
   taller lane stay one line; Display size 80 % makes room.
 - Reminders and notifications with actions, overdue-task nagging (`notify/`).
 - Undo offers and the 30-day local trash.

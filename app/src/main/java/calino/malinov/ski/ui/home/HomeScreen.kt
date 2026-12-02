@@ -3729,7 +3729,7 @@ private fun MonthGridHitTargets(
                             val placeable = eventPlaceables.getOrNull(eventIndex++) ?: return@forEachIndexed
                             placeable.placeRelative(
                                 x = gridLeftPx + column * cellWidth,
-                                y = eventTop.roundToInt() + lanesFor(row).top(eventOffset).roundToInt(),
+                                y = eventTop.roundToInt() + lanesFor(row).top(eventOffset, column).roundToInt(),
                             )
                         }
                     }
@@ -4029,8 +4029,11 @@ private fun StaticMonthGrid(
         // Past weeks give up height to the current and coming weeks, the way
         // the web's adaptive rows do, so those get their second lines first.
         // Only with two-line titles on; otherwise every row stays level.
+        val rowDayWraps = remember(wrapFlags) {
+            List(rows) { row -> List(7) { column -> wrapFlags[row * 7 + column].toList() } }
+        }
         val rowScales = remember(
-            rowLaneWraps, twoLineTitles, today, geometry, chipAreaHeightPx, detailedRowHeightPx,
+            rowLaneWraps, rowDayWraps, twoLineTitles, today, geometry, chipAreaHeightPx, detailedRowHeightPx,
             eventDensity, density,
         ) {
             val firstLiveRow = (0 until rows).firstOrNull { row ->
@@ -4046,6 +4049,7 @@ private fun StaticMonthGrid(
                 gapPx = chipGapPx,
                 overflowHeightPx = overflowHeightPx,
                 densityCap = eventDensity.maxItems,
+                rowDayWraps = rowDayWraps,
             )
         }
         val rowChipAreas = remember(rowScales, detailedRowHeightPx, chipAreaHeightPx) {
@@ -4054,17 +4058,33 @@ private fun StaticMonthGrid(
             }
         }
         val rowLanes = remember(
-            rowLaneWraps, rowChipAreas, eventDensity, twoLineTitles, density,
+            rowLaneWraps, rowDayWraps, rowChipAreas, eventDensity, twoLineTitles, density,
         ) {
             List(rows) { row ->
-                monthRowLanes(
+                val rowWide = monthRowLanes(
                     laneWraps = rowLaneWraps[row],
                     oneLineHeightPx = oneLineChipHeightPx,
                     twoLineHeightPx = twoLineChipHeightPx,
                     gapPx = chipGapPx,
                     areaPx = rowChipAreas[row],
                     densityCap = eventDensity.maxItems,
+                    dayWraps = rowDayWraps[row],
                 )
+                if (!rowWide.hasTallLane) {
+                    rowWide
+                } else {
+                    // A tall title only costs its own day room: the other days'
+                    // cards close up under their own cards instead of leaving a
+                    // gap the width of the row's tallest lane.
+                    rowWide.packedByDay(
+                        ids = List(7) { column -> cellEvents[row * 7 + column].map { it?.id } },
+                        wraps = List(7) { column -> wrapFlags[row * 7 + column].toList() },
+                        laneCount = rowLaneWraps[row].size,
+                        twoLineHeightPx = twoLineChipHeightPx,
+                        oneLineHeightPx = oneLineChipHeightPx,
+                        gapPx = chipGapPx,
+                    )
+                }
             }
         }
         // The "+n" line is 14dp of text, not a 20dp card, so a rolled-up day
@@ -4621,10 +4641,9 @@ private fun StaticMonthGrid(
                             val chipRight = cellLeft + cellWidthPx -
                                 if (span.continuesToNext) 0f else chipHorizontalPaddingPx
                             val chipWidth = (chipRight - chipLeft).coerceAtLeast(1f)
-                            val chipTop = eventAreaTop + lanes.top(eventIndex)
-                            val chipWraps = wrapFlags[index].getOrElse(eventIndex) { false } &&
-                                lanes.height(eventIndex) > oneLineChipHeightPx
-                            val chipHeightPx = if (chipWraps) lanes.height(eventIndex) else oneLineChipHeightPx
+                            val chipTop = eventAreaTop + lanes.top(eventIndex, column)
+                            val chipHeightPx = lanes.height(eventIndex, column)
+                            val chipWraps = chipHeightPx > oneLineChipHeightPx
                             val fromX = if (hasMarker) markerX else chipLeft
                             val fromY = if (hasMarker) markerTop else chipTop
                             val fromWidth = if (hasMarker) markerWidth else chipWidth
@@ -4714,7 +4733,7 @@ private fun StaticMonthGrid(
                                 layout,
                                 topLeft = Offset(
                                     cellLeft + (cellWidthPx - layout.size.width) / 2f,
-                                    eventAreaTop + lanes.top(shownCount) +
+                                    eventAreaTop + lanes.top(shownCount, column) +
                                         (overflowHeightPx - layout.size.height) / 2f,
                                 ),
                                 color = faded(colors.Ink3, overflowProgress),
@@ -4768,9 +4787,8 @@ private fun StaticMonthGrid(
                             val lanes = rowLanes[row]
                             dayEvents.take(shownCounts[index]).forEachIndexed { lane, event ->
                                 if (event == null) return@forEachIndexed
-                                val chipWraps = wrapFlags[index].getOrElse(lane) { false } &&
-                                    lanes.height(lane) > oneLineChipHeightPx
-                                val chipHeightPx = if (chipWraps) lanes.height(lane) else oneLineChipHeightPx
+                                val chipHeightPx = lanes.height(lane, column)
+                                val chipWraps = chipHeightPx > oneLineChipHeightPx
                                 val span = expandedMonthSpanSegment(event, date, column)
                                 if (!span.isSpan || span.continuesFromPrevious) return@forEachIndexed
                                 var endColumn = column
@@ -4787,7 +4805,7 @@ private fun StaticMonthGrid(
                                     if (endSpan.continuesToNextWeek) 0f else chipHorizontalPaddingPx
                                 val chipTop = rowTopFor(row) + dateTopPaddingPx +
                                     (compactDateSizePx + (detailedDateSizePx - compactDateSizePx) * detailProgress) +
-                                    dateGapPx + lanes.top(lane)
+                                    dateGapPx + lanes.top(lane, column)
                                 // Run the whole bar through the marker-to-card
                                 // morph its day segments take, so a span opens
                                 // and closes with the rest of the grid instead
@@ -5258,6 +5276,9 @@ internal class MonthRowLanes(
     private val heightsPx: FloatArray,
     private val gapPx: Float,
     private val oneLineHeightPx: Float,
+    /** Per day: where each card of that day starts and how tall it is, once packed. */
+    private val columnTops: Array<FloatArray>? = null,
+    private val columnHeights: Array<FloatArray>? = null,
 ) {
     private val tops = FloatArray(heightsPx.size + 1).also { tops ->
         var y = 0f
@@ -5275,6 +5296,23 @@ internal class MonthRowLanes(
 
     fun height(lane: Int): Float = heightsPx.getOrElse(lane) { oneLineHeightPx }
 
+    /**
+     * Where [lane] starts on day [column]. Once the row has been packed
+     * ([packedByDay]) a day's cards sit directly under that day's own card
+     * above, so one tall title does not push the other days' cards down.
+     */
+    fun top(lane: Int, column: Int): Float {
+        val tops = columnTops?.getOrNull(column) ?: return top(lane)
+        return if (lane < tops.size) tops[lane.coerceAtLeast(0)]
+        else tops.last() + (lane - tops.size + 1) * (oneLineHeightPx + gapPx)
+    }
+
+    /** How tall the card in [lane] on day [column] is. */
+    fun height(lane: Int, column: Int): Float =
+        columnHeights?.getOrNull(column)?.getOrNull(lane) ?: oneLineHeightPx
+
+    internal fun rowHeights(): FloatArray = heightsPx.copyOf()
+
     /** Whether any lane here is taller than a one-line card. */
     val hasTallLane: Boolean get() = heightsPx.any { it > oneLineHeightPx }
 
@@ -5285,9 +5323,71 @@ internal class MonthRowLanes(
     fun fit(areaPx: Float, densityCap: Int): Int {
         val cap = densityCap.coerceAtLeast(0)
         var count = 0
-        while (count < cap && top(count) + height(count) <= areaPx) count++
+        val days = columnTops?.size ?: 0
+        while (count < cap) {
+            val fits = if (days == 0) {
+                top(count) + height(count) <= areaPx
+            } else {
+                (0 until days).all { top(count, it) + height(count, it) <= areaPx }
+            }
+            if (!fits) break
+            count++
+        }
         return count
     }
+}
+
+/**
+ * Packs one week row day by day. [ids] is each day's cards by lane (null for an
+ * empty slot) and [wraps] says which of them need a second line; a card only
+ * takes that line where the row's lanes allow its lane to be tall. A card
+ * starts under the lowest card above it on any day it covers, so a multi-day
+ * span stays level across its days while days it does not touch close up
+ * around a short card.
+ */
+internal fun <T> MonthRowLanes.packedByDay(
+    ids: List<List<T?>>,
+    wraps: List<List<Boolean>>,
+    laneCount: Int,
+    twoLineHeightPx: Float,
+    oneLineHeightPx: Float,
+    gapPx: Float,
+): MonthRowLanes {
+    val days = ids.size
+    val bottoms = FloatArray(days)
+    val tops = Array(days) { FloatArray(laneCount + 1) }
+    val heights = Array(days) { FloatArray(laneCount) { oneLineHeightPx } }
+    for (lane in 0 until laneCount) {
+        var day = 0
+        while (day < days) {
+            val id = ids[day].getOrNull(lane)
+            if (id == null) {
+                tops[day][lane] = bottoms[day]
+                day++
+                continue
+            }
+            var end = day
+            while (end + 1 < days && ids[end + 1].getOrNull(lane) == id) end++
+            val top = (day..end).maxOf { bottoms[it] }
+            val tall = height(lane) > oneLineHeightPx &&
+                (day..end).any { wraps[it].getOrElse(lane) { false } }
+            val height = if (tall) twoLineHeightPx else oneLineHeightPx
+            for (c in day..end) {
+                tops[c][lane] = top
+                heights[c][lane] = height
+                bottoms[c] = top + height + gapPx
+            }
+            day = end + 1
+        }
+    }
+    for (day in 0 until days) tops[day][laneCount] = bottoms[day]
+    return MonthRowLanes(
+        heightsPx = rowHeights(),
+        gapPx = gapPx,
+        oneLineHeightPx = oneLineHeightPx,
+        columnTops = tops,
+        columnHeights = heights,
+    )
 }
 
 /**
@@ -5304,13 +5404,32 @@ internal fun monthRowLanes(
     gapPx: Float,
     areaPx: Float,
     densityCap: Int,
+    /**
+     * Which cards wrap, by day then lane. When given, a lane may be tall as long
+     * as the tallest single day still fits: days are stacked separately, so wraps
+     * on different days do not add up.
+     */
+    dayWraps: List<List<Boolean>>? = null,
 ): MonthRowLanes {
     val shown = min(laneWraps.size, densityCap.coerceAtLeast(0))
     val extraPx = twoLineHeightPx - oneLineHeightPx
-    var usedPx = shown * oneLineHeightPx + gapPx * (shown - 1).coerceAtLeast(0)
+    val baseStackPx = shown * oneLineHeightPx + gapPx * (shown - 1).coerceAtLeast(0)
+    var usedPx = baseStackPx
+    val dayExtras = IntArray(dayWraps?.size ?: 0)
     val heights = FloatArray(laneWraps.size) { lane ->
-        if (lane < shown && laneWraps[lane] && usedPx + extraPx <= areaPx) {
+        val tall = lane < shown && laneWraps[lane] && if (dayWraps == null) {
+            usedPx + extraPx <= areaPx
+        } else {
+            val worst = dayWraps.indices.maxOf { day ->
+                dayExtras[day] + if (dayWraps[day].getOrElse(lane) { false }) 1 else 0
+            }
+            baseStackPx + extraPx * worst <= areaPx
+        }
+        if (tall) {
             usedPx += extraPx
+            dayWraps?.forEachIndexed { day, flags ->
+                if (flags.getOrElse(lane) { false }) dayExtras[day]++
+            }
             twoLineHeightPx
         } else {
             oneLineHeightPx
@@ -5345,37 +5464,52 @@ internal fun monthRowHeightScales(
     gapPx: Float,
     overflowHeightPx: Float,
     densityCap: Int,
+    /** Which cards wrap, by row, day, lane; each day stacks on its own. Null means one day per row. */
+    rowDayWraps: List<List<List<Boolean>>>? = null,
 ): List<Float> {
     val rows = rowLaneWraps.size
     val level = List(rows) { 1f }
-    if (rows == 0 || equalRowPx <= 0f || firstLiveRow <= 0 || firstLiveRow >= rows) return level
+    if (rows == 0 || equalRowPx <= 0f || firstLiveRow >= rows) return level
     val cap = densityCap.coerceAtLeast(0)
     val extraPx = twoLineHeightPx - oneLineHeightPx
-    fun need(wraps: List<Boolean>, tall: Boolean): Float {
+    fun need(row: Int, tall: Boolean): Float {
+        val wraps = rowLaneWraps[row]
         val shown = min(wraps.size, cap)
         var stack = shown * oneLineHeightPx + gapPx * (shown - 1).coerceAtLeast(0)
-        if (tall) stack += extraPx * wraps.take(shown).count { it }
+        if (tall) {
+            val days = rowDayWraps?.getOrNull(row) ?: listOf(wraps)
+            stack += extraPx * days.maxOf { day -> day.take(shown).count { it } }
+        }
         if (wraps.size > shown) stack += overflowHeightPx + gapPx
         return chromePx + stack
     }
     val floorPx = chromePx + oneLineHeightPx
-    // What each past row can give up, and what each live row still asks for.
+    // What each row can give up, and what each live row still asks for. A past
+    // row gives up anything beyond one-line cards; a live row that asks for
+    // nothing gives up only what it does not need for its own second lines.
     val heights = FloatArray(rows) { equalRowPx }
+    val want = FloatArray(rows) { row ->
+        if (row < firstLiveRow) 0f else (need(row, tall = true) - equalRowPx).coerceAtLeast(0f)
+    }
     val spare = FloatArray(rows) { row ->
-        if (row >= firstLiveRow) 0f
-        else (equalRowPx - maxOf(need(rowLaneWraps[row], tall = false), floorPx)).coerceAtLeast(0f)
+        when {
+            row < firstLiveRow ->
+                (equalRowPx - maxOf(need(row, tall = false), floorPx)).coerceAtLeast(0f)
+            want[row] > 0f -> 0f
+            else -> (equalRowPx - maxOf(need(row, tall = true), floorPx)).coerceAtLeast(0f)
+        }
     }
     var available = spare.sum()
     for (row in firstLiveRow until rows) {
         if (available <= 0f) break
-        val want = (need(rowLaneWraps[row], tall = true) - equalRowPx).coerceAtLeast(0f)
-        val give = min(want, available)
+        val give = min(want[row], available)
         heights[row] += give
         available -= give
     }
-    // The past rows pay for exactly what the live rows took, oldest first.
+    // The donors pay for exactly what the live rows took: past rows first,
+    // oldest first, then the weeks furthest ahead.
     var owed = spare.sum() - available
-    for (row in 0 until firstLiveRow) {
+    for (row in (0 until firstLiveRow) + (rows - 1 downTo firstLiveRow)) {
         val take = min(spare[row], owed)
         heights[row] -= take
         owed -= take
