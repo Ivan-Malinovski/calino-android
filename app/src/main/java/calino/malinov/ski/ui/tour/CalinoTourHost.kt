@@ -34,6 +34,7 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -146,7 +147,7 @@ private fun TourCard(step: TourStep, steps: List<TourStep>, performed: Boolean, 
     val ready = performed || step.informational
     val title = stringResource(copy.title)
     val line = stringResource(if (performed) copy.done else copy.line)
-    val shape = RoundedCornerShape(18.dp)
+    val shape = RoundedCornerShape(20.dp)
     // The same sage the Save wash uses: the card stays quiet while asking, and
     // takes the colour once the real gesture has landed.
     val tone by animateColorAsState(
@@ -158,6 +159,13 @@ private fun TourCard(step: TourStep, steps: List<TourStep>, performed: Boolean, 
         if (performed) CalinoColors.Green.copy(alpha = .14f) else Color.Transparent,
         tween(CalinoMotion.SurfaceFadeMillis),
         label = "tour wash",
+    )
+    // Once the gesture has landed the primary action takes a faint tint of the
+    // card's tone, so the way forward reads without a heavier button.
+    val nextWash by animateColorAsState(
+        if (ready) tone.copy(alpha = .13f) else Color.Transparent,
+        tween(CalinoMotion.SurfaceFadeMillis),
+        label = "tour next wash",
     )
     val description = stringResource(R.string.tour_card_description, index, total, title)
     Surface(
@@ -171,10 +179,10 @@ private fun TourCard(step: TourStep, steps: List<TourStep>, performed: Boolean, 
         color = CalinoColors.Panel,
         contentColor = CalinoColors.Ink,
     ) {
-        Column(Modifier.drawBehind { drawRect(wash) }.padding(start = 16.dp, top = 12.dp, end = 8.dp, bottom = 4.dp)) {
+        Column(Modifier.drawBehind { drawRect(wash) }.padding(start = 18.dp, top = 14.dp, end = 14.dp, bottom = 8.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Box(
-                    Modifier.size(22.dp).clip(CircleShape).drawBehind { drawRect(tone.copy(alpha = .16f)) },
+                    Modifier.size(24.dp).clip(CircleShape).drawBehind { drawRect(tone.copy(alpha = .16f)) },
                     contentAlignment = Alignment.Center,
                 ) {
                     if (performed) {
@@ -194,7 +202,7 @@ private fun TourCard(step: TourStep, steps: List<TourStep>, performed: Boolean, 
                     stringResource(R.string.tour_step_count, index, total),
                     color = CalinoColors.Ink3,
                     fontSize = 12.sp,
-                    modifier = Modifier.padding(end = 8.dp),
+                    modifier = Modifier.padding(end = 14.dp),
                 )
             }
             AnimatedContent(
@@ -204,18 +212,23 @@ private fun TourCard(step: TourStep, steps: List<TourStep>, performed: Boolean, 
             ) { text ->
                 Text(
                     text,
-                    Modifier.padding(top = 6.dp, end = 8.dp),
+                    Modifier.padding(top = 8.dp),
                     style = CalinoTypography.bodyMedium,
                     color = CalinoColors.Ink2,
                 )
             }
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.fillMaxWidth().padding(top = 4.dp), horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically) {
                 if (!last || !ready) {
                     TextButton(onClick = onSkip, contentPadding = PaddingValues(horizontal = 12.dp), modifier = Modifier.heightIn(min = 44.dp)) {
                         Text(stringResource(R.string.tour_skip), color = CalinoColors.Ink2)
                     }
                 }
-                TextButton(onClick = onNext, contentPadding = PaddingValues(horizontal = 12.dp), modifier = Modifier.heightIn(min = 44.dp)) {
+                TextButton(
+                    onClick = onNext,
+                    contentPadding = PaddingValues(horizontal = 14.dp),
+                    modifier = Modifier.heightIn(min = 44.dp),
+                    colors = ButtonDefaults.textButtonColors(containerColor = nextWash),
+                ) {
                     Text(
                         stringResource(if (last) R.string.tour_finish else R.string.tour_next),
                         color = tone,
