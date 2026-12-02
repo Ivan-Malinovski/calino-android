@@ -3,14 +3,30 @@
 Notable changes per release. Releases before 0.2.1 are recorded in the git
 history and their tags.
 
-## Unreleased
+## 0.15.0 — 2026-12-02
+
+Calino 0.15.0 makes the month grid fit more and read better (display size, two-line titles that favour the current week), shows your phone's own calendars properly, and adds client certificates, tappable phone numbers and addresses, and a first-run choice about sample events.
 
 ### Added
 
 - **Client certificates for servers behind mutual TLS.** Install the certificate in Android's settings, then choose it while adding an account or on the account's card under Calendars & sync. It is chosen per account and sent only to that account's server, for calendars, contacts and push. If it cannot be read, syncing stops with an error and queued changes wait until you choose one again. Calendars subscribed by URL cannot use a certificate.
+- **Two-line event titles in the month grid.** A title that does not fit on one line takes a second, and only that card grows: a tall title pushes down just its own day, and multi-day events stay level across the days they cover. The current week and the weeks after it get the room first, so past weeks are the first to fall back to one line. On by default; Settings > Display switches it off.
+- **Display size.** Settings > Display scales Calino alone: 100 % is now a tenth below the system density, with 110 % above and 90 or 80 % below, so more fits on a small or high-density screen. The old 90 % setting is the new 100 %.
+- **Tappable phone numbers and email addresses.** In descriptions, task notes, journal entries, contact notes and an event's organizer and attendee lines, a phone number opens the dialer (it never places the call) and an address opens your mail app. Dates, times, amounts and bare digit runs are left alone.
+- **A choice on first run: sample events or an empty calendar.** A fresh install asks once, before the tour offer. Installs that already ran keep their samples. Settings > Calendars & sync has a "Sample events" switch while no account is connected.
+
+### Changed
+
+- **The sample calendar follows today's date.** It keeps its layout but sits around the current week instead of being stuck in May 2026.
+- **Phone calendars count as real data.** When the only calendars you have are ones imported from the phone, Calino now opens on today, no longer shows the sample events beside them, and the widget and phone search read them too.
+- **The event editor is only as tall as its form.** A short event no longer opens a sheet that is mostly empty; a long form or "More options" still scrolls as before.
+- **A softer first-run tour card**, with roomier padding, a rounder shape, a larger step badge and a faint tint on Next once the gesture has landed. The tour offer no longer draws a second calendar icon.
 
 ### Fixed
 
+- **Settings category bar stays with the pages.** Swiping between Settings pages kept the bar behind and made it jump when the page settled. It now follows the pages as you swipe.
+- **Phone calendars can be turned on.** Settings > Calendars asked for calendar access only after calendars were already visible, so a fresh install never offered them. The card now appears right away and asks for access itself, and the list refreshes after you grant it (#24).
+- **Contacts with typed phone numbers load in release builds.** Numbers typed `HOME,VOICE`, as Nextcloud writes for landlines, are read correctly (#29).
 - **Saving with an unreachable server no longer makes you wait.** When the phone is online but the server is slow or not answering (load, DNS trouble), a change is now kept on the device after about three seconds and syncs once the server is back, instead of waiting out the full timeout. Moving an event to another calendar while offline no longer waits on the server either (#28).
 
 ## 0.14.0 — 2026-11-22
