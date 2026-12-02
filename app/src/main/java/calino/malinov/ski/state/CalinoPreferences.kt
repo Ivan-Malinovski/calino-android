@@ -78,7 +78,7 @@ data class CalinoPreferences(
     val displaySize: CalinoDisplaySize = CalinoDisplaySize.Default,
     val setDisplaySize: (CalinoDisplaySize) -> Unit = {},
     /** Expanded month grid: let event titles wrap to a second line when the month has room. Off by default. */
-    val monthTwoLineTitles: Boolean = false,
+    val monthTwoLineTitles: Boolean = true,
     val setMonthTwoLineTitles: (Boolean) -> Unit = {},
     /** The effective clock used by every surface. */
     val timeFormat: CalinoTimeFormat = CalinoTimeFormat.TwelveHour,
@@ -380,7 +380,7 @@ interface CalinoPreferenceStore {
     object InMemory : CalinoPreferenceStore {
         private var themeChoice = CalinoThemeChoice.Default
         private var displaySize = CalinoDisplaySize.Default
-        private var monthTwoLineTitles = false
+        private var monthTwoLineTitles = true
         private var timeFormat = CalinoTimeFormat.Default
         private var zoomHandle = true
         private var calendarEdgeSwipes = true
@@ -553,7 +553,7 @@ class SharedPreferencesPreferenceStore(context: Context) : CalinoPreferenceStore
     override fun saveThemeChoice(choice: CalinoThemeChoice) = putString(ThemeChoiceKey, choice.name)
     override fun loadDisplaySize(): CalinoDisplaySize = CalinoDisplaySize.fromName(name(DisplaySizeKey))
     override fun saveDisplaySize(size: CalinoDisplaySize) = putString(DisplaySizeKey, size.name)
-    override fun loadMonthTwoLineTitles(): Boolean = prefs.getBoolean(MonthTwoLineTitlesKey, false)
+    override fun loadMonthTwoLineTitles(): Boolean = prefs.getBoolean(MonthTwoLineTitlesKey, true)
     override fun saveMonthTwoLineTitles(enabled: Boolean) = putBoolean(MonthTwoLineTitlesKey, enabled)
 
     override fun loadTimeFormat(): CalinoTimeFormat = CalinoTimeFormat.fromName(name(TimeFormatKey))

@@ -66,8 +66,10 @@ class EventDatePickerTest : CalinoUiTest(theme = CalinoThemeChoice.Dark) {
         awaitDescribed("Start date, Sunday 24 May")
         awaitDescribed("Open event")
         compose.onNodeWithContentDescription("Open event").performClick()
-        awaitDescribed("Start date, Sun, 24 May")
-        compose.onNodeWithContentDescription("Start date, Sun, 24 May").performClick()
+        // The flight is an all-day event, so its editor spells the date out the
+        // way the preview does; "Title, event" only exists once the editor is up.
+        awaitDescribed("Title, event")
+        compose.onNodeWithContentDescription("Start date, Sunday 24 May").performClick()
         compose.onNodeWithContentDescription("Sunday, May 24, 2026").assertIsSelected()
     }
 

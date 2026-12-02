@@ -2,7 +2,6 @@ package calino.malinov.ski
 
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsSelected
-import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
@@ -11,7 +10,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeDown
 import androidx.compose.ui.test.swipeLeft
-import androidx.compose.ui.unit.DpRect
+import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.unit.dp
 import androidx.test.espresso.Espresso
@@ -33,10 +32,13 @@ class PillMenuTest : CalinoUiTest() {
 
     private fun viewButton(route: String) = compose.onNodeWithContentDescription("Views, current: $route")
 
-    /** A node's centre in root pixels, which is what touch input on the root takes. */
-    private fun DpRect.centrePx(): Offset = with(compose.density) {
-        Offset(((left + right) / 2).toPx(), ((top + bottom) / 2).toPx())
-    }
+    /**
+     * A node's centre in root pixels, which is what touch input on the root
+     * takes. Read in pixels: the app scales its own density (Display size), so
+     * converting dp bounds with the test's density lands off target.
+     */
+    private fun SemanticsNodeInteraction.centrePx(): Offset =
+        fetchSemanticsNode().boundsInRoot.center
 
     private fun dpPx(value: Int): Float = with(compose.density) { value.dp.toPx() }
 
@@ -51,14 +53,14 @@ class PillMenuTest : CalinoUiTest() {
     }
 
     @Test fun scrubbingUpAndReleasingOnAViewNavigatesThere() {
-        val centre = viewButton("Month").getBoundsInRoot().centrePx()
+        val centre = viewButton("Month").centrePx()
         compose.onRoot().performTouchInput {
             down(centre)
             // Past the 14dp scrub threshold, in steps like a real finger.
             repeat(4) { moveBy(Offset(0f, -dpPx(8))) }
         }
         compose.waitForIdle()
-        val target = compose.onNodeWithText("Journal").getBoundsInRoot().centrePx()
+        val target = compose.onNodeWithText("Journal").centrePx()
         compose.onRoot().performTouchInput {
             moveTo(target)
             up()
@@ -69,7 +71,7 @@ class PillMenuTest : CalinoUiTest() {
     }
 
     @Test fun scrubbingThenReleasingOverNothingLeavesTheMenuOpen() {
-        val centre = viewButton("Month").getBoundsInRoot().centrePx()
+        val centre = viewButton("Month").centrePx()
         compose.onRoot().performTouchInput {
             down(centre)
             repeat(4) { moveBy(Offset(0f, -dpPx(8))) }

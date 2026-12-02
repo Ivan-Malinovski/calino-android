@@ -64,8 +64,8 @@ write failures in the pill lane and Settings → Calendars & sync).
   system density, with 110 % above it and 90 or 80 % below, so more fits on a
   small or high-density phone: the in-app equivalent of lowering the system DPI
   for Calino only.
-- Optional two-line event titles in the expanded month grid (Settings → Display,
-  off by default): only a card whose title does not fit on one line grows to two
+- Two-line event titles in the expanded month grid (Settings → Display, on by
+  default, switchable off): only a card whose title does not fit on one line grows to two
   lines; the rest stay one line. Each day's cards stack from the bottom of that
   day's own card above (`packedByDay`), so one tall title pushes down only its
   own day, not the whole week; a multi-day span still starts level across the
@@ -77,7 +77,7 @@ write failures in the pill lane and Settings → Calendars & sync).
   room for second lines (`monthRowHeightScales`), so a past week is the first to
   fall back to one line. A lane's room is judged per day, since days stack on
   their own: wraps on different days do not add up. Rows still too short for a
-  taller lane stay one line; Display size 90 % makes room.
+  taller lane stay one line; Display size 90 % makes more room.
 - Reminders and notifications with actions, overdue-task nagging (`notify/`).
 - Undo offers and the 30-day local trash.
 - The offline queue: a write lands locally and flushes on the next sync
