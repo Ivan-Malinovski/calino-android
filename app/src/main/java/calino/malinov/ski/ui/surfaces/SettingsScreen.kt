@@ -141,6 +141,7 @@ import calino.malinov.ski.notify.LocalNotificationPermission
 import calino.malinov.ski.notify.TaskNagCadence
 import calino.malinov.ski.notify.systemSettingsIntent
 import calino.malinov.ski.state.LocalCalinoPreferences
+import calino.malinov.ski.state.SampleCalendarChoice
 import calino.malinov.ski.state.LocalFoldPosture
 import calino.malinov.ski.state.calinoLayoutSpec
 import calino.malinov.ski.ui.components.CompactSegmentedControl
@@ -1369,6 +1370,20 @@ private fun SyncSettings(
                         enabled = true,
                         onClick = { onOpenAccounts(false, account.id) },
                     )
+                }
+            }
+            if (accounts.isEmpty()) {
+                // Only while nothing is connected: connecting a calendar replaces
+                // the samples, so the switch would have nothing to act on.
+                val context = LocalContext.current
+                SettingDivider()
+                SettingToggleRow(
+                    t(R.string.set_sample_events),
+                    t(R.string.set_sample_events_detail),
+                    preferences.sampleChoice != SampleCalendarChoice.Skip,
+                ) { shown ->
+                    preferences.setSampleChoice(if (shown) SampleCalendarChoice.Show else SampleCalendarChoice.Skip)
+                    CalinoContainer.get(context.applicationContext).fixtureRepository.setSamplesShown(shown)
                 }
             }
             SettingDivider()

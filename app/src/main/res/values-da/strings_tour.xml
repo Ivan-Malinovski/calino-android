@@ -29,4 +29,11 @@
     <string name="set_replay_tour">Afspil rundvisningen igen</string>
     <string name="set_replay_tour_detail">Den korte gennemgang af Calinos bevægelser, endnu en gang</string>
     <string name="set_replay_tour_action">Afspil</string>
+    <string name="sample_question_title">Start med eksempelbegivenheder?</string>
+    <string name="sample_question_body">Calino kan fylde kalenderen med opdigtede begivenheder, så du kan prøve den af, før du forbinder din egen. De findes kun på denne telefon og synkroniseres aldrig. Du kan ændre det når som helst i Indstillinger.</string>
+    <string name="sample_question_show">Vis eksempelbegivenheder</string>
+    <string name="sample_question_skip">Start tom</string>
+    <string name="sample_question_description">Velkommen til Calino. Vælg, om du vil starte med eksempelbegivenheder.</string>
+    <string name="set_sample_events">Eksempelbegivenheder</string>
+    <string name="set_sample_events_detail">Opdigtede begivenheder at prøve Calino med. De forsvinder, når du forbinder en kalender.</string>
 </resources>

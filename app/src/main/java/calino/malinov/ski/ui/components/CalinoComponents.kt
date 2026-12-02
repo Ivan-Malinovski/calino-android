@@ -2890,6 +2890,10 @@ fun AddPill(
                                             contentDescription = null,
                                         )
                                         PillSaveState.Idle -> if (undoMessage != null) {
+                                            // A question (the tour offer) is words only: the
+                                            // pill's own view button already sits to its left,
+                                            // and the same glyph twice read as a mistake.
+                                            if (laneUndo?.timed != false) {
                                             // The same outcome icon a deliberate save lands
                                             // in Saved -- this is that same kind of report,
                                             // just started somewhere else on screen.
@@ -2899,6 +2903,7 @@ fun AddPill(
                                                 modifier = Modifier.size(19.dp),
                                                 contentDescription = null,
                                             )
+                                            }
                                         } else if (!confirming) {
                                             CalinoIcon(
                                                 CalinoIcon.Plus,

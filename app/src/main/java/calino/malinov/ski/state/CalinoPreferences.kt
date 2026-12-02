@@ -114,6 +114,12 @@ data class CalinoPreferences(
     val tourState: CalinoTourState = CalinoTourState.NotOffered,
     val setTourState: (CalinoTourState) -> Unit = {},
     /**
+     * Whether the calendar with no account starts with sample events. Asked once on
+     * the very first run, and changeable in Settings while no account is connected.
+     */
+    val sampleChoice: SampleCalendarChoice = SampleCalendarChoice.Show,
+    val setSampleChoice: (SampleCalendarChoice) -> Unit = {},
+    /**
      * Route names the root pill leaves out of its menu, dock and swipe. The
      * views stay reachable from the sidebar. Month is never hidden, so the
      * pill always has a way home.
@@ -254,6 +260,8 @@ interface CalinoPreferenceStore {
     fun savePillDocked(docked: Boolean)
     fun loadTourState(): CalinoTourState = CalinoTourState.NotOffered
     fun saveTourState(state: CalinoTourState) {}
+    fun loadSampleChoice(): SampleCalendarChoice = SampleCalendarChoice.Show
+    fun saveSampleChoice(choice: SampleCalendarChoice) {}
     /** Route names kept off the root pill's menu, dock and swipe. Empty shows every view. */
     fun loadPillHiddenViews(): Set<String> = emptySet()
     fun savePillHiddenViews(names: Set<String>) {}
@@ -419,6 +427,9 @@ interface CalinoPreferenceStore {
         private var tourState = CalinoTourState.NotOffered
         override fun loadTourState() = tourState
         override fun saveTourState(state: CalinoTourState) { tourState = state }
+        private var sampleChoice = SampleCalendarChoice.Show
+        override fun loadSampleChoice() = sampleChoice
+        override fun saveSampleChoice(choice: SampleCalendarChoice) { sampleChoice = choice }
         private var pillHiddenViews = emptySet<String>()
         override fun loadPillHiddenViews() = pillHiddenViews
         override fun savePillHiddenViews(names: Set<String>) { pillHiddenViews = names }
@@ -560,6 +571,14 @@ class SharedPreferencesPreferenceStore(context: Context) : CalinoPreferenceStore
     override fun savePillDocked(docked: Boolean) = putBoolean(PillDockedKey, docked)
     override fun loadTourState(): CalinoTourState = CalinoTourState.fromName(name(TourStateKey))
     override fun saveTourState(state: CalinoTourState) = putString(TourStateKey, state.name)
+    // A person who already used the app saw the sample calendar without being asked,
+    // so it stays. The tour state is written the first time the offer shows, which
+    // makes its presence the mark of an install that has been through a first run.
+    override fun loadSampleChoice(): SampleCalendarChoice = SampleCalendarChoice.fromStored(
+        name = name(SampleChoiceKey),
+        usedBefore = name(TourStateKey) != null,
+    )
+    override fun saveSampleChoice(choice: SampleCalendarChoice) = putString(SampleChoiceKey, choice.name)
     override fun loadPillHiddenViews(): Set<String> =
         prefs.getStringSet(PillHiddenViewsKey, emptySet()).orEmpty().toSet()
     override fun savePillHiddenViews(names: Set<String>) {
@@ -701,6 +720,7 @@ class SharedPreferencesPreferenceStore(context: Context) : CalinoPreferenceStore
         const val MenuPillKey = "menu_pill"
         const val PillDockedKey = "pill_docked"
         const val TourStateKey = "tour_state"
+        const val SampleChoiceKey = "sample_calendar_choice"
         const val PillHiddenViewsKey = "pill_hidden_views"
         const val WeekStartKey = "week_start"
         const val EventDensityKey = "event_density"
@@ -772,6 +792,7 @@ fun rememberCalinoPreferences(
     var menuPill by remember(store) { mutableStateOf(store.loadMenuPill()) }
     var pillDocked by remember(store) { mutableStateOf(store.loadPillDocked()) }
     var tourState by remember(store) { mutableStateOf(store.loadTourState()) }
+    var sampleChoice by remember(store) { mutableStateOf(store.loadSampleChoice()) }
     var pillHiddenViews by remember(store) { mutableStateOf(store.loadPillHiddenViews()) }
     var weekStartChoice by remember(store) { mutableStateOf(store.loadWeekStart()) }
     var eventDensity by remember(store) { mutableStateOf(store.loadEventDensity()) }
@@ -840,6 +861,8 @@ fun rememberCalinoPreferences(
         setPillDocked = { value -> pillDocked = value; store.savePillDocked(value) },
         tourState = tourState,
         setTourState = { value -> tourState = value; store.saveTourState(value) },
+        sampleChoice = sampleChoice,
+        setSampleChoice = { value -> sampleChoice = value; store.saveSampleChoice(value) },
         pillHiddenViews = pillHiddenViews,
         setPillViewHidden = { name, hidden ->
             pillHiddenViews = if (hidden) pillHiddenViews + name else pillHiddenViews - name

@@ -3502,6 +3502,8 @@ private fun CalinoAppContent(pocViewModel: PocRepositoryViewModel) {
         ) {
             AnimatedVisibility(
                 visible = !pocViewModel.hasLiveData && !sampleNoticeDismissed && writeError == null &&
+                    preferences.sampleChoice != calino.malinov.ski.state.SampleCalendarChoice.Skip &&
+                    !calino.malinov.ski.state.sampleChoicePending(preferences.sampleChoice, pocViewModel.hasLiveData, SampleClock.frozen) &&
                     route == currentRootRoute && !showDayModal && !journalReviewVisible &&
                     currentRootRoute in listOf(PockRoute.Day, PockRoute.Year, PockRoute.Range, PockRoute.Agenda),
                 enter = slideInVertically(CalinoMotion.expressiveSpatial(), initialOffsetY = { it / 2 }) +
@@ -3961,8 +3963,19 @@ private fun CalinoAppContent(pocViewModel: PocRepositoryViewModel) {
     val tourOnCalendar = route == PockRoute.Day &&
         !showDayModal && !sidebarVisible && !searchVisible && !journalReviewVisible
     var tourOffer by remember { mutableStateOf<calino.malinov.ski.ui.components.PillUndoState?>(null) }
-    LaunchedEffect(tourOnCalendar, preferences.tourState) {
-        if (!tourOnCalendar || preferences.tourState != calino.malinov.ski.state.CalinoTourState.NotOffered) return@LaunchedEffect
+    // The first-run sample-events question goes first: the tour is offered only
+    // once it has been answered, so two questions never stack.
+    val sampleQuestionPending = calino.malinov.ski.state.sampleChoicePending(
+        choice = preferences.sampleChoice,
+        hasLiveData = pocViewModel.hasLiveData,
+        frozenForTests = SampleClock.frozen,
+    )
+    LaunchedEffect(tourOnCalendar, preferences.tourState, sampleQuestionPending) {
+        if (!tourOnCalendar || sampleQuestionPending ||
+            preferences.tourState != calino.malinov.ski.state.CalinoTourState.NotOffered
+        ) {
+            return@LaunchedEffect
+        }
         delay(1800)
         // A standing undo offer is newer news than a question, and a write in
         // flight owns the label; ask again later rather than over the top of it.
@@ -4063,6 +4076,14 @@ private fun CalinoAppContent(pocViewModel: PocRepositoryViewModel) {
             leaveTourStep()
             tour.stop()
             preferences.setTourState(calino.malinov.ski.state.CalinoTourState.Declined)
+        },
+    )
+    calino.malinov.ski.ui.tour.SampleCalendarQuestion(
+        visible = sampleQuestionPending,
+        onShowSamples = { preferences.setSampleChoice(calino.malinov.ski.state.SampleCalendarChoice.Show) },
+        onStartEmpty = {
+            preferences.setSampleChoice(calino.malinov.ski.state.SampleCalendarChoice.Skip)
+            CalinoContainer.get(textContext.applicationContext).fixtureRepository.setSamplesShown(false)
         },
     )
 

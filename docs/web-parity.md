@@ -77,6 +77,10 @@ write failures in the pill lane and Settings → Calendars & sync).
 - Undo offers and the 30-day local trash.
 - The offline queue: a write lands locally and flushes on the next sync
   (verified end to end — see `HANDOFF.md`, "Offline, verified end to end").
+- First run asks whether to start with sample events or an empty calendar
+  (`state/SampleCalendarChoice.kt`, `ui/tour/SampleCalendarQuestion.kt`), and
+  Settings keeps a switch while no account is connected. The web app always
+  shows its sample data until an account is added.
 - First-run tour, keyboard shortcuts (⌘/Ctrl+K, ⌘/Ctrl+N, Esc), a generated
   baseline profile, and the whole paper/ink visual language.
 

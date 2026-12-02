@@ -29,4 +29,11 @@
     <string name="set_replay_tour">Rundgang wiederholen</string>
     <string name="set_replay_tour_detail">Der kurze Rundgang durch die Gesten von Calino, noch einmal</string>
     <string name="set_replay_tour_action">Starten</string>
+    <string name="sample_question_title">Mit Beispielterminen starten?</string>
+    <string name="sample_question_body">Calino kann den Kalender mit erfundenen Terminen füllen, damit du alles ausprobieren kannst, bevor du deinen eigenen verbindest. Sie existieren nur auf diesem Telefon und werden nie synchronisiert. Du kannst das jederzeit in den Einstellungen ändern.</string>
+    <string name="sample_question_show">Beispieltermine zeigen</string>
+    <string name="sample_question_skip">Leer starten</string>
+    <string name="sample_question_description">Willkommen bei Calino. Wähle, ob du mit Beispielterminen starten möchtest.</string>
+    <string name="set_sample_events">Beispieltermine</string>
+    <string name="set_sample_events_detail">Erfundene Termine zum Ausprobieren. Sie verschwinden, sobald du einen Kalender verbindest.</string>
 </resources>

@@ -269,6 +269,12 @@ class FixtureRepository(
      * assert against; the app passes the current week.
      */
     private val anchor: LocalDate = FixtureDate,
+    /**
+     * Start without the sample records: the calendar a person gets when they
+     * chose, on first run, not to see sample events. Everything else about
+     * sample mode (local edits, trash, the notice) works as before.
+     */
+    startEmpty: Boolean = false,
 ) : CalinoRepository {
     companion object {
         /** A fixture series is expanded this far ahead of its first day, in years. */
@@ -280,13 +286,17 @@ class FixtureRepository(
     }
 
     private val state = mutableStateOf(
-        CalinoSnapshot(
-            events = fixtureEvents(anchor),
-            tasks = fixtureTasks(anchor),
-            journals = fixtureJournals(anchor),
-            contacts = fixtureContacts(),
-            addressBooks = FixtureAddressBooks,
-        ),
+        if (startEmpty) {
+            CalinoSnapshot(events = emptyList(), tasks = emptyList(), journals = emptyList(), addressBooks = FixtureAddressBooks)
+        } else {
+            CalinoSnapshot(
+                events = fixtureEvents(anchor),
+                tasks = fixtureTasks(anchor),
+                journals = fixtureJournals(anchor),
+                contacts = fixtureContacts(),
+                addressBooks = FixtureAddressBooks,
+            )
+        },
     )
     private val listeners = CopyOnWriteArrayList<(CalinoSnapshot) -> Unit>()
 
@@ -734,6 +744,29 @@ class FixtureRepository(
      * off it, and handing them a number they have already seen would let a
      * stale snapshot look current.
      */
+    /**
+     * Settings' "Sample events" switch. On puts the sample records back (and
+     * drops local edits, which sample mode never persisted anyway); off leaves an
+     * empty calendar that is still in sample mode, so adding an event works.
+     */
+    fun setSamplesShown(shown: Boolean) {
+        if (shown) { resetToFixtures(); return }
+        trash.clear()
+        nextEventId = 1
+        nextTaskId = 1
+        nextJournalId = 1
+        nextContactId = 1
+        update {
+            CalinoSnapshot(
+                events = emptyList(),
+                tasks = emptyList(),
+                journals = emptyList(),
+                addressBooks = FixtureAddressBooks,
+                revision = it.revision,
+            )
+        }
+    }
+
     fun resetToFixtures() {
         trash.clear()
         nextEventId = 1

@@ -76,6 +76,7 @@ import calino.malinov.ski.data.model.CategoryStyleRule
 import calino.malinov.ski.data.settings.SettingsSyncState
 import calino.malinov.ski.data.settings.SettingsSyncer
 import calino.malinov.ski.state.CalinoPreferenceStore
+import calino.malinov.ski.state.SampleCalendarChoice
 import calino.malinov.ski.state.SampleClock
 import kotlinx.coroutines.flow.MutableStateFlow
 import java.time.Instant
@@ -152,7 +153,13 @@ class CalinoContainer private constructor(context: Context) {
 
     private val http = DavHttp(clientCertificates = clientCertificates)
 
-    val fixtureRepository = FixtureRepository(anchor = SampleClock.anchor())
+    // The first-run choice decides whether sample mode starts with sample records.
+    // Read here, not in the UI, so an install that chose "empty" never flashes them.
+    val fixtureRepository = FixtureRepository(
+        anchor = SampleClock.anchor(),
+        startEmpty = !SampleClock.frozen &&
+            SharedPreferencesPreferenceStore(context).loadSampleChoice() == SampleCalendarChoice.Skip,
+    )
 
     private val credentialStore: CredentialStore = KeystoreCredentialStore(application)
 

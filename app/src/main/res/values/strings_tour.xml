@@ -29,4 +29,11 @@
     <string name="set_replay_tour">Replay the tour</string>
     <string name="set_replay_tour_detail">The short walk through Calino\u2019s gestures, again</string>
     <string name="set_replay_tour_action">Replay</string>
+    <string name="sample_question_title">Start with sample events?</string>
+    <string name="sample_question_body">Calino can fill the calendar with made-up events so you can try it out before connecting your own. They only exist on this phone and never sync. You can change this any time in Settings.</string>
+    <string name="sample_question_show">Show sample events</string>
+    <string name="sample_question_skip">Start empty</string>
+    <string name="sample_question_description">Welcome to Calino. Choose whether to start with sample events.</string>
+    <string name="set_sample_events">Sample events</string>
+    <string name="set_sample_events_detail">Made-up events to try Calino with. They disappear once you connect a calendar.</string>
 </resources>
