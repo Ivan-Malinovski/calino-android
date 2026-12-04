@@ -36,4 +36,5 @@
     <string name="sample_question_description">Willkommen bei Calino. Wähle, ob du mit Beispielterminen starten möchtest.</string>
     <string name="set_sample_events">Beispieltermine</string>
     <string name="set_sample_events_detail">Erfundene Termine zum Ausprobieren. Sie verschwinden, sobald du einen Kalender verbindest.</string>
+    <string name="set_sample_calendar_detail">Diesen Beispielkalender in den Ansichten und im Editor anzeigen. Seine Termine bleiben in jedem Fall erhalten.</string>
 </resources>

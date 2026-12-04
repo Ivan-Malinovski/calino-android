@@ -4183,6 +4183,7 @@ fun Tasks(
 fun QuickAddSheet(
     state: QuickAddSheetState = QuickAddSheetState(visible = true),
     calendars: List<CalinoCalendar> = emptyList(),
+    calendarsRequired: Boolean = false,
     categories: List<String> = emptyList(),
     relatedCandidates: List<Pair<String, String>> = emptyList(),
     onPhoto: (() -> Unit)? = null,
@@ -4200,6 +4201,7 @@ fun QuickAddSheet(
             initial = state.draft,
             baseDate = state.date,
             calendars = calendars,
+            calendarsRequired = calendarsRequired,
             categories = categories,
             relatedCandidates = relatedCandidates,
             onPhoto = onPhoto,
