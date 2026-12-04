@@ -35,6 +35,8 @@
     <string name="err_journal_calendar_unconnected">Der Kalender dieses Tagebucheintrags ist nicht mehr verbunden.</string>
     <string name="err_occurrence_no_longer_in_series">Dieses Vorkommen gehört nicht mehr zur Serie.</string>
     <string name="err_recurring_event_move_unsafe">Der wiederkehrende Termin konnte nicht sicher verschoben werden. Aktualisiere und versuche es erneut.</string>
+    <string name="err_recurring_event_move_needs_series">Wenn du einen wiederkehrenden Termin in einen anderen Kalender verschiebst, wird die gesamte Serie verschoben. Wähle „Gesamte Serie“, um ihn zu verschieben.</string>
+    <string name="err_queued_event_cannot_move">Dieser Termin wurde noch nicht synchronisiert. Warte die Synchronisierung ab und verschiebe ihn dann in einen anderen Kalender.</string>
     <string name="err_task_change_not_undone">Die Aufgabe wurde geändert. Deshalb wurde die Änderung nicht rückgängig gemacht.</string>
     <string name="err_task_no_due_date_for_event">Diese Aufgabe hat kein Fälligkeitsdatum, das als Termindatum verwendet werden kann.</string>
     <string name="err_task_unavailable">Diese Aufgabe ist nicht mehr verfügbar.</string>

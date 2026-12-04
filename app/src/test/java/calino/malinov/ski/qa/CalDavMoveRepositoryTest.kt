@@ -10,6 +10,8 @@ import calino.malinov.ski.data.caldav.DiscoveredCalendar
 import calino.malinov.ski.data.caldav.ICalMapper
 import calino.malinov.ski.data.model.CalEvent
 import calino.malinov.ski.data.model.NewEvent
+import calino.malinov.ski.data.model.RecurrenceEditScope
+import calino.malinov.ski.data.repository.WriteRejectionCode
 import calino.malinov.ski.data.repository.CalDavRepository
 import calino.malinov.ski.data.repository.CalDavSource
 import calino.malinov.ski.data.repository.moveEventToDateTime
@@ -299,6 +301,104 @@ class CalDavMoveRepositoryTest {
         subscription.close()
     }
 
+    private val weeklySeries =
+        "UID:weekly-series\nDTSTART;VALUE=DATE:20260908\nDTEND;VALUE=DATE:20260909\nRRULE:FREQ=WEEKLY;COUNT=4\nSUMMARY:Weekly"
+
+    @Test
+    fun `moving one occurrence to another calendar is refused without touching either calendar`() = runBlocking {
+        for (scope in listOf(RecurrenceEditScope.This, RecurrenceEditScope.Future)) {
+            val calls = serveSourceAndTarget(sourceEventLines = weeklySeries)
+            val source = calendar("/source/", "Source")
+            val target = calendar("/target/", "Target")
+            val repository = repository(MemoryCache())
+            repository.setSources(listOf(CalDavSource(source, credentials, "account"), CalDavSource(target, credentials, "account")))
+            repository.awaitSync()
+            calls.clear()
+
+            val occurrence = repository.events().first()
+            val result = repository.updateEvent(occurrence.id, inputFor(occurrence, target.url).copy(recurrenceScope = scope))
+
+            assertTrue("scope $scope should be refused, got $result", result is WriteResult.Rejected)
+            assertEquals(
+                WriteRejectionCode.RECURRING_EVENT_MOVE_NEEDS_SERIES,
+                (result as WriteResult.Rejected).presentationCode,
+            )
+            assertTrue("nothing may be written: $calls", calls.none { it.startsWith("PUT") || it.startsWith("DELETE") })
+        }
+    }
+
+    @Test
+    fun `entire series move still goes to the other calendar destination first`() = runBlocking {
+        val calls = serveSourceAndTarget(sourceEventLines = weeklySeries)
+        val source = calendar("/source/", "Source")
+        val target = calendar("/target/", "Target")
+        val repository = repository(MemoryCache())
+        repository.setSources(listOf(CalDavSource(source, credentials, "account"), CalDavSource(target, credentials, "account")))
+        repository.awaitSync()
+        calls.clear()
+
+        val occurrence = repository.events().first()
+        val result = repository.updateEvent(
+            occurrence.id,
+            inputFor(occurrence, target.url).copy(recurrenceScope = RecurrenceEditScope.All),
+        )
+
+        assertTrue("expected the series to move, got $result", result is WriteResult.Applied)
+        val put = calls.indexOfFirst { it.startsWith("PUT /target/") }
+        val delete = calls.indexOfFirst { it.startsWith("DELETE /source/") }
+        assertTrue("destination PUT expected in $calls", put >= 0)
+        assertTrue("source DELETE must follow the PUT in $calls", delete > put)
+    }
+
+    @Test
+    fun `an event whose create is still queued cannot be moved`() = runBlocking {
+        val calls = serveSourceAndTarget(sourcePutCode = 503)
+        val queueFile = File.createTempFile("calino-move-queued-create", ".json").also { it.delete() }
+        val queue = FilePendingChangeStore(queueFile)
+        val source = calendar("/source/", "Source")
+        val target = calendar("/target/", "Target")
+        val repository = repository(MemoryCache(), queue)
+        repository.setSources(listOf(CalDavSource(source, credentials, "account"), CalDavSource(target, credentials, "account")))
+        repository.awaitSync()
+
+        val created = repository.addEvent(
+            NewEvent(title = "Offline note", date = LocalDate.of(2026, 9, 9), startTime = null, allDay = true, calendarId = source.url),
+        )
+        assertTrue("the create should queue, got $created", created is WriteResult.Queued)
+        val id = (created as WriteResult.Queued).record.id
+        calls.clear()
+
+        val moved = repository.updateEvent(
+            id,
+            NewEvent(title = "Offline note", date = LocalDate.of(2026, 9, 9), startTime = null, allDay = true, calendarId = target.url),
+        )
+
+        assertTrue("expected a refusal, got $moved", moved is WriteResult.Rejected)
+        assertEquals(WriteRejectionCode.QUEUED_EVENT_CANNOT_MOVE, (moved as WriteResult.Rejected).presentationCode)
+        assertTrue("the target must not be written: $calls", calls.none { it.startsWith("PUT /target/") })
+        assertEquals(1, queue.snapshot().count { it.type == PendingChangeType.CREATE })
+        queueFile.delete()
+        Unit
+    }
+
+    @Test
+    fun `no enabled calendar leaves the snapshot without sample calendars`() {
+        serveSourceAndTarget()
+        val repository = repository(MemoryCache())
+        assertTrue("a fresh repository must not invent calendars: ${repository.snapshot().calendars}", repository.snapshot().calendars.isEmpty())
+
+        val source = calendar("/source/", "Source")
+        repository.setSources(listOf(CalDavSource(source, credentials, "account")))
+        repository.awaitSync()
+        assertEquals(listOf("Source"), repository.snapshot().calendars.map { it.name })
+
+        repository.setSources(emptyList())
+        assertTrue(
+            "disabling every calendar must not bring back Personal/Work/Travel: ${repository.snapshot().calendars}",
+            repository.snapshot().calendars.isEmpty(),
+        )
+    }
+
     private fun serveTimedEvent(putCode: Int = 204): MutableList<String> {
         val calls = Collections.synchronizedList(mutableListOf<String>())
         val sourceXml = """<multistatus xmlns="DAV:" xmlns:C="urn:ietf:params:xml:ns:caldav">
@@ -377,6 +477,8 @@ END:VCALENDAR
         destinationPutCodes: Queue<Int>? = null,
         sourceDeleteCodes: Queue<Int>? = null,
         destinationGetBody: () -> String? = { null },
+        sourceEventLines: String = "UID:move-event\nDTSTART;VALUE=DATE:20260908\nDTEND;VALUE=DATE:20260909\nSUMMARY:Move me",
+        sourcePutCode: Int? = null,
     ): MutableList<String> {
         val calls = Collections.synchronizedList(mutableListOf<String>())
         val sourceXml = """<multistatus xmlns="DAV:" xmlns:C="urn:ietf:params:xml:ns:caldav">
@@ -384,10 +486,7 @@ END:VCALENDAR
 VERSION:2.0
 PRODID:-//Calino Test//EN
 BEGIN:VEVENT
-UID:move-event
-DTSTART;VALUE=DATE:20260908
-DTEND;VALUE=DATE:20260909
-SUMMARY:Move me
+$sourceEventLines
 END:VEVENT
 END:VCALENDAR
 </C:calendar-data></prop><status>HTTP/1.1 200 OK</status></propstat></response>
@@ -399,6 +498,8 @@ END:VCALENDAR
                 val method = request.method.orEmpty()
                 calls += "$method $path"
                 return when {
+                    method == "PUT" && path.startsWith("/source/") && sourcePutCode != null ->
+                        MockResponse().setResponseCode(sourcePutCode)
                     method == "PUT" && path.startsWith("/target/") ->
                         MockResponse().setResponseCode(destinationPutCodes?.poll() ?: destinationPutCode)
                             .setHeader("ETag", "\"target-v1\"")

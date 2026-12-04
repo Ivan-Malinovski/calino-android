@@ -35,6 +35,8 @@
     <string name="err_journal_calendar_unconnected">Dagbogsindlæggets kalender er ikke længere tilsluttet.</string>
     <string name="err_occurrence_no_longer_in_series">Forekomsten er ikke længere en del af serien.</string>
     <string name="err_recurring_event_move_unsafe">Den gentagne begivenhed kunne ikke flyttes sikkert. Opdater, og prøv igen.</string>
+    <string name="err_recurring_event_move_needs_series">Når du flytter en gentagen begivenhed til en anden kalender, flyttes hele serien. Vælg „Hele serien“ for at flytte den.</string>
+    <string name="err_queued_event_cannot_move">Begivenheden er ikke synkroniseret endnu. Lad den synkronisere, og flyt den derefter til en anden kalender.</string>
     <string name="err_task_change_not_undone">Opgaven blev ændret, så ændringen blev ikke fortrudt.</string>
     <string name="err_task_no_due_date_for_event">Opgaven har ingen forfaldsdato, der kan bruges som begivenhedsdato.</string>
     <string name="err_task_unavailable">Opgaven er ikke længere tilgængelig.</string>

@@ -36,4 +36,5 @@
     <string name="sample_question_description">Velkommen til Calino. Vælg, om du vil starte med eksempelbegivenheder.</string>
     <string name="set_sample_events">Eksempelbegivenheder</string>
     <string name="set_sample_events_detail">Opdigtede begivenheder at prøve Calino med. De forsvinder, når du forbinder en kalender.</string>
+    <string name="set_sample_calendar_detail">Vis denne eksempelkalender i visningerne og i editoren. Dens begivenheder bevares uanset.</string>
 </resources>
