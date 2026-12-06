@@ -58,6 +58,7 @@ import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.res.pluralStringResource
@@ -109,6 +110,7 @@ import calino.malinov.ski.util.LocalCalinoLocale
 import calino.malinov.ski.util.startOfWeek
 import java.time.Instant
 import calino.malinov.ski.ui.components.CalinoIcon
+import calino.malinov.ski.ui.components.CalendarColorChip
 import calino.malinov.ski.ui.components.CalinoIcons
 import calino.malinov.ski.ui.components.CalinoMarkdownEditor
 import calino.malinov.ski.ui.components.CalinoTextField
@@ -1016,6 +1018,7 @@ private fun EditorValueRow(
     value: String,
     onClick: (() -> Unit)? = null,
     enabled: Boolean = true,
+    leading: (@Composable () -> Unit)? = null,
     trailing: @Composable RowScope.() -> Unit = {},
 ) {
     val context = LocalContext.current
@@ -1041,13 +1044,27 @@ private fun EditorValueRow(
             CalinoIcon(icon, tint = CalinoColors.Ink3, modifier = Modifier.size(19.dp), contentDescription = null)
         }
         Spacer(Modifier.width(12.dp))
-        Text(
-            value,
-            Modifier.weight(1f),
-            style = CalinoTypography.bodyLarge.copy(fontSize = 15.5.sp),
-            color = if (enabled) CalinoColors.Ink else CalinoColors.Ink3,
-            maxLines = 2,
-        )
+        if (leading == null) {
+            Text(
+                value,
+                Modifier.weight(1f),
+                style = CalinoTypography.bodyLarge.copy(fontSize = 15.5.sp),
+                color = if (enabled) CalinoColors.Ink else CalinoColors.Ink3,
+                maxLines = 2,
+            )
+        } else {
+            Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
+                leading()
+                Spacer(Modifier.width(10.dp))
+                Text(
+                    value,
+                    Modifier.weight(1f),
+                    style = CalinoTypography.bodyLarge.copy(fontSize = 15.5.sp),
+                    color = if (enabled) CalinoColors.Ink else CalinoColors.Ink3,
+                    maxLines = 2,
+                )
+            }
+        }
         trailing()
     }
 }
@@ -1124,11 +1141,24 @@ private fun CalendarRow(draft: EditorDraft, calendars: List<CalinoCalendar>, onD
     var open by remember { mutableStateOf(false) }
     val current = calendars.firstOrNull { it.id == draft.calendarId } ?: calendars.first()
     Box(Modifier.fillMaxWidth()) {
-        EditorValueRow(CalinoIcon.Calendar, stringResource(R.string.ed_editor_calendar), current.name, onClick = { open = true })
+        EditorValueRow(
+            CalinoIcon.Calendar,
+            stringResource(R.string.ed_editor_calendar),
+            current.name,
+            onClick = { open = true },
+            leading = { CalendarColorChip(current.color) },
+        )
         DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
             calendars.forEach { calendar ->
                 DropdownMenuItem(
                     text = { Text(calendar.name) },
+                    leadingIcon = { CalendarColorChip(calendar.color) },
+                    trailingIcon = {
+                        if (calendar.id == current.id) {
+                            Icon(CalinoIcons.Check, contentDescription = null, tint = CalinoColors.Accent, modifier = Modifier.size(18.dp))
+                        }
+                    },
+                    modifier = Modifier.semantics { selected = calendar.id == current.id },
                     onClick = {
                         onDraft(
                             draft.copy(
@@ -1190,11 +1220,17 @@ private fun TaskCalendarRow(draft: EditorDraft, calendars: List<CalinoCalendar>,
     }
     if (fixed) {
         val current = calendars.firstOrNull { it.id == draft.calendarId } ?: return
-        EditorValueRow(CalinoIcon.Calendar, stringResource(R.string.ed_editor_calendar), current.name)
+        EditorValueRow(
+            CalinoIcon.Calendar, stringResource(R.string.ed_editor_calendar), current.name,
+            leading = { CalendarColorChip(current.color) },
+        )
     } else if (eligible.size > 1) {
         CalendarRow(draft, eligible, onDraft)
     } else if (eligible.size == 1) {
-        EditorValueRow(CalinoIcon.Calendar, stringResource(R.string.ed_editor_calendar), eligible.first().name)
+        EditorValueRow(
+            CalinoIcon.Calendar, stringResource(R.string.ed_editor_calendar), eligible.first().name,
+            leading = { CalendarColorChip(eligible.first().color) },
+        )
     }
 }
 

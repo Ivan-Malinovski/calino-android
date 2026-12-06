@@ -843,6 +843,13 @@ class PocRepositoryViewModel(application: Application) : AndroidViewModel(applic
         container.onCalendarsToggled()
     }
 
+    /** Many calendars at once: one stored write and one sync, not one of each per calendar. */
+    fun onCalendarsVisibilityChanged(visibility: Map<String, Map<String, Boolean>>) {
+        if (visibility.isEmpty()) return
+        container.accountStore.updateCalendarsVisibility(visibility)
+        container.onCalendarsToggled()
+    }
+
     fun onCalendarTasksChanged(accountId: String, calendarId: String, show: Boolean) {
         container.accountStore.updateCalendarPresentation(accountId, calendarId, showTasksInViews = show)
         container.onCalendarsToggled()
@@ -3155,6 +3162,7 @@ private fun CalinoAppContent(pocViewModel: PocRepositoryViewModel) {
                     },
                     localReminders = { pocViewModel.localReminders[localReminderKey(it)] },
                     onLocalReminders = pocViewModel::setLocalReminders,
+                    calendars = snapshot.calendars,
                     events = remember(snapshot.events, selectedEventOccurrenceDay) {
                         snapshot.events.filter {
                             it.occursOn(selectedEventOccurrenceDay?.let(LocalDate::ofEpochDay) ?: selectedDate)
@@ -3884,6 +3892,26 @@ private fun CalinoAppContent(pocViewModel: PocRepositoryViewModel) {
             },
             fixtureHiddenCalendarIds = fixtureHiddenCalendarIds,
             fixtureHiddenTaskCalendarIds = fixtureHiddenTaskCalendarIds,
+            onSetCalendarsVisible = { changes ->
+                changes.filter { it.accountId == null }.forEach { change ->
+                    fixtureHiddenCalendarIds = if (change.visible) {
+                        fixtureHiddenCalendarIds - change.calendarId
+                    } else {
+                        fixtureHiddenCalendarIds + change.calendarId
+                    }
+                }
+                changes.filter { it.accountId == WebcalSubscription.AccountId }.forEach { change ->
+                    pocViewModel.webcalStore.findByCalendarId(change.calendarId)?.let {
+                        pocViewModel.onWebcalVisibilityChanged(it.id, change.visible)
+                    }
+                }
+                pocViewModel.onCalendarsVisibilityChanged(
+                    changes
+                        .filter { it.accountId != null && it.accountId != WebcalSubscription.AccountId }
+                        .groupBy({ it.accountId!! }, { it.calendarId to it.visible })
+                        .mapValues { (_, pairs) -> pairs.toMap() },
+                )
+            },
             onToggleFixtureCalendar = { calendarId, visible ->
                 fixtureHiddenCalendarIds = if (visible) fixtureHiddenCalendarIds - calendarId else fixtureHiddenCalendarIds + calendarId
             },

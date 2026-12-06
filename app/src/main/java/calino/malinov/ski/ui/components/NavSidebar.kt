@@ -81,6 +81,8 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.sp
 import calino.malinov.ski.design.CalinoColors
 import calino.malinov.ski.design.CalinoMotion
@@ -104,6 +106,7 @@ import java.time.LocalDate
 import java.time.LocalTime
 import java.time.YearMonth
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.launch
@@ -131,6 +134,7 @@ fun NavSidebar(
     fixtureHiddenTaskCalendarIds: Set<String> = emptySet(),
     onToggleFixtureCalendar: (String, Boolean) -> Unit = { _, _ -> },
     onToggleFixtureCalendarTasks: (String, Boolean) -> Unit = { _, _ -> },
+    onSetCalendarsVisible: (List<CalendarVisibilityChange>) -> Unit = {},
     onRenameCalendar: (String, String, String) -> Unit = { _, _, _ -> },
     onColorCalendar: (String, String, Long) -> Unit = { _, _, _ -> },
     onSyncAll: () -> Unit = {},
@@ -369,6 +373,7 @@ fun NavSidebar(
                             fixtureHiddenTaskCalendarIds = fixtureHiddenTaskCalendarIds,
                             onToggleFixtureCalendar = onToggleFixtureCalendar,
                             onToggleFixtureCalendarTasks = onToggleFixtureCalendarTasks,
+                            onSetCalendarsVisible = onSetCalendarsVisible,
                             onRenameCalendar = onRenameCalendar,
                             onColorCalendar = onColorCalendar,
                             onSyncAll = onSyncAll,
@@ -394,6 +399,31 @@ internal data class SidebarCalendarRow(
     val calendar: CalinoCalendar,
     val enabled: Boolean = true,
 )
+
+/** One calendar's visibility to set; [accountId] is null for a sample (fixture) calendar. */
+data class CalendarVisibilityChange(
+    val accountId: String?,
+    val calendarId: String,
+    val visible: Boolean,
+)
+
+/**
+ * The changes that bring [rows] to the visibility [wantVisible] asks for. A row
+ * already in its wanted state is left out: every change is a stored write and,
+ * for an account calendar, a sync, so "show all" over seven visible calendars
+ * costs one change, not eight.
+ */
+internal fun calendarVisibilityChanges(
+    rows: List<SidebarCalendarRow>,
+    isVisible: (SidebarCalendarRow) -> Boolean,
+    wantVisible: (SidebarCalendarRow) -> Boolean,
+): List<CalendarVisibilityChange> = rows.mapNotNull { row ->
+    val want = wantVisible(row)
+    if (isVisible(row) == want) null else CalendarVisibilityChange(row.accountId, row.calendar.id, want)
+}
+
+/** What "Show only this" replaced, so its Undo can put every calendar back. */
+private data class SoloUndo(val calendarName: String, val previous: Map<String, Boolean>)
 
 /**
  * CalDAV rows come from the account store; webcal rows always come from the
@@ -759,6 +789,7 @@ private fun SidebarExtras(
     fixtureHiddenTaskCalendarIds: Set<String>,
     onToggleFixtureCalendar: (String, Boolean) -> Unit,
     onToggleFixtureCalendarTasks: (String, Boolean) -> Unit,
+    onSetCalendarsVisible: (List<CalendarVisibilityChange>) -> Unit,
     onRenameCalendar: (String, String, String) -> Unit,
     onColorCalendar: (String, String, Long) -> Unit,
     onSyncAll: () -> Unit,
@@ -776,15 +807,28 @@ private fun SidebarExtras(
     )
 
     val calendarsLabel = stringResource(R.string.cal_calendars_caps)
-    val visibleCount = rows.count { row ->
+    fun rowVisible(row: SidebarCalendarRow) =
         if (row.accountId == null) row.calendar.id !in fixtureHiddenCalendarIds else row.calendar.visible
+    fun rowKey(row: SidebarCalendarRow) = "${row.accountId.orEmpty()}:${row.calendar.id}"
+    var countMenuOpen by remember { mutableStateOf(false) }
+    var soloUndo by remember { mutableStateOf<SoloUndo?>(null) }
+    // The offer to put things back is for the next few seconds, not for good.
+    LaunchedEffect(soloUndo) {
+        if (soloUndo != null) {
+            delay(6_000)
+            soloUndo = null
+        }
     }
+    val visibleCount = rows.count { rowVisible(it) }
     val visibleCountLabel = stringResource(R.string.cal_visible_count, visibleCount, rows.size)
     val syncAllLabel = stringResource(R.string.cal_sync_all_calendars)
     Row(
+        // The count below is a button, so the row is a 44dp lane. It takes the
+        // place of the 12dp above and 4dp below the header used to have, so the
+        // section does not grow.
         Modifier
             .fillMaxWidth()
-            .padding(top = 12.dp, bottom = 4.dp),
+            .heightIn(min = 44.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(
@@ -792,7 +836,42 @@ private fun SidebarExtras(
             style = CalinoTypography.labelSmall.copy(fontSize = 10.sp, letterSpacing = 1.1.sp, color = CalinoColors.Ink3),
             modifier = Modifier.weight(1f),
         )
-        Text(visibleCountLabel, color = CalinoColors.Ink3, fontSize = 12.sp)
+        val visibilityMenuLabel = stringResource(R.string.cal_visibility_menu_description, visibleCountLabel)
+        val showAllLabel = stringResource(R.string.cal_show_all_calendars)
+        val hideAllLabel = stringResource(R.string.cal_hide_all_calendars)
+        // Reads as the plain count it always was; only the chevron says it opens something.
+        Box {
+            Row(
+                Modifier
+                    .heightIn(min = 44.dp)
+                    .clip(RoundedCornerShape(10.dp))
+                    .clickable(role = Role.Button) { countMenuOpen = true }
+                    .padding(horizontal = 4.dp)
+                    .semantics(mergeDescendants = true) { contentDescription = visibilityMenuLabel },
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(visibleCountLabel, color = CalinoColors.Ink3, fontSize = 12.sp)
+                Icon(CalinoIcons.ChevronDown, contentDescription = null, tint = CalinoColors.Ink3, modifier = Modifier.size(14.dp))
+            }
+            DropdownMenu(expanded = countMenuOpen, onDismissRequest = { countMenuOpen = false }) {
+                DropdownMenuItem(
+                    text = { Text(showAllLabel) },
+                    onClick = {
+                        countMenuOpen = false
+                        soloUndo = null
+                        onSetCalendarsVisible(calendarVisibilityChanges(rows, { rowVisible(it) }) { true })
+                    },
+                )
+                DropdownMenuItem(
+                    text = { Text(hideAllLabel) },
+                    onClick = {
+                        countMenuOpen = false
+                        soloUndo = null
+                        onSetCalendarsVisible(calendarVisibilityChanges(rows, { rowVisible(it) }) { false })
+                    },
+                )
+            }
+        }
         // One sync control for the section, and it says what it does. A bare
         // accent glyph floating at the end of the header read as a stray mark
         // rather than a button; the same chrome the rest of the sidebar uses --
@@ -843,6 +922,7 @@ private fun SidebarExtras(
         val hideTasksLabel = stringResource(R.string.cal_hide_calendar_tasks)
         val showTasksLabel = stringResource(R.string.cal_show_calendar_tasks)
         val exportIcsLabel = stringResource(R.string.cal_export_ics)
+        val showOnlyThisLabel = stringResource(R.string.cal_show_only_this_calendar)
         Column(Modifier.fillMaxWidth()) {
             Row(
                 Modifier
@@ -952,6 +1032,16 @@ private fun SidebarExtras(
                         else onToggleCalendarTasks(row.accountId, row.calendar.id, !tasksVisible)
                     },
                 )
+                DropdownMenuItem(
+                    text = { Text(showOnlyThisLabel) },
+                    onClick = {
+                        menuOpen = false
+                        soloUndo = SoloUndo(row.calendar.name, rows.associate { rowKey(it) to rowVisible(it) })
+                        onSetCalendarsVisible(
+                            calendarVisibilityChanges(rows, { rowVisible(it) }) { rowKey(it) == key },
+                        )
+                    },
+                )
                 listOf(
                     0xFFC2697F to R.string.cal_color_rose,
                     0xFF5B7FB5 to R.string.cal_color_blue,
@@ -975,6 +1065,46 @@ private fun SidebarExtras(
             }
         }
     }
+    }
+    AnimatedVisibility(
+        visible = soloUndo != null,
+        enter = fadeIn(tween(CalinoMotion.ContentEnterMillis)) + expandVertically(tween(CalinoMotion.ContentEnterMillis)),
+        exit = fadeOut(tween(CalinoMotion.ContentExitMillis)) + shrinkVertically(tween(CalinoMotion.ContentExitMillis)),
+    ) {
+        // Keep the last offer while the strip animates out.
+        var shown by remember { mutableStateOf(soloUndo) }
+        if (soloUndo != null) shown = soloUndo
+        shown?.let { undo ->
+            SoloUndoStrip(
+                stringResource(R.string.cal_showing_only_calendar, undo.calendarName),
+                onUndo = {
+                    soloUndo = null
+                    onSetCalendarsVisible(
+                        calendarVisibilityChanges(rows, { rowVisible(it) }) { undo.previous[rowKey(it)] ?: rowVisible(it) },
+                    )
+                },
+            )
+        }
+    }
+}
+
+/** A quiet line under the calendar list: what "Show only this" just did, and the way back. */
+@Composable
+private fun SoloUndoStrip(message: String, onUndo: () -> Unit) {
+    val undoLabel = stringResource(R.string.cal_undo)
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .padding(top = 8.dp)
+            .clip(RoundedCornerShape(12.dp))
+            .background(CalinoColors.FloatFill)
+            .padding(start = 14.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(message, Modifier.weight(1f), color = CalinoColors.OnFloat, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        TextButton(onClick = onUndo, modifier = Modifier.heightIn(min = 44.dp)) {
+            Text(undoLabel, color = CalinoColors.FloatAction, fontWeight = FontWeight.Bold)
+        }
     }
 }
 

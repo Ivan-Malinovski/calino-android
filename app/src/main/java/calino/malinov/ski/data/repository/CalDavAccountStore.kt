@@ -122,6 +122,25 @@ class CalDavAccountStore(
     }
 
     /**
+     * Sets the visibility of many calendars in one stored write. Toggling them
+     * one at a time would persist, notify and (through the caller) start a sync
+     * for each; [visibility] maps an account id to the calendars to set.
+     */
+    fun updateCalendarsVisibility(visibility: Map<String, Map<String, Boolean>>) {
+        if (visibility.isEmpty()) return
+        update { accounts ->
+            accounts.map { account ->
+                val wanted = visibility[account.id] ?: return@map account
+                account.copy(
+                    calendars = account.calendars.map { calendar ->
+                        wanted[calendar.id]?.let { calendar.copy(visible = it) } ?: calendar
+                    },
+                )
+            }
+        }
+    }
+
+    /**
      * Moves an account to the other protocol. The collections are dropped, not
      * migrated: a DAV href and a JMAP synthetic href differ, and a sync token is
      * not a state string, so reusing either across protocols would be nonsense.

@@ -241,6 +241,7 @@
     <string name="ed_pending">ausstehend</string>
     <string name="ed_description">Beschreibung</string>
     <string name="ed_add_description">+ Beschreibung hinzufügen</string>
+    <string name="ed_add_location">+ Ort hinzufügen</string>
     <string name="ed_delete_series_question">Wähle aus, welcher Teil der Serie entfernt werden soll.</string>
     <string name="ed_this_event">Dieses Ereignis</string>
     <string name="ed_this_and_future">Dieses und zukünftige</string>

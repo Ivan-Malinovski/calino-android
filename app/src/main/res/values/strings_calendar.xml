@@ -234,6 +234,11 @@
     <string name="cal_upcoming_tasks_caps">UPCOMING TASKS</string>
     <string name="cal_no_upcoming_tasks">No upcoming tasks</string>
     <string name="cal_visible_count">%1$d of %2$d visible</string>
+    <string name="cal_show_all_calendars">Show all</string>
+    <string name="cal_hide_all_calendars">Hide all</string>
+    <string name="cal_show_only_this_calendar">Show only this</string>
+    <string name="cal_showing_only_calendar">Showing only %1$s</string>
+    <string name="cal_visibility_menu_description">%1$s. Show or hide all calendars</string>
     <string name="cal_sync_all_calendars">Sync all calendars</string>
     <string name="cal_sync">Sync</string>
     <string name="cal_show_calendar">Show %1$s</string>

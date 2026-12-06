@@ -238,6 +238,11 @@
     <string name="cal_upcoming_tasks_caps">KOMMENDE OPGAVER</string>
     <string name="cal_no_upcoming_tasks">Ingen kommende opgaver</string>
     <string name="cal_visible_count">%1$d af %2$d synlige</string>
+    <string name="cal_show_all_calendars">Vis alle</string>
+    <string name="cal_hide_all_calendars">Skjul alle</string>
+    <string name="cal_show_only_this_calendar">Vis kun denne</string>
+    <string name="cal_showing_only_calendar">Viser kun %1$s</string>
+    <string name="cal_visibility_menu_description">%1$s. Vis eller skjul alle kalendere</string>
     <string name="cal_sync_all_calendars">Synkronisér alle kalendere</string>
     <string name="cal_sync">Synkronisér</string>
     <string name="cal_show_calendar">Vis %1$s</string>

@@ -8,6 +8,7 @@ import calino.malinov.ski.ui.components.cardFill
 import calino.malinov.ski.ui.components.categoryEdge
 import calino.malinov.ski.ui.components.categoryTexture
 import calino.malinov.ski.ui.components.rememberCategoryAppearance
+import calino.malinov.ski.ui.components.CalendarColorChip
 import calino.malinov.ski.ui.components.CalinoActionMenu
 import calino.malinov.ski.ui.components.CalinoActionMenuDivider
 import calino.malinov.ski.ui.components.CalinoActionMenuItem
@@ -105,8 +106,6 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TextField
-import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.DisposableEffect
@@ -789,6 +788,9 @@ fun EventDetailSurface(
     canRespondToEvent: (CalEvent) -> Boolean = { canRespond },
     localReminders: (CalEvent) -> List<Reminder>? = { null },
     onLocalReminders: ((CalEvent, List<Reminder>) -> Unit)? = null,
+    // Every calendar the person has, so the card can name the event's own. The
+    // row it feeds appears only when there is more than one to tell apart.
+    calendars: List<CalinoCalendar> = emptyList(),
 ) {
     val context = LocalContext.current
     val eventDateFormat = localizedDateFormatter("EEE, d MMM")
@@ -857,7 +859,8 @@ fun EventDetailSurface(
             (if (sizingEvent.recurrence != null) 54 else 0) +
             (if (sizingEvent.reminders.isNotEmpty() ||
                 (onLocalReminders != null && eventDetailReadOnly(readOnlyForEvent(sizingEvent), sizingEvent))) 54 else 0) +
-            (if (sizingEvent.travelTimeMinutes != null) 54 else 0)
+            (if (sizingEvent.travelTimeMinutes != null) 54 else 0) +
+            (if (eventCalendarToName(calendars, sizingEvent.calendarId) != null) 54 else 0)
         // Matches CalinoSurfaceKind.EventPreviewCompact's own ceiling, which
         // clamps this anyway; asking for more here only hides that.
         ).coerceAtMost(560).dp
@@ -968,6 +971,7 @@ fun EventDetailSurface(
                         onRespond = onRespond,
                         localReminders = localReminders(pageEvent),
                         onLocalReminders = onLocalReminders,
+                        calendar = eventCalendarToName(calendars, pageEvent.calendarId),
                         active = page == pager.currentPage,
                         listState = detailListState,
                         onPillState = { pillState = it },
@@ -992,6 +996,7 @@ private fun EventDetailContent(
     onRespond: suspend (CalEvent, String, RecurrenceEditScope) -> Boolean,
     localReminders: List<Reminder>?,
     onLocalReminders: ((CalEvent, List<Reminder>) -> Unit)?,
+    calendar: CalinoCalendar?,
     active: Boolean,
     listState: androidx.compose.foundation.lazy.LazyListState,
     onPillState: (EventPreviewPillState) -> Unit,
@@ -1339,11 +1344,13 @@ private fun EventDetailContent(
                     Column { shown.forEach { PreviewAttachmentRow(event, it) } }
                 }
             }
+            if (calendar != null) item(key = "calendar") { PreviewCalendarRow(calendar) }
             item {
                 PreviewEditRow(
                     CalinoIcon.Pin,
                     context.getString(R.string.ed_location),
                     draft.location.orEmpty(),
+                    placeholder = context.getString(R.string.ed_add_location),
                     onValue = { value -> edit { it.copy(location = value) } },
                     trailing = {
                         // The location button is a 44dp target centring a 20dp
@@ -1623,10 +1630,32 @@ private fun PreviewEditRow(
 ) {
     Row(Modifier.fillMaxWidth().heightIn(min = 54.dp), verticalAlignment = Alignment.CenterVertically) {
         CalinoIcon(icon, tint = CalinoColors.Ink2, modifier = Modifier.size(22.dp), contentDescription = null)
-        TextField(value, onValue, placeholder = { if (placeholder.isNotBlank()) Text(placeholder) }, label = { Text(labelText) },
-            singleLine = icon != CalinoIcon.Note, modifier = Modifier.weight(1f).semantics { contentDescription = labelText },
-            colors = TextFieldDefaults.colors(focusedContainerColor = Color.Transparent, unfocusedContainerColor = Color.Transparent,
-                focusedIndicatorColor = Color.Transparent, unfocusedIndicatorColor = Color.Transparent))
+        // The same label-over-value stack as the static rows around it
+        // (Description, Meeting), so every row on the card names its field the
+        // same way; only this one's value can be typed into.
+        Column(Modifier.weight(1f).padding(start = 16.dp)) {
+            label(labelText)
+            BasicTextField(
+                value = value,
+                onValueChange = onValue,
+                singleLine = icon != CalinoIcon.Note,
+                textStyle = CalinoTypography.bodyLarge.copy(color = CalinoColors.Ink),
+                cursorBrush = androidx.compose.ui.graphics.SolidColor(CalinoColors.Accent),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = PreviewValueGap)
+                    .semantics { contentDescription = labelText },
+                decorationBox = { innerTextField ->
+                    Box {
+                        // A prompt, not a value: fainter, as in the Description row.
+                        if (value.isEmpty() && placeholder.isNotBlank()) {
+                            Text(placeholder, style = CalinoTypography.bodyLarge, modifier = Modifier.alpha(.55f))
+                        }
+                        innerTextField()
+                    }
+                },
+            )
+        }
         trailing?.invoke()
     }
 }
@@ -1640,6 +1669,9 @@ private fun PreviewEditRow(
  * outside it. 18dp of list inset plus this is the 56dp the masthead uses.
  */
 private val PreviewTrailingInset = 38.dp
+
+/** The gap between a row's caps label and its value, the same on every row that has both. */
+private val PreviewValueGap = 3.dp
 
 /** How many future occurrences the recurrence row is willing to name. */
 private const val PreviewOccurrenceCount = 5
@@ -1723,6 +1755,45 @@ private fun PreviewRecurrenceRow(
                         }
                     }
                 }
+            }
+        }
+    }
+}
+
+/**
+ * The calendar to name on an event's card, or null when naming it would tell
+ * the person nothing: with a single calendar every event is in it. Hidden
+ * calendars still count, so the row does not come and go as one is toggled.
+ */
+internal fun eventCalendarToName(calendars: List<CalinoCalendar>, calendarId: String): CalinoCalendar? =
+    if (calendars.size > 1) calendars.firstOrNull { it.id == calendarId } else null
+
+/**
+ * Which calendar the event lives in, as text beside the calendar's colour. The
+ * card's tint follows the event's own colour, which may not be its calendar's,
+ * and colour alone does not tell similar calendars apart. Read-only: moving an
+ * event between calendars is a different feature with its own write rules.
+ */
+@Composable
+private fun PreviewCalendarRow(calendar: CalinoCalendar) {
+    val context = LocalContext.current
+    val title = context.getString(R.string.ed_editor_calendar)
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .heightIn(min = 54.dp)
+            .semantics(mergeDescendants = true) {
+                contentDescription = context.getString(R.string.ed_labeled_value, title, calendar.name)
+            },
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        CalinoIcon(CalinoIcon.Calendar, tint = CalinoColors.Ink2, modifier = Modifier.size(22.dp), contentDescription = null)
+        Column(Modifier.weight(1f).padding(start = 16.dp, end = PreviewTrailingInset)) {
+            label(title)
+            Row(Modifier.padding(top = PreviewValueGap), verticalAlignment = Alignment.CenterVertically) {
+                CalendarColorChip(calendar.color)
+                Spacer(Modifier.width(8.dp))
+                Text(calendar.name, style = CalinoTypography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
         }
     }
@@ -1833,7 +1904,7 @@ private fun PreviewStaticRow(
             Text(
                 value,
                 style = CalinoTypography.bodyLarge,
-                modifier = if (prompt) Modifier.padding(top = 3.dp).alpha(.55f) else Modifier,
+                modifier = if (prompt) Modifier.padding(top = PreviewValueGap).alpha(.55f) else Modifier,
             )
         }
     }
@@ -4257,6 +4328,7 @@ fun EventDetail(
     canRespondToEvent: (CalEvent) -> Boolean = { canRespond },
     localReminders: (CalEvent) -> List<Reminder>? = { null },
     onLocalReminders: ((CalEvent, List<Reminder>) -> Unit)? = null,
+    calendars: List<CalinoCalendar> = emptyList(),
 ) = EventDetailSurface(
     event = event,
     readOnly = readOnly,
@@ -4277,6 +4349,7 @@ fun EventDetail(
     canRespondToEvent = canRespondToEvent,
     localReminders = localReminders,
     onLocalReminders = onLocalReminders,
+    calendars = calendars,
 )
 
 @Composable
