@@ -158,6 +158,7 @@
     <string name="ed_journal_title">Journal</string>
     <string name="ed_journal_no_entries_yet">No entries yet</string>
     <string name="ed_journal_undated">Undated</string>
+    <string name="ed_journal_undated_tab">Undated · %1$d</string>
     <string name="ed_journal_add_date">Add date</string>
     <plurals name="ed_journal_entries_since">
         <item quantity="one">%1$d entry since %2$s</item>
