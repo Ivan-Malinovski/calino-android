@@ -4477,7 +4477,7 @@ private fun JournalReviewDialog(journals: List<JournalEntry>, onDismiss: () -> U
                                 .padding(12.dp),
                         ) {
                             Text(journal.title.ifBlank { textContext.getString(R.string.host_untitled_note) }, style = CalinoTypography.bodyLarge)
-                            Text(journal.date.format(dateLabel), color = CalinoColors.Ink3, fontSize = 11.sp)
+                            Text(journal.date?.format(dateLabel) ?: androidx.compose.ui.res.stringResource(R.string.ed_journal_undated), color = CalinoColors.Ink3, fontSize = 11.sp)
                             Text(journal.body, color = CalinoColors.Ink2, fontSize = 13.sp, modifier = Modifier.padding(top = 4.dp))
                         }
                     }

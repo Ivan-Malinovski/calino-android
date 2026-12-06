@@ -330,9 +330,9 @@ class ICalWriter(private val zone: ZoneId = ZoneId.systemDefault()) {
 
         vjournal.setUidValue(entry.uid ?: entry.id)
         vjournal.setSummaryValue(entry.title)
-        // A journal entry is a dated note, so DTSTART is written date-only --
-        // matching how ICalMapper.mapJournal reads it back.
-        vjournal.replace(DateStart(entry.date.toDateOnly()))
+        // A missing date stays missing, including when editing an existing note.
+        vjournal.removeProperties(DateStart::class.java)
+        entry.date?.let { vjournal.addProperty(DateStart(it.toDateOnly())) }
 
         // The reader joins several DESCRIPTIONs into one body; writing it back as
         // a single property is the honest inverse, since the split points are not

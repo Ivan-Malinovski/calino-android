@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Calino · Contacts sorting concept</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#e8e4dc;color:#272822;font:16px system-ui}main{max-width:920px;margin:auto;padding:clamp(16px,5vw,60px);display:grid;grid-template-columns:1fr minmax(0,390px);gap:38px;align-items:start}h1,h2{font-family:Georgia,serif;font-weight:normal;line-height:1.04;margin:12px 0}h1{font-size:clamp(36px,6vw,64px)}h2{font-size:34px}.eyebrow,h3,small{font-size:12px;color:#625f55}.eyebrow,h3{letter-spacing:.13em;text-transform:uppercase}p{line-height:1.6}.phone{background:#fbf8f0;border:1px solid #d5ccbd;border-radius:28px;padding:22px;box-shadow:0 20px 50px #33271624}.bar{display:flex;align-items:center;justify-content:space-between;gap:8px}.status{font-size:12px;font-weight:700;letter-spacing:.06em}select,input,button{font:inherit;color:inherit;min-height:44px;background:#f2ede2;border:1px solid #d7cebe;border-radius:12px;padding:0 10px}select,button{cursor:pointer}select{max-width:52%;color:#793a27;font-size:14px}input{width:100%;margin:12px 0 8px}button{border-radius:24px;padding:0 14px;font-size:14px}button[aria-pressed=true]{background:#793a27;color:white;border-color:#793a27}.filters{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px}.list{border-top:1px solid #d7cebe;min-height:250px}h3{margin:14px 0 6px}.card{display:flex;align-items:center;gap:12px;padding:10px;background:#f4efe5;border-radius:14px;margin-bottom:6px}.avatar{width:36px;height:36px;display:grid;place-items:center;background:#e9d8c8;color:#793a27;border-radius:50%;font-weight:600;font-size:13px}.card small{display:block}.note{border-top:1px solid #c9c1b4;padding-top:12px}@media(max-width:680px){main{grid-template-columns:1fr;gap:16px}.phone{max-width:410px;width:100%;justify-self:center}}
+</style>
+<main>
+<section><div class="eyebrow">Calino Android · Issue 37 · Interactive concept</div><h1>Sort contacts your way.</h1><p>Switch between display name, first name, last name, and organization. The section labels change with the sort; contact cards keep their usual names.</p><p class="note">Try <b>Last name</b>: Morgan Lee moves under <b>L</b>, and Alex Rivera moves under <b>R</b>. Search and address-book filters stay in place when you change the sort.</p></section>
+<section class="phone" aria-label="Contacts screen mockup">
+<div class="status">9:41</div><div class="bar"><h2>Contacts</h2><select id="sort" aria-label="Sort contacts by"><option value="display">Display name</option><option value="first">First name</option><option value="last">Last name</option><option value="org">Organization</option></select></div>
+<input id="search" type="search" aria-label="Search contacts" placeholder="Search contacts">
+<div class="filters" aria-label="Filter by address book"><button aria-pressed="true">All</button><button aria-pressed="false">Personal</button><button aria-pressed="false">Work</button></div>
+<div class="list" id="list" aria-live="polite"></div>
+</section>
+</main>
+<script>
+const contacts=[['Alex Rivera','Alex','Rivera','Field Studio','Work'],['Morgan Lee','Morgan','Lee','Northstar','Work'],['Sofia Chen','Sofia','Chen','Field Studio','Work'],['Jamie Brooks','Jamie','Brooks','','Personal'],['Weekend cycling','','','','Personal']];
+const sort=document.querySelector('#sort'),search=document.querySelector('#search'),list=document.querySelector('#list'),buttons=[...document.querySelectorAll('button')];
+const collator=new Intl.Collator(undefined,{sensitivity:'base'});
+let book='All';
+function append(parent,tag,text,cls){const node=document.createElement(tag);node.textContent=text;if(cls)node.className=cls;parent.append(node);return node}
+function render(){const mode=sort.value,q=search.value.trim().toLocaleLowerCase();const rows=contacts.filter(c=>(book==='All'||book===c[4])&&c.join(' ').toLocaleLowerCase().includes(q)).map(([name,first,last,org,book])=>{const key=({first:first||last,last:last||first})[mode]||name;return {name,org,book,key,secondary:mode==='first'?last:mode==='last'?first:'',group:mode==='org'?org:(key[0].toLocaleUpperCase().match(/\p{L}/u)?key[0].toLocaleUpperCase():'')}});
+rows.sort((a,b)=>Number(!a.group)-Number(!b.group)||collator.compare(a.group,b.group)||collator.compare(a.key,b.key)||collator.compare(a.secondary,b.secondary)||collator.compare(a.name,b.name));
+list.replaceChildren();if(!rows.length)append(list,'p','No matching contacts');let group;
+for(const row of rows){if(group!==row.group){group=row.group;append(list,'h3',group||(mode==='org'?'No organization':'#'))}const card=append(list,'div','','card');append(card,'span',row.name.split(' ').map(s=>s[0]).slice(0,2).join('').toUpperCase(),'avatar').setAttribute('aria-hidden','true');const label=append(card,'div','');append(label,'strong',row.name);append(label,'small',row.org||row.book)}}
+sort.addEventListener('change',()=>{try{localStorage.setItem('calino-contact-preview-sort',sort.value)}catch{}render()});search.addEventListener('input',render);for(const button of buttons)button.addEventListener('click',()=>{book=button.textContent;for(const b of buttons)b.setAttribute('aria-pressed',String(b===button));render()});try{const saved=localStorage.getItem('calino-contact-preview-sort');if([...sort.options].some(o=>o.value===saved))sort.value=saved}catch{}render();
+</script>
+</html>
