@@ -79,6 +79,12 @@
     <string name="ed_ai_shortcut_photo_import">Fotoimport</string>
     <string name="ed_ai_custom_provider">Tilpasset</string>
     <string name="ed_contacts_title">Kontakter</string>
+    <string name="ed_contacts_sort">Sortér kontakter efter</string>
+    <string name="ed_contacts_sort_display">Visningsnavn</string>
+    <string name="ed_contacts_sort_first">Fornavn</string>
+    <string name="ed_contacts_sort_last">Efternavn</string>
+    <string name="ed_contacts_sort_org">Organisation</string>
+    <string name="ed_contacts_no_organization">Ingen organisation</string>
     <string name="ed_contacts_search_hint">Søg efter personer, numre, tags…</string>
     <string name="ed_contacts_search_description">Søg i kontakter</string>
     <string name="ed_contacts_address_books">Adressebøger</string>
@@ -143,6 +149,9 @@
     <string name="ed_contacts_empty_hint">Føj en person til dine kontakter.</string>
     <string name="ed_contacts_no_match_hint">Prøv et navn, nummer eller tag.</string>
     <string name="ed_journal_title">Journal</string>
+    <string name="ed_journal_undated">Uden dato</string>
+    <string name="ed_journal_undated_tab">Uden dato · %1$d</string>
+    <string name="ed_journal_add_date">Tilføj dato</string>
     <string name="ed_journal_no_entries_yet">Ingen indlæg endnu</string>
     <plurals name="ed_journal_entries_since"><item quantity="one">%1$d indlæg siden %2$s</item><item quantity="other">%1$d indlæg siden %2$s</item></plurals>
     <string name="ed_journal_search">Søg i journal</string>

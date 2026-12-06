@@ -79,6 +79,12 @@
     <string name="ed_ai_shortcut_photo_import">Fotoimport</string>
     <string name="ed_ai_custom_provider">Benutzerdefiniert</string>
     <string name="ed_contacts_title">Kontakte</string>
+    <string name="ed_contacts_sort">Kontakte sortieren nach</string>
+    <string name="ed_contacts_sort_display">Anzeigename</string>
+    <string name="ed_contacts_sort_first">Vorname</string>
+    <string name="ed_contacts_sort_last">Nachname</string>
+    <string name="ed_contacts_sort_org">Organisation</string>
+    <string name="ed_contacts_no_organization">Keine Organisation</string>
     <string name="ed_contacts_search_hint">Personen, Nummern, Tags suchen…</string>
     <string name="ed_contacts_search_description">Kontakte durchsuchen</string>
     <string name="ed_contacts_address_books">Adressbücher</string>
@@ -143,6 +149,9 @@
     <string name="ed_contacts_empty_hint">Füge jemanden zu deinem Adressbuch hinzu.</string>
     <string name="ed_contacts_no_match_hint">Versuche es mit einem Namen, einer Nummer oder einem Tag.</string>
     <string name="ed_journal_title">Journal</string>
+    <string name="ed_journal_undated">Ohne Datum</string>
+    <string name="ed_journal_undated_tab">Ohne Datum · %1$d</string>
+    <string name="ed_journal_add_date">Datum hinzufügen</string>
     <string name="ed_journal_no_entries_yet">Noch keine Einträge</string>
     <plurals name="ed_journal_entries_since"><item quantity="one">%1$d Eintrag seit %2$s</item><item quantity="other">%1$d Einträge seit %2$s</item></plurals>
     <string name="ed_journal_search">Journal durchsuchen</string>
