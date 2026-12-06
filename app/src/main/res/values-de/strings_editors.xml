@@ -395,6 +395,16 @@
     <string name="ed_task_filter_all">Alle</string>
     <string name="ed_task_filter_active">Aktiv</string>
     <string name="ed_task_filter_completed">Abgeschlossen</string>
+    <string name="ed_task_view_options">Ansichtsoptionen für Aufgaben</string>
+    <string name="ed_task_group_by">Gruppieren nach</string>
+    <string name="ed_task_group_current">Gruppe: %1$s</string>
+    <string name="ed_task_group_due">Fälligkeit</string>
+    <string name="ed_task_category_filter">Nach Kategorie filtern</string>
+    <string name="ed_task_all_categories">Alle Kategorien</string>
+    <string name="ed_task_no_category">Ohne Kategorie</string>
+    <string name="ed_task_search_categories">Kategorie suchen</string>
+    <string name="ed_task_category_empty">Keine Aufgaben entsprechen dieser Kategorie und diesem Status.</string>
+    <string name="ed_task_clear_category">Kategoriefilter zurücksetzen</string>
     <string name="ed_task_edit_named">%1$s bearbeiten</string>
     <string name="ed_task_subtasks_count">Unteraufgaben · %1$d von %2$d</string>
     <string name="ed_editor_title_event">Titel, Ereignis</string>

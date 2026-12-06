@@ -554,6 +554,16 @@
     <string name="ed_task_filter_all">All</string>
     <string name="ed_task_filter_active">Active</string>
     <string name="ed_task_filter_completed">Completed</string>
+    <string name="ed_task_view_options">Task view options</string>
+    <string name="ed_task_group_by">Group by</string>
+    <string name="ed_task_group_current">Group: %1$s</string>
+    <string name="ed_task_group_due">Due date</string>
+    <string name="ed_task_category_filter">Filter by category</string>
+    <string name="ed_task_all_categories">All categories</string>
+    <string name="ed_task_no_category">No category</string>
+    <string name="ed_task_search_categories">Find a category</string>
+    <string name="ed_task_category_empty">No tasks match this category and status.</string>
+    <string name="ed_task_clear_category">Clear category</string>
     <string name="ed_task_edit_named">Edit %1$s</string>
     <string name="ed_task_subtasks_count">Subtasks · %1$d of %2$d</string>
     <string name="ed_editor_title_event">Title, event</string>
