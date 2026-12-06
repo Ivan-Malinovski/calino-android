@@ -101,6 +101,7 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -126,6 +127,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.wrapContentHeight
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
@@ -199,7 +201,13 @@ import calino.malinov.ski.state.SampleClock
 import calino.malinov.ski.state.LocalCalinoNow
 import calino.malinov.ski.state.LocalCalinoPreferences
 import calino.malinov.ski.state.LocalTimeFormat
+import calino.malinov.ski.state.SharedPreferencesPreferenceStore
+import calino.malinov.ski.state.TaskCategoryOption
+import calino.malinov.ski.state.TaskGrouping
+import calino.malinov.ski.state.TaskListSections
+import calino.malinov.ski.state.TaskSectionKey
 import calino.malinov.ski.state.TaskTree
+import calino.malinov.ski.state.taskCategoryOptions
 import calino.malinov.ski.state.orderTasksByDue
 import calino.malinov.ski.ui.components.taskNestIndent
 import calino.malinov.ski.ui.components.rememberDatePicker
@@ -291,6 +299,8 @@ sealed interface PockRoute {
 }
 enum class QuickAddKind { Event, Task, Journal }
 enum class TaskFilter { All, Active, Completed }
+
+private data class TaskView(val status: TaskFilter, val grouping: TaskGrouping, val category: String?)
 
 enum class TaskMenuAction {
     Schedule,
@@ -2798,12 +2808,15 @@ fun TasksSurface(
     onReopen: (CalTask) -> Unit = {},
 ) {
     val context = LocalContext.current
-    val shortTaskDateFormat = localizedDateFormatter("MMM d")
-    val taskDateFormat = localizedDateFormatter("EEE, MMM d")
-    val taskWeekdayFormat = localizedDateFormatter("EEE")
+    val locale = LocalCalinoLocale
+    val preferences = remember(context) { SharedPreferencesPreferenceStore(context) }
     val calinoNow = LocalCalinoNow.current
     val today = calinoNow.today
-    var filter by remember { mutableStateOf(TaskFilter.All) }
+    var filter by rememberSaveable { mutableStateOf(TaskFilter.All) }
+    var grouping by remember { mutableStateOf(preferences.loadTaskGrouping()) }
+    var categoryFilter by rememberSaveable { mutableStateOf<String?>(null) }
+    val view = TaskView(filter, grouping, categoryFilter)
+    var completedExpanded by rememberSaveable { mutableStateOf(false) }
     var pendingCompletionIds by remember { mutableStateOf<Set<String>>(emptySet()) }
     var reschedulingTaskId by remember { mutableStateOf<String?>(null) }
     val haptic = LocalHapticFeedback.current
@@ -2849,7 +2862,6 @@ fun TasksSurface(
     }
 
     val isPending = { task: CalTask -> task.id in pendingCompletionIds }
-    val isOpenForBucket = { task: CalTask -> !task.done || isPending(task) }
     val weekFirst = today.startOfWeek(LocalCalinoPreferences.current.weekStart)
     val weekLast = weekFirst.plusDays(6)
     // The repository callback can update a task to `done` immediately. Keep a
@@ -2860,44 +2872,6 @@ fun TasksSurface(
     val displayBucket = { task: CalTask ->
         val shown = if (isPending(task)) task.copy(done = false) else task
         if (shown.isSometimeThisWeek(weekFirst, weekLast)) TaskBucket.THIS_WEEK else taskBucket(shown, today, calinoNow.time)
-    }
-
-    // A collapsed parent hides the subtasks listed beneath it. A subtask that
-    // sits in another section has no parent above it (it carries a parent line
-    // instead), so collapsing must not make it vanish from its own section.
-    fun isHiddenByCollapsedAncestor(task: CalTask): Boolean {
-        val bucket = displayBucket(task)
-        var parent = task.parentTaskId
-        val visited = mutableSetOf<String>()
-        while (parent != null && visited.add(parent)) {
-            val ancestor = taskTree.task(parent) ?: return false
-            if (parent in collapsedTaskIds && displayBucket(ancestor) == bucket) return true
-            parent = ancestor.parentTaskId
-        }
-        return false
-    }
-
-    // Direct subtasks that are listed in a different section than their parent.
-    fun outsideChildren(task: CalTask): List<CalTask> {
-        val bucket = displayBucket(task)
-        return taskTree.directChildren(task.id).filter { displayBucket(it) != bucket }
-    }
-
-    // With subtasks under it in this section the chevron follows the fold; a
-    // parent whose subtasks are all elsewhere is open only while peeked.
-    fun subtasksCollapsed(task: CalTask): Boolean {
-        val hasInside = taskTree.directChildren(task.id).size > outsideChildren(task).size
-        return if (hasInside) task.id in collapsedTaskIds else task.id !in peekedTaskIds
-    }
-
-    fun toggleSubtasks(task: CalTask) {
-        if (subtasksCollapsed(task)) {
-            collapsedTaskIds = collapsedTaskIds - task.id
-            peekedTaskIds = peekedTaskIds + task.id
-        } else {
-            collapsedTaskIds = collapsedTaskIds + task.id
-            peekedTaskIds = peekedTaskIds - task.id
-        }
     }
 
     fun complete(task: CalTask) {
@@ -2921,45 +2895,41 @@ fun TasksSurface(
         }
     }
 
-    val openTasks = tasks.filter { task -> !task.done || task.id in pendingCompletionIds }
+    fun statusTasks(status: TaskFilter) = when (status) {
+        TaskFilter.All -> tasks
+        TaskFilter.Active -> tasks.filter { !it.done || isPending(it) }
+        TaskFilter.Completed -> tasks.filter { it.done && !isPending(it) }
+    }
+
+    val categoryOptions = remember(tasks, filter, pendingCompletionIds, locale) {
+        taskCategoryOptions(tasks, statusTasks(filter), locale)
+    }
+    val categoryLabels = remember(categoryOptions) { categoryOptions.associate { it.key to it.label } }
+    fun project(target: TaskView) = TaskListSections(
+        statusTasks = statusTasks(target.status),
+        categoryOptions = categoryOptions,
+        grouping = target.grouping,
+        categoryFilter = target.category,
+        groupCompleted = target.status == TaskFilter.Completed,
+        completedLimit = CompletedPreviewCount.takeIf { target.status == TaskFilter.All && !completedExpanded },
+        collapsed = collapsedTaskIds,
+        displayBucket = displayBucket,
+    )
+    val projection = remember(tasks, view, categoryOptions, pendingCompletionIds, collapsedTaskIds, calinoNow, weekFirst, completedExpanded) {
+        project(view)
+    }
     val renderTask: (CalTask) -> CalTask = { task ->
         if (isPending(task)) task.copy(done = true) else task
     }
 
-    // The rows are rendered bucket-by-bucket, not in the repository's raw
-    // order. Keep the drag target calculation in that same order so the row
-    // highlighted under a dragged task is also the row that receives the
-    // reparent operation.
-    val dragOrder = remember(tasks, filter, pendingCompletionIds, collapsedTaskIds, calinoNow) {
-        val candidates = when (filter) {
-            TaskFilter.All -> tasks
-            TaskFilter.Active -> openTasks
-            TaskFilter.Completed -> tasks.filter { it.done && it.id !in pendingCompletionIds }
-        }
-        listOf(
-            TaskBucket.OVERDUE,
-            TaskBucket.TODAY,
-            TaskBucket.THIS_WEEK,
-            TaskBucket.LATER,
-            TaskBucket.NO_DATE,
-            TaskBucket.DONE,
-        ).flatMap { bucket ->
-            orderTasksByDue(candidates.filter { task ->
-                !isHiddenByCollapsedAncestor(task) &&
-                    displayBucket(task) == bucket &&
-                    (bucket == TaskBucket.DONE || isOpenForBucket(task))
-            })
-        }
-    }
-    val dropTarget = remember(dragOrder, draggingTaskId, dragDistanceY) {
-        val fromIndex = dragOrder.indexOfFirst { it.id == draggingTaskId }
-        val dragged = dragOrder.getOrNull(fromIndex)
+    val dropTarget = remember(projection, draggingTaskId, dragDistanceY) {
+        val dragged = projection.rowsById[draggingTaskId]
         val sourceBounds = dragged?.let { taskDropBounds[it.id] }
-        if (fromIndex < 0 || dragged == null || sourceBounds == null) {
+        if (dragged == null || sourceBounds == null) {
             null
         } else {
             val draggedCenter = (sourceBounds.top + sourceBounds.bottom) / 2f + dragDistanceY
-            dragOrder.firstOrNull { target ->
+            projection.rows.firstOrNull { target ->
                 val targetBounds = taskDropBounds[target.id]
                 targetBounds != null && draggedCenter >= targetBounds.top &&
                     draggedCenter <= targetBounds.bottom
@@ -2997,8 +2967,14 @@ fun TasksSurface(
     }
     val cancelTaskDrag: () -> Unit = { draggingTaskId = null; dragDistanceY = 0f; dragDistanceX = 0f }
 
+    fun changeView(change: () -> Unit) {
+        cancelTaskDrag()
+        taskDropBounds.clear()
+        reschedulingTaskId = null
+        change()
+    }
+
     var selectedTaskId by rememberSaveable { mutableStateOf<String?>(null) }
-    var completedExpanded by rememberSaveable { mutableStateOf(false) }
 
     BoxWithConstraints(Modifier.fillMaxSize().background(CalinoColors.Canvas)) {
         val windowWidth = maxWidth
@@ -3007,11 +2983,13 @@ fun TasksSurface(
         // the title; a phone stacks them.
         val wideColumn = !splitPanes && maxWidth >= TaskColumnWideMin
         val selectedTask = if (splitPanes) {
-            tasks.firstOrNull { it.id == selectedTaskId }
-                ?: tasks.firstOrNull { !it.done }
-                ?: tasks.firstOrNull()
+            projection.rowsById[selectedTaskId] ?: projection.rows.firstOrNull()
         } else null
-        val openTask: (CalTask) -> Unit = if (splitPanes) { task -> selectedTaskId = task.id } else onTaskClick
+        val openTask: (CalTask) -> Unit = { task ->
+            // A parent reference is navigable even when the parent is filtered
+            // out. Open its sheet rather than selecting a hidden list row.
+            if (splitPanes && task.id in projection.rowsById) selectedTaskId = task.id else onTaskClick(task)
+        }
 
         val listPane: @Composable (Modifier) -> Unit = { paneModifier ->
             Column(paneModifier) {
@@ -3021,90 +2999,97 @@ fun TasksSurface(
                     }
                     Text(context.getString(R.string.ed_tasks_title), modifier = Modifier.weight(1f), style = CalinoTypography.displayLarge)
                     if (wideColumn) {
-                        SegmentedFilter(filter, Modifier.width(330.dp)) { filter = it }
+                        SegmentedFilter(filter, Modifier.width(330.dp)) { next -> if (next != filter) changeView { filter = next } }
                     }
+                    TaskViewMenu(
+                        categoryOptions = categoryOptions,
+                        category = categoryFilter,
+                        onCategory = { next -> changeView { categoryFilter = next } },
+                        grouping = grouping,
+                        onGrouping = { next -> changeView { grouping = next; preferences.saveTaskGrouping(next) } },
+                    )
                 }
-                if (!wideColumn) SegmentedFilter(filter, Modifier.fillMaxWidth()) { filter = it }
+                if (!wideColumn) SegmentedFilter(filter, Modifier.fillMaxWidth()) { next -> if (next != filter) changeView { filter = next } }
                 Spacer(Modifier.height(if (wideColumn) 6.dp else 4.dp))
                 Box(Modifier.weight(1f).fillMaxWidth()) {
                     AnimatedContent(
-                        targetState = filter,
+                        targetState = view,
                         modifier = Modifier.fillMaxSize(),
                         transitionSpec = {
                             (fadeIn(tween(170)) + slideInHorizontally(tween(190)) { it / 5 }) togetherWith
                                 (fadeOut(tween(130)) + slideOutHorizontally(tween(150)) { -it / 5 })
                         },
-                        label = "task filter transition",
-                    ) { activeFilter ->
-                        val activeVisible = when (activeFilter) {
-                            // Keep pending completions in All. renderTask
-                            // supplies the checked presentation while the
-                            // source item remains mounted for the undo/settle
-                            // animation.
-                            TaskFilter.All -> tasks
-                            TaskFilter.Active -> openTasks
-                            TaskFilter.Completed -> tasks.filter { it.done && it.id !in pendingCompletionIds }
-                        }
-                        fun LazyListScope.bucket(name: String, kind: TaskBucket) {
-                            val done = kind == TaskBucket.DONE
-                            // The long history is a preview in All; the
-                            // Completed filter is the way to see all of it.
-                            val limit = if (done && activeFilter == TaskFilter.All && !completedExpanded) CompletedPreviewCount else null
-                        TaskBucket(
-                            name,
-                            context,
-                                activeVisible.filter {
-                                    !isHiddenByCollapsedAncestor(it) && displayBucket(it) == kind &&
-                                        (done || isOpenForBucket(it))
-                                },
-                                ::complete,
-                                if (done) ({ _ -> }) else ({ reschedulingTaskId = it.id }),
-                                if (done) ({ _, _ -> }) else ({ task, newDate -> reschedulingTaskId = null; onRescheduleTo(task, newDate) }),
-                                reschedulingTaskId,
-                                renderTask,
-                                openTask,
-                                taskTree,
-                                ::subtasksCollapsed,
-                                ::toggleSubtasks,
-                                onTaskAction,
-                                dropTarget,
-                                beginTaskDrag,
-                                moveTaskDrag,
-                                finishTaskDrag,
-                                cancelTaskDrag,
-                                recordTaskPosition,
-                                unnestingTaskId,
-                                selectedTaskId = selectedTask?.id,
-                                grouped = done,
-                                previewLimit = limit,
-                                onTogglePreview = if (done && activeFilter == TaskFilter.All) ({ completedExpanded = !completedExpanded }) else null,
-                                previewExpanded = completedExpanded,
-                                peekedTaskIds = peekedTaskIds,
-                                outsideChildren = ::outsideChildren,
-                                onCompleteAny = ::complete,
-                            )
+                        label = "task view transition",
+                    ) { activeView ->
+                        val current = activeView == view
+                        val active = if (current) projection else remember(projection, activeView) { project(activeView) }
+                        fun hasInsideChildren(task: CalTask) = taskTree.directChildren(task.id).any { active.sharesSection(task, it) }
+                        fun outsideChildren(task: CalTask) = taskTree.directChildren(task.id).filterNot { active.sharesSection(task, it) }
+                        fun subtasksCollapsed(task: CalTask) =
+                            if (hasInsideChildren(task)) task.id in collapsedTaskIds else task.id !in peekedTaskIds
+                        fun toggleSubtasks(task: CalTask) {
+                            if (subtasksCollapsed(task)) {
+                                collapsedTaskIds = collapsedTaskIds - task.id
+                                peekedTaskIds = peekedTaskIds + task.id
+                            } else {
+                                collapsedTaskIds = collapsedTaskIds + task.id
+                                peekedTaskIds = peekedTaskIds - task.id
+                            }
                         }
                         LazyColumn(
-                            // Each row carries its own gap so the Completed rows
-                            // can sit flush inside one grouped surface.
-                            verticalArrangement = Arrangement.spacedBy(0.dp),
-                            // The floating add pill is drawn by the shell over this
-                            // list, so the reservation belongs in the scroll content.
+                            // The floating add pill is drawn by the shell over this list.
                             contentPadding = PaddingValues(bottom = CalinoSpacing.PillClearance),
-                            // The Completed bucket sits below the fold and is not
-                            // composed until scrolled to, so a test that follows a row
-                            // there needs a handle on the list itself.
                             modifier = Modifier.fillMaxSize().testTag("task-list"),
                         ) {
-                            bucket(context.getString(R.string.ed_overdue), TaskBucket.OVERDUE)
-                            bucket(context.getString(R.string.ed_today), TaskBucket.TODAY)
-                            bucket(context.getString(R.string.ed_this_week), TaskBucket.THIS_WEEK)
-                            bucket(context.getString(R.string.ed_later), TaskBucket.LATER)
-                            bucket(context.getString(R.string.ed_no_date), TaskBucket.NO_DATE)
-                            bucket(context.getString(R.string.ed_completed), TaskBucket.DONE)
-                            if (activeVisible.isEmpty()) {
-                                item(key = "tasks-empty:${activeFilter.name}") {
-                                    TaskEmptyState(activeFilter)
+                            active.sections.forEach { section ->
+                                val done = section.isCompletedHistory || activeView.status == TaskFilter.Completed
+                                val name = when (val key = section.key) {
+                                    is TaskSectionKey.Category -> categoryLabels[key.key].orEmpty().ifEmpty { context.getString(R.string.ed_task_no_category) }
+                                    is TaskSectionKey.Date -> context.getString(key.bucket.titleRes())
+                                }
+                                taskSection(
+                                    name = name,
+                                    sectionKey = section.key.saveableKey,
+                                    context = context,
+                                    taskCount = section.tasks.size,
+                                    orderedTasks = section.rows,
+                                    onComplete = ::complete,
+                                    onRequestReschedule = { if (!done) reschedulingTaskId = it.id },
+                                    onRescheduleTo = { task, newDate ->
+                                        if (!done) {
+                                            reschedulingTaskId = null
+                                            onRescheduleTo(task, newDate)
+                                        }
+                                    },
+                                    reschedulingTaskId = reschedulingTaskId,
+                                    renderTask = renderTask,
+                                    onTaskClick = openTask,
+                                    taskTree = taskTree,
+                                    isCollapsed = ::subtasksCollapsed,
+                                    onToggleSubtasks = ::toggleSubtasks,
+                                    onTaskAction = onTaskAction,
+                                    dropTarget = dropTarget.takeIf { current },
+                                    onDragStart = beginTaskDrag,
+                                    onDrag = moveTaskDrag,
+                                    onDragEnd = finishTaskDrag,
+                                    onDragCancel = cancelTaskDrag,
+                                    onTaskPositioned = recordTaskPosition.takeIf { current },
+                                    unnestingTaskId = unnestingTaskId.takeIf { current },
+                                    selectedTaskId = selectedTask?.id,
+                                    grouped = done,
+                                    hideCategory = section.key is TaskSectionKey.Category,
+                                    onTogglePreview = if (section.isCompletedHistory && activeView.status == TaskFilter.All) {
+                                        { completedExpanded = !completedExpanded }
+                                    } else null,
+                                    previewExpanded = completedExpanded,
+                                    peekedTaskIds = if (active.allowPeeks) peekedTaskIds else emptySet(),
+                                    outsideChildren = ::outsideChildren,
+                                    canToggleSubtasks = { active.allowPeeks || hasInsideChildren(it) },
+                                )
+                            }
+                            if (!active.hasMatches) {
+                                item(key = "tasks-empty") {
+                                    TaskEmptyState(activeView.status, if (activeView.category != null) ({ changeView { categoryFilter = null } }) else null)
                                 }
                             }
                         }
@@ -3120,7 +3105,7 @@ fun TasksSurface(
                     task = selectedTask,
                     taskTree = taskTree,
                     onComplete = ::complete,
-                    onOpenTask = { selectedTaskId = it.id },
+                    onOpenTask = openTask,
                     onEdit = onTaskClick,
                     modifier = Modifier.weight(1f).fillMaxHeight(),
                 )
@@ -3138,13 +3123,160 @@ private val TaskColumnMaxWidth = 672.dp
 private val TaskListPaneWidth = 470.dp
 private const val CompletedPreviewCount = 5
 
+private fun TaskBucket.titleRes(): Int = when (this) {
+    TaskBucket.OVERDUE -> R.string.ed_overdue
+    TaskBucket.TODAY -> R.string.ed_today
+    TaskBucket.THIS_WEEK -> R.string.ed_this_week
+    TaskBucket.LATER -> R.string.ed_later
+    TaskBucket.NO_DATE -> R.string.ed_no_date
+    TaskBucket.DONE -> R.string.ed_completed
+}
+
 @Composable
-private fun TaskEmptyState(filter: TaskFilter) {
+private fun TaskViewMenu(
+    categoryOptions: List<TaskCategoryOption>,
+    category: String?,
+    onCategory: (String?) -> Unit,
+    grouping: TaskGrouping,
+    onGrouping: (TaskGrouping) -> Unit,
+) {
+    var expanded by remember { mutableStateOf(false) }
+    var browsingCategories by remember { mutableStateOf(false) }
+    var query by remember { mutableStateOf("") }
+    val menuScroll = rememberScrollState()
+    val scope = rememberCoroutineScope()
+    val description = stringResource(R.string.ed_task_view_options)
+    val allLabel = stringResource(R.string.ed_task_all_categories)
+    val noCategory = stringResource(R.string.ed_task_no_category)
+    val categoryLabel = if (category == null) allLabel else {
+        (categoryOptions.firstOrNull { it.key == category }?.label ?: category).ifEmpty { noCategory }
+    }
+    val groupingLabels = listOf(stringResource(R.string.ed_task_group_due), stringResource(R.string.ed_editor_category))
+    val groupingLabel = groupingLabels[grouping.ordinal]
+    val summary = stringResource(R.string.ed_task_group_current, groupingLabel) + ", " + categoryLabel
+    val customView = category != null || grouping != TaskGrouping.DueDate
+    val tint by animateColorAsState(if (customView) CalinoColors.Accent else CalinoColors.Ink2, label = "task view options tint")
+    fun showCategories(show: Boolean) {
+        browsingCategories = show
+        query = ""
+        scope.launch { menuScroll.scrollTo(0) }
+    }
+    Box {
+        Box(
+            Modifier.size(48.dp)
+                .calinoPressable(role = Role.Button) {
+                    if (!expanded) showCategories(false)
+                    expanded = !expanded
+                }
+                .semantics {
+                    contentDescription = description
+                    stateDescription = summary
+                },
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(CalinoIcons.Filter, contentDescription = null, modifier = Modifier.size(22.dp), tint = tint)
+            if (category != null) {
+                Box(Modifier.align(Alignment.TopEnd).padding(top = 10.dp, end = 9.dp)
+                    .size(6.dp).clip(CircleShape).background(CalinoColors.Accent))
+            }
+        }
+        DropdownMenu(
+            expanded = expanded,
+            onDismissRequest = { expanded = false },
+            modifier = Modifier.widthIn(min = 224.dp, max = 280.dp),
+            scrollState = menuScroll,
+            shape = RoundedCornerShape(14.dp),
+            containerColor = CalinoColors.Panel,
+            tonalElevation = 0.dp,
+            shadowElevation = 4.dp * CalinoColors.elevationAlpha,
+            border = BorderStroke(1.dp, CalinoColors.Line),
+        ) {
+            AnimatedContent(
+                targetState = browsingCategories,
+                transitionSpec = { fadeIn(tween(CalinoMotion.ContentEnterMillis)) togetherWith fadeOut(tween(CalinoMotion.FadeThroughMillis)) },
+                label = "task view menu page",
+            ) { categoriesPage ->
+                Column(Modifier.fillMaxWidth()) {
+                    if (categoriesPage) {
+                        DropdownMenuItem(
+                            text = { Text(stringResource(R.string.ed_task_category_filter), style = CalinoTypography.labelMedium, color = CalinoColors.Ink2) },
+                            leadingIcon = { Icon(CalinoIcons.ChevronLeft, contentDescription = null, tint = CalinoColors.Ink2) },
+                            modifier = Modifier.semantics { contentDescription = description },
+                            onClick = { showCategories(false) },
+                        )
+                        HorizontalDivider(color = CalinoColors.Line)
+                        if (categoryOptions.size >= 12) {
+                            OutlinedTextField(
+                                value = query,
+                                onValueChange = { query = it },
+                                label = { Text(stringResource(R.string.ed_task_search_categories)) },
+                                singleLine = true,
+                                modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp),
+                            )
+                        }
+                        fun select(next: String?) {
+                            expanded = false
+                            if (next != category) onCategory(next)
+                        }
+                        TaskViewMenuChoice(stringResource(R.string.ed_task_bucket_count, allLabel, categoryOptions.sumOf { it.count }), category == null) { select(null) }
+                        categoryOptions.forEach { option ->
+                            val name = option.label.ifEmpty { noCategory }
+                            if (name.contains(query.trim(), ignoreCase = true)) {
+                                TaskViewMenuChoice(stringResource(R.string.ed_task_bucket_count, name, option.count), category == option.key) { select(option.key) }
+                            }
+                        }
+                    } else {
+                        label(stringResource(R.string.ed_task_group_by), Modifier.padding(start = 12.dp, top = 8.dp, bottom = 4.dp).semantics { heading() })
+                        TaskGrouping.entries.forEach { option ->
+                            TaskViewMenuChoice(groupingLabels[option.ordinal], grouping == option) {
+                                expanded = false
+                                if (option != grouping) onGrouping(option)
+                            }
+                        }
+                        HorizontalDivider(color = CalinoColors.Line)
+                        DropdownMenuItem(
+                            text = {
+                                Column {
+                                    Text(stringResource(R.string.ed_task_category_filter), style = CalinoTypography.bodyMedium, color = CalinoColors.Ink)
+                                    Text(categoryLabel, style = CalinoTypography.bodySmall, color = CalinoColors.Ink2, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                }
+                            },
+                            trailingIcon = { Icon(CalinoIcons.ChevronRight, contentDescription = null, tint = CalinoColors.Ink2) },
+                            modifier = Modifier.semantics { stateDescription = categoryLabel },
+                            onClick = { showCategories(true) },
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun TaskViewMenuChoice(label: String, chosen: Boolean, onClick: () -> Unit) {
+    DropdownMenuItem(
+        text = { Text(label, style = CalinoTypography.bodyMedium, color = CalinoColors.Ink) },
+        trailingIcon = {
+            if (chosen) Icon(CalinoIcons.Check, contentDescription = null, tint = CalinoColors.Accent, modifier = Modifier.size(18.dp))
+        },
+        modifier = Modifier.semantics { selected = chosen },
+        onClick = onClick,
+    )
+}
+
+@Composable
+private fun TaskEmptyState(filter: TaskFilter, onClearCategory: (() -> Unit)? = null) {
     val context = LocalContext.current
     Column(Modifier.fillMaxWidth().padding(vertical = 46.dp), horizontalAlignment = Alignment.CenterHorizontally) {
         Box(Modifier.size(44.dp).clip(CircleShape).background(CalinoColors.AccentSoft), contentAlignment = Alignment.Center) { Text("✓", color = CalinoColors.Accent, fontSize = 20.sp) }
         Text(if (filter == TaskFilter.Completed) context.getString(R.string.ed_nothing_completed) else context.getString(R.string.ed_clear_slate), style = CalinoTypography.titleMedium, modifier = Modifier.padding(top = 12.dp))
-        Text(if (filter == TaskFilter.Completed) context.getString(R.string.ed_finished_tasks_empty) else context.getString(R.string.ed_new_work_empty), style = CalinoTypography.bodySmall, color = CalinoColors.Ink2, modifier = Modifier.padding(top = 3.dp))
+        val message = when {
+            onClearCategory != null -> R.string.ed_task_category_empty
+            filter == TaskFilter.Completed -> R.string.ed_finished_tasks_empty
+            else -> R.string.ed_new_work_empty
+        }
+        Text(context.getString(message), style = CalinoTypography.bodySmall, color = CalinoColors.Ink2, modifier = Modifier.padding(top = 3.dp))
+        if (onClearCategory != null) TextButton(onClick = onClearCategory) { Text(stringResource(R.string.ed_task_clear_category)) }
     }
 }
 
@@ -3168,10 +3300,12 @@ private fun SegmentedFilter(selected: TaskFilter, modifier: Modifier, onSelected
 }
 
 @OptIn(ExperimentalFoundationApi::class)
-private fun LazyListScope.TaskBucket(
+private fun LazyListScope.taskSection(
     name: String,
+    sectionKey: String,
     context: android.content.Context,
-    tasks: List<CalTask>,
+    taskCount: Int,
+    orderedTasks: List<CalTask>,
     onComplete: (CalTask) -> Unit,
     onRequestReschedule: (CalTask) -> Unit,
     onRescheduleTo: (CalTask, LocalDate) -> Unit,
@@ -3187,29 +3321,25 @@ private fun LazyListScope.TaskBucket(
     onDrag: (Offset) -> Unit,
     onDragEnd: () -> Unit,
     onDragCancel: () -> Unit,
-    onTaskPositioned: (CalTask, LayoutCoordinates) -> Unit,
+    onTaskPositioned: ((CalTask, LayoutCoordinates) -> Unit)?,
     unnestingTaskId: String?,
     selectedTaskId: String? = null,
     /** Rows sit flush in one inset surface (the Completed history). */
     grouped: Boolean = false,
-    /** Show only this many rows with a footer to reveal the rest. */
-    previewLimit: Int? = null,
+    hideCategory: Boolean = false,
     onTogglePreview: (() -> Unit)? = null,
     previewExpanded: Boolean = false,
     /** Parents whose subtasks from other sections are shown beneath them. */
     peekedTaskIds: Set<String> = emptySet(),
     outsideChildren: (CalTask) -> List<CalTask> = { emptyList() },
-    /** Completes an open subtask shown here under a parent of another section. */
-    onCompleteAny: (CalTask) -> Unit = onComplete,
+    canToggleSubtasks: (CalTask) -> Boolean = { true },
 ) {
-    if (tasks.isNotEmpty()) {
-        val ordered = orderTasksByDue(tasks)
-        val orderedTasks = if (previewLimit != null) ordered.take(previewLimit) else ordered
-        val hiddenCount = ordered.size - orderedTasks.size
+    if (orderedTasks.isNotEmpty()) {
+        val hiddenCount = taskCount - orderedTasks.size
         val hasFooter = grouped && onTogglePreview != null && (hiddenCount > 0 || previewExpanded)
-        item(key = "bucket:$name") {
+        item(key = "bucket:$sectionKey") {
             label(
-                context.getString(R.string.ed_task_bucket_count, name, tasks.size),
+                context.getString(R.string.ed_task_bucket_count, name, taskCount),
                 Modifier
                     .animateItem()
                     .padding(top = 20.dp, bottom = 10.dp, start = 4.dp)
@@ -3252,17 +3382,18 @@ private fun LazyListScope.TaskBucket(
             // Give each bucket its own identity so LazyColumn fades the old
             // item out and the new item in instead of animating it through all
             // intervening rows and headers.
-            item(key = if (peek) "peek:$name:${task.parentTaskId}:${task.id}" else "task:$name:${task.id}") {
+            item(key = if (peek) "peek:$sectionKey:${task.parentTaskId}:${task.id}" else "task:$sectionKey:${task.id}") {
                 TaskRow(
                     task = task,
-                    onComplete = if (peek) onCompleteAny else onComplete,
+                    onComplete = onComplete,
                     onReschedule = onRequestReschedule,
                     showReschedule = reschedulingTaskId == task.id,
                     onRescheduleTo = onRescheduleTo,
                     onClick = { onTaskClick(task) },
                     depth = depths[index],
                     nestingLines = lineages[index],
-                    hasSubtasks = children.isNotEmpty(),
+                    hasSubtasks = children.isNotEmpty() && canToggleSubtasks(task),
+                    hideCategory = hideCategory,
                     subtaskDone = children.count { it.done },
                     subtaskTotal = children.size,
                     parent = parent,
@@ -3281,17 +3412,17 @@ private fun LazyListScope.TaskBucket(
                     isUnnesting = unnestingTaskId == task.id,
                     // A peeked copy is not a drop target or a drag source: its
                     // real row, in its own section, owns those.
-                    onDragStart = if (peek) null else ({ onDragStart(task) }),
-                    onDrag = if (peek) null else onDrag,
-                    onDragEnd = if (peek) null else onDragEnd,
-                    onDragCancel = if (peek) null else onDragCancel,
-                    onPositioned = if (peek) null else ({ coordinates -> onTaskPositioned(task, coordinates) }),
+                    onDragStart = if (peek || onTaskPositioned == null) null else ({ onDragStart(task) }),
+                    onDrag = if (peek || onTaskPositioned == null) null else onDrag,
+                    onDragEnd = if (peek || onTaskPositioned == null) null else onDragEnd,
+                    onDragCancel = if (peek || onTaskPositioned == null) null else onDragCancel,
+                    onPositioned = if (peek || onTaskPositioned == null) null else ({ coordinates -> onTaskPositioned(task, coordinates) }),
                     modifier = Modifier.animateItem(),
                 )
             }
         }
         if (hasFooter) {
-            item(key = "bucket-footer:$name") {
+            item(key = "bucket-footer:$sectionKey") {
                 TaskGroupFooter(
                     text = if (previewExpanded) context.getString(R.string.ed_show_fewer) else context.resources.getQuantityString(R.plurals.ed_more_completed_count, hiddenCount, hiddenCount),
                     onClick = { onTogglePreview?.invoke() },
@@ -3372,6 +3503,7 @@ private fun TaskRow(
     /** Per ancestor level, whether that level still has a row below this one. */
     nestingLines: List<Boolean> = emptyList(),
     hasSubtasks: Boolean = false,
+    hideCategory: Boolean = false,
     /** Direct subtasks done / total, shown on the parent. Zero total hides it. */
     subtaskDone: Int = 0,
     subtaskTotal: Int = 0,
@@ -3648,7 +3780,8 @@ private fun TaskRow(
                         else -> null
                     }
                     val priorityTint = priorityStripeColor(task.priority)
-                    if (meta != null || task.category != null || priorityChip != null) {
+                    val categoryChip = task.category?.takeIf { !grouped && !hideCategory && it.isNotBlank() }
+                    if (meta != null || categoryChip != null || priorityChip != null) {
                         Row(
                             modifier = Modifier.padding(top = 2.dp),
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -3664,7 +3797,7 @@ private fun TaskRow(
                                     Text(it, color = CalinoColors.Ink3, style = CalinoTypography.bodySmall)
                                 }
                             }
-                            if (!grouped) task.category?.let { category ->
+                            categoryChip?.let { category ->
                                 Text(
                                     category,
                                     style = CalinoTypography.bodySmall.copy(fontWeight = FontWeight.Medium),

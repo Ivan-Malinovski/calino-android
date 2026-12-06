@@ -620,6 +620,11 @@ class SharedPreferencesPreferenceStore(context: Context) : CalinoPreferenceStore
     override fun loadHideCompletedTasks(): Boolean = prefs.getBoolean(HideCompletedTasksKey, false)
     override fun saveHideCompletedTasks(hide: Boolean) = putBoolean(HideCompletedTasksKey, hide)
 
+    internal fun loadTaskGrouping(): TaskGrouping =
+        TaskGrouping.entries.firstOrNull { it.name == name("task_grouping") } ?: TaskGrouping.DueDate
+
+    internal fun saveTaskGrouping(grouping: TaskGrouping) = putString("task_grouping", grouping.name)
+
     override fun loadWidgetLookAhead(): WidgetLookAhead = WidgetLookAhead.fromName(name(WidgetLookAheadKey))
     override fun saveWidgetLookAhead(lookAhead: WidgetLookAhead) = putString(WidgetLookAheadKey, lookAhead.name)
 
