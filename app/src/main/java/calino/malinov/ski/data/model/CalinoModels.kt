@@ -247,7 +247,7 @@ data class CalTask(
 
 data class JournalEntry(
     val id: String,
-    val date: LocalDate,
+    val date: LocalDate?,
     val title: String,
     val body: String,
     /** Categories, as the web's journal tags: unordered, trimmed, no duplicates. */
@@ -333,7 +333,7 @@ data class NewTask(
 )
 
 data class NewJournal(
-    val date: LocalDate,
+    val date: LocalDate?,
     val title: String,
     val body: String,
     val categories: List<String> = emptyList(),

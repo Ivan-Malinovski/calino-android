@@ -549,6 +549,11 @@ class SharedPreferencesPreferenceStore(context: Context) : CalinoPreferenceStore
     private fun putBoolean(key: String, value: Boolean) = prefs.edit().putBoolean(key, value).apply()
     private fun name(key: String): String? = prefs.getString(key, null)
 
+    fun loadContactSort(): calino.malinov.ski.data.model.ContactSort =
+        calino.malinov.ski.data.model.ContactSort.fromName(name("contact_sort"))
+
+    fun saveContactSort(sort: calino.malinov.ski.data.model.ContactSort) = putString("contact_sort", sort.name)
+
     override fun loadThemeChoice(): CalinoThemeChoice = CalinoThemeChoice.fromName(name(ThemeChoiceKey))
     override fun saveThemeChoice(choice: CalinoThemeChoice) = putString(ThemeChoiceKey, choice.name)
     override fun loadDisplaySize(): CalinoDisplaySize = CalinoDisplaySize.fromName(name(DisplaySizeKey))

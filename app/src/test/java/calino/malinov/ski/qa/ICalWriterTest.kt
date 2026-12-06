@@ -364,6 +364,28 @@ class ICalWriterTest {
     }
 
     @Test
+    fun `a journal without DTSTART is read and stays undated after editing`() {
+        val ics = """
+            BEGIN:VCALENDAR
+            VERSION:2.0
+            PRODID:-//Other//EN
+            BEGIN:VJOURNAL
+            UID:undated
+            DTSTAMP:20260307T120000Z
+            SUMMARY:Undated note
+            END:VJOURNAL
+            END:VCALENDAR
+        """.trimIndent()
+        val entry = reparse(ics).journals.single()
+        assertEquals(null, entry.date)
+        val updated = serialize(writer.writeJournal(entry.copy(title = "Edited note"), now = now))
+        assertFalse(updated, updated.contains("DTSTART"))
+        val back = reparse(updated).journals.single()
+        assertEquals("Edited note", back.title)
+        assertEquals(null, back.date)
+    }
+
+    @Test
     fun `a journal entry keeps its categories through a write and read`() {
         val entry = JournalEntry(
             id = "j-2", date = LocalDate.of(2026, 3, 6),

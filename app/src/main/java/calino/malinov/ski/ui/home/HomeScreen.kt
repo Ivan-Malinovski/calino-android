@@ -5801,7 +5801,7 @@ private fun monthJournalDates(
     val start = month.gridStart(weekStart)
     val endExclusive = start.plusDays((monthGridRows(month, weekStart) * 7).toLong())
     return journals.asSequence()
-        .map { it.date }
+        .mapNotNull { it.date }
         .filter { it >= start && it < endExclusive }
         .toSet()
 }
