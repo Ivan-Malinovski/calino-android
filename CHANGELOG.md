@@ -7,11 +7,16 @@ history and their tags.
 
 ### Added
 
+- **Group and filter tasks by category (#37).** The funnel button at the top right of Tasks switches the sections from due date (still the default) to categories, and filters to one category or to tasks with none. The category filter works on its own, alongside All / Active / Completed. Subtasks stay nested under their parent in the same section; when the parent sits in another section, the subtask shows a link to it. All still shows a single Completed preview.
+- **Sort contacts (#37).** Contacts can be sorted by display name, first name, last name or organization. The choice is remembered, and search and filters carry over when it changes.
+- **Undated journal entries (#37).** CalDAV journal entries that have no date now show up, under an Undated tab beside the months. Editing one keeps it undated unless you choose to add a date.
 - **An event's calendar in its quick view (#32).** With more than one calendar, the card shows which one the event is in, above Location, with the calendar's colour and its name as text. The card's tint follows the event's own colour, which can differ from its calendar's, so the name settles it. With a single calendar the row is left out.
 - **Show all, hide all, and show only one calendar (#32).** The "n of m visible" count in the sidebar now has a chevron and opens Show all / Hide all, and each calendar's menu has "Show only this", with an Undo for a few seconds. Changing many calendars at once is one stored change and one sync, not one per calendar.
 
 ### Changed
 
+- **Moving an event only offers calendars it can go to (#34).** The calendar picker leaves out read-only calendars and ones that do not take events. Moving a repeating event to another calendar moves the whole series, so the editor says so and asks for Entire series instead of a partial move. An event that has not synced yet cannot be moved until it has, and Calino now says so instead of failing later with an unclear error.
+- **Hiding a sample calendar sticks (#35).** Turning Personal, Work or Travel off now survives a restart, and Calendars & sync has a switch for each beside "Sample events". With an account connected, turning every calendar off no longer brings the sample calendars back: the editor says "No calendar available" and points to where to turn one on.
 - **The calendar picker shows each calendar's colour (#32).** On the closed row and on every option in the editor's calendar menu, with a check on the current one, so the colours match the sidebar's.
 - **Location in the quick view reads like the rows around it.** Its label is small caps like Description and Calendar, the gap between label and value is the same on all three, and an empty location offers "+ Add location".
 
