@@ -3,7 +3,9 @@
 Notable changes per release. Releases before 0.2.1 are recorded in the git
 history and their tags.
 
-## Unreleased
+## 0.16.0 — 2026-12-06
+
+Calino 0.16.0 lets you group and filter tasks by category, sort contacts, and see undated journal entries. It names an event's calendar in its quick view and shows calendar colours in the picker, adds show all, hide all and show only one calendar to the sidebar, and makes moving an event between calendars and hiding the sample calendars behave.
 
 ### Added
 
