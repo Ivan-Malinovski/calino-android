@@ -167,6 +167,8 @@ import calino.malinov.ski.data.model.derivedDisplayName
 import calino.malinov.ski.data.model.contactReminderEvent
 import calino.malinov.ski.data.model.NewEvent
 import calino.malinov.ski.data.model.NewJournal
+import calino.malinov.ski.state.defaultEventCalendarId
+import calino.malinov.ski.state.eventDestinationCalendars
 import calino.malinov.ski.state.isRecurringTask
 import calino.malinov.ski.state.weekTask
 import calino.malinov.ski.state.scheduledTask
@@ -1259,8 +1261,10 @@ private fun CalinoAppContent(pocViewModel: PocRepositoryViewModel) {
     val repository = pocViewModel.activeRepository
     val accountStore = pocViewModel.accountStore
     val snapshot = rememberRepositorySnapshot(repository)
-    var fixtureHiddenCalendarIds by remember { mutableStateOf<Set<String>>(emptySet()) }
-    var fixtureHiddenTaskCalendarIds by remember { mutableStateOf<Set<String>>(emptySet()) }
+    // Sample calendars the person turned off. Persisted preferences, not
+    // composition state, so the choice survives a restart.
+    val fixtureHiddenCalendarIds = preferences.hiddenSampleCalendars
+    val fixtureHiddenTaskCalendarIds = preferences.hiddenSampleTaskCalendars
     val visibleCalendarIds = remember(snapshot.calendars, fixtureHiddenCalendarIds) {
         snapshot.calendars.filter { it.visible && it.id !in fixtureHiddenCalendarIds }.map { it.id }.toSet()
     }
@@ -1543,7 +1547,10 @@ private fun CalinoAppContent(pocViewModel: PocRepositoryViewModel) {
             IcsInterop.withDuplicates(IcsInterop.parseEvents(bytes.toString(Charsets.UTF_8)), snapshot.events)
         }.onSuccess { batch ->
             importBatch = batch
-            importCalendarId = snapshot.calendars.firstOrNull { !it.readOnly && it.accepts("VEVENT") }?.id
+            importCalendarId = defaultEventCalendarId(
+                eventDestinationCalendars(snapshot.calendars, null, fixtureHiddenCalendarIds),
+                null,
+            )
         }.onFailure { writeError = it.message ?: textContext.getString(R.string.host_import_read_error) }
     }
 
@@ -1728,7 +1735,12 @@ private fun CalinoAppContent(pocViewModel: PocRepositoryViewModel) {
         openQuickAdd(QuickAddKind.Event, PocReturnTarget.Calendar)
         externalDraft = draft.copy(
             editingId = existing?.id,
-            calendarId = existing?.calendarId ?: snapshot.calendars.firstOrNull { !it.readOnly && it.accepts("VEVENT") }?.id ?: draft.calendarId,
+            calendarId = existing?.calendarId
+                ?: defaultEventCalendarId(
+                    eventDestinationCalendars(snapshot.calendars, null, fixtureHiddenCalendarIds),
+                    null,
+                )
+                ?: draft.calendarId,
             uid = existing?.uid, href = existing?.href, etag = existing?.etag,
             recurrence = existing?.recurrence, recurrenceId = existing?.recurrenceId,
             recurrenceDate = existing?.recurrenceDate, sequence = existing?.sequence,
@@ -2727,11 +2739,15 @@ private fun CalinoAppContent(pocViewModel: PocRepositoryViewModel) {
                             savePillLane.saveStarted(PillWriteKind.Save)
                             var landed = false
                             try {
+                                val reminderCalendarId = defaultEventCalendarId(
+                                    eventDestinationCalendars(snapshot.calendars, null, fixtureHiddenCalendarIds),
+                                    null,
+                                ) ?: error(textContext.getString(R.string.ed_editor_no_calendar))
                                 repository.addLocalEvent(
                                     contactReminderEvent(
                                         contact = contact,
                                         date = date,
-                                        calendarId = snapshot.calendars.firstOrNull()?.id ?: "personal",
+                                        calendarId = reminderCalendarId,
                                         anniversary = anniversary,
                                     ),
                                 )
@@ -3410,6 +3426,9 @@ private fun CalinoAppContent(pocViewModel: PocRepositoryViewModel) {
                                 }
                             },
                     ),
+                    // Connected or not, an editor with nothing to file a new event
+                    // in says so instead of saving into a calendar that is gone.
+                    calendarsRequired = true,
                     calendars = remember(snapshot.calendars, editEventId) {
                         val editing = snapshot.events.firstOrNull { it.id == editEventId }
                         if (editing == null) snapshot.calendars
@@ -3894,11 +3913,7 @@ private fun CalinoAppContent(pocViewModel: PocRepositoryViewModel) {
             fixtureHiddenTaskCalendarIds = fixtureHiddenTaskCalendarIds,
             onSetCalendarsVisible = { changes ->
                 changes.filter { it.accountId == null }.forEach { change ->
-                    fixtureHiddenCalendarIds = if (change.visible) {
-                        fixtureHiddenCalendarIds - change.calendarId
-                    } else {
-                        fixtureHiddenCalendarIds + change.calendarId
-                    }
+                    preferences.setSampleCalendarHidden(change.calendarId, !change.visible)
                 }
                 changes.filter { it.accountId == WebcalSubscription.AccountId }.forEach { change ->
                     pocViewModel.webcalStore.findByCalendarId(change.calendarId)?.let {
@@ -3913,10 +3928,10 @@ private fun CalinoAppContent(pocViewModel: PocRepositoryViewModel) {
                 )
             },
             onToggleFixtureCalendar = { calendarId, visible ->
-                fixtureHiddenCalendarIds = if (visible) fixtureHiddenCalendarIds - calendarId else fixtureHiddenCalendarIds + calendarId
+                preferences.setSampleCalendarHidden(calendarId, !visible)
             },
             onToggleFixtureCalendarTasks = { calendarId, visible ->
-                fixtureHiddenTaskCalendarIds = if (visible) fixtureHiddenTaskCalendarIds - calendarId else fixtureHiddenTaskCalendarIds + calendarId
+                preferences.setSampleTaskCalendarHidden(calendarId, !visible)
             },
             onRenameCalendar = { accountId, calendarId, name ->
                 if (accountId == WebcalSubscription.AccountId ||
@@ -4342,7 +4357,7 @@ private fun CalinoAppContent(pocViewModel: PocRepositoryViewModel) {
     }
 
     importBatch?.let { batch ->
-        val writable = snapshot.calendars.filter { !it.readOnly && it.accepts("VEVENT") }
+        val writable = eventDestinationCalendars(snapshot.calendars, null, fixtureHiddenCalendarIds)
         AlertDialog(
             onDismissRequest = { importBatch = null },
             title = { Text(textContext.resources.getQuantityString(R.plurals.host_import_events, batch.events.size, batch.events.size)) },

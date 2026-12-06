@@ -1454,6 +1454,19 @@ class CalDavRepository(
         }
         writableRejection(source, "VEVENT")?.let { return it }
         writableRejection(destination, "VEVENT")?.let { return it }
+        // An event whose CREATE is still queued has no server resource, ETag
+        // or cached raw copy to move. Retargeting the queued CREATE would need
+        // the queue to change its collection, so say so instead of failing
+        // later with an obscure "no current server version".
+        if (pendingCreateFor(current.id, "VEVENT", current.calendarId) != null) {
+            return WriteResult.Rejected(WriteRejectionCode.QUEUED_EVENT_CANNOT_MOVE)
+        }
+        // A move relocates the whole server resource, which holds the master
+        // and every exception. A "this event" or "this and future" edit must
+        // not be allowed to do that silently.
+        if (isMovingRecurringResource(current) && input.recurrenceScope != RecurrenceEditScope.All) {
+            return WriteResult.Rejected(WriteRejectionCode.RECURRING_EVENT_MOVE_NEEDS_SERIES)
+        }
 
         val uid = current.uid ?: current.id
         val sourceHref = resourceHref(source.calendar.url, current.href, uid)
@@ -4843,6 +4856,9 @@ class CalDavRepository(
         return null
     }
 
+    private fun isMovingRecurringResource(event: CalEvent): Boolean =
+        event.recurrence != null || isRecurringTarget(event)
+
     private fun isRecurringTarget(event: CalEvent): Boolean =
         event.recurrenceId != null || event.recurrenceDate != null ||
             (event.uid != null && event.id != event.uid)
@@ -4927,7 +4943,10 @@ class CalDavRepository(
             contacts = contacts,
             addressBooks = addressBooks,
             revision = current.revisionOrZero() + 1,
-            calendars = calendars.ifEmpty { FixtureCalendars },
+            // Never the sample calendars: with no enabled calendar the list is
+            // empty, and the editor shows an empty state rather than offering
+            // Personal/Work/Travel ids that no connected account owns.
+            calendars = calendars,
             // Only what the account's records use: the fixture's sample names
             // belong to the sample data, not to a real calendar.
             categories = (events.flatMap { it.categories } + tasks.mapNotNull { it.category })

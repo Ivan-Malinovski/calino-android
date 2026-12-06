@@ -37,6 +37,8 @@ enum class WriteRejectionCode(val englishFallback: String) {
     JOURNAL_CALENDAR_UNCONNECTED("That journal entry's calendar is no longer connected."),
     OCCURRENCE_NO_LONGER_IN_SERIES("That occurrence is no longer in the series."),
     RECURRING_EVENT_MOVE_UNSAFE("That recurring event could not be moved safely. Refresh and try again."),
+    RECURRING_EVENT_MOVE_NEEDS_SERIES("Moving a repeating event to another calendar moves the entire series. Choose Entire series to move it."),
+    QUEUED_EVENT_CANNOT_MOVE("This event has not synced yet. Let it sync, then move it to another calendar."),
     TASK_CHANGE_NOT_UNDONE("That task changed, so the change was not undone."),
     TASK_NO_DUE_DATE_FOR_EVENT("That task has no due date to use as an event date."),
     TASK_UNAVAILABLE("That task is no longer available."),

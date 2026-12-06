@@ -35,6 +35,8 @@
     <string name="err_journal_calendar_unconnected">That journal entry\'s calendar is no longer connected.</string>
     <string name="err_occurrence_no_longer_in_series">That occurrence is no longer in the series.</string>
     <string name="err_recurring_event_move_unsafe">That recurring event could not be moved safely. Refresh and try again.</string>
+    <string name="err_recurring_event_move_needs_series">Moving a repeating event to another calendar moves the entire series. Choose Entire series to move it.</string>
+    <string name="err_queued_event_cannot_move">This event has not synced yet. Let it sync, then move it to another calendar.</string>
     <string name="err_task_change_not_undone">That task changed, so the change was not undone.</string>
     <string name="err_task_no_due_date_for_event">That task has no due date to use as an event date.</string>
     <string name="err_task_unavailable">That task is no longer available.</string>

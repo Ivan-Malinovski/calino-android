@@ -120,6 +120,16 @@ data class CalinoPreferences(
     val sampleChoice: SampleCalendarChoice = SampleCalendarChoice.Show,
     val setSampleChoice: (SampleCalendarChoice) -> Unit = {},
     /**
+     * Sample calendars (Personal, Work, Travel) the person turned off. Hiding is
+     * not deleting: their events stay, and turning one back on shows them again.
+     * Only meaningful while no account is connected.
+     */
+    val hiddenSampleCalendars: Set<String> = emptySet(),
+    val setSampleCalendarHidden: (String, Boolean) -> Unit = { _, _ -> },
+    /** Sample calendars whose tasks the person keeps out of the task views. */
+    val hiddenSampleTaskCalendars: Set<String> = emptySet(),
+    val setSampleTaskCalendarHidden: (String, Boolean) -> Unit = { _, _ -> },
+    /**
      * Route names the root pill leaves out of its menu, dock and swipe. The
      * views stay reachable from the sidebar. Month is never hidden, so the
      * pill always has a way home.
@@ -262,6 +272,11 @@ interface CalinoPreferenceStore {
     fun saveTourState(state: CalinoTourState) {}
     fun loadSampleChoice(): SampleCalendarChoice = SampleCalendarChoice.Show
     fun saveSampleChoice(choice: SampleCalendarChoice) {}
+    /** Ids of sample calendars turned off. Empty shows all of them. */
+    fun loadHiddenSampleCalendars(): Set<String> = emptySet()
+    fun saveHiddenSampleCalendars(ids: Set<String>) {}
+    fun loadHiddenSampleTaskCalendars(): Set<String> = emptySet()
+    fun saveHiddenSampleTaskCalendars(ids: Set<String>) {}
     /** Route names kept off the root pill's menu, dock and swipe. Empty shows every view. */
     fun loadPillHiddenViews(): Set<String> = emptySet()
     fun savePillHiddenViews(names: Set<String>) {}
@@ -430,6 +445,12 @@ interface CalinoPreferenceStore {
         private var sampleChoice = SampleCalendarChoice.Show
         override fun loadSampleChoice() = sampleChoice
         override fun saveSampleChoice(choice: SampleCalendarChoice) { sampleChoice = choice }
+        private var hiddenSampleCalendars = emptySet<String>()
+        override fun loadHiddenSampleCalendars() = hiddenSampleCalendars
+        override fun saveHiddenSampleCalendars(ids: Set<String>) { hiddenSampleCalendars = ids }
+        private var hiddenSampleTaskCalendars = emptySet<String>()
+        override fun loadHiddenSampleTaskCalendars() = hiddenSampleTaskCalendars
+        override fun saveHiddenSampleTaskCalendars(ids: Set<String>) { hiddenSampleTaskCalendars = ids }
         private var pillHiddenViews = emptySet<String>()
         override fun loadPillHiddenViews() = pillHiddenViews
         override fun savePillHiddenViews(names: Set<String>) { pillHiddenViews = names }
@@ -584,6 +605,16 @@ class SharedPreferencesPreferenceStore(context: Context) : CalinoPreferenceStore
         usedBefore = name(TourStateKey) != null,
     )
     override fun saveSampleChoice(choice: SampleCalendarChoice) = putString(SampleChoiceKey, choice.name)
+    override fun loadHiddenSampleCalendars(): Set<String> =
+        prefs.getStringSet(HiddenSampleCalendarsKey, emptySet()).orEmpty().toSet()
+    override fun saveHiddenSampleCalendars(ids: Set<String>) {
+        prefs.edit().putStringSet(HiddenSampleCalendarsKey, ids).apply()
+    }
+    override fun loadHiddenSampleTaskCalendars(): Set<String> =
+        prefs.getStringSet(HiddenSampleTaskCalendarsKey, emptySet()).orEmpty().toSet()
+    override fun saveHiddenSampleTaskCalendars(ids: Set<String>) {
+        prefs.edit().putStringSet(HiddenSampleTaskCalendarsKey, ids).apply()
+    }
     override fun loadPillHiddenViews(): Set<String> =
         prefs.getStringSet(PillHiddenViewsKey, emptySet()).orEmpty().toSet()
     override fun savePillHiddenViews(names: Set<String>) {
@@ -732,6 +763,8 @@ class SharedPreferencesPreferenceStore(context: Context) : CalinoPreferenceStore
         const val TourStateKey = "tour_state"
         const val SampleChoiceKey = "sample_calendar_choice"
         const val PillHiddenViewsKey = "pill_hidden_views"
+        const val HiddenSampleCalendarsKey = "hidden_sample_calendars"
+        const val HiddenSampleTaskCalendarsKey = "hidden_sample_task_calendars"
         const val WeekStartKey = "week_start"
         const val EventDensityKey = "event_density"
         const val ShowWeekNumbersKey = "show_week_numbers"
@@ -804,6 +837,8 @@ fun rememberCalinoPreferences(
     var tourState by remember(store) { mutableStateOf(store.loadTourState()) }
     var sampleChoice by remember(store) { mutableStateOf(store.loadSampleChoice()) }
     var pillHiddenViews by remember(store) { mutableStateOf(store.loadPillHiddenViews()) }
+    var hiddenSampleCalendars by remember(store) { mutableStateOf(store.loadHiddenSampleCalendars()) }
+    var hiddenSampleTaskCalendars by remember(store) { mutableStateOf(store.loadHiddenSampleTaskCalendars()) }
     var weekStartChoice by remember(store) { mutableStateOf(store.loadWeekStart()) }
     var eventDensity by remember(store) { mutableStateOf(store.loadEventDensity()) }
     var showWeekNumbers by remember(store) { mutableStateOf(store.loadShowWeekNumbers()) }
@@ -873,6 +908,16 @@ fun rememberCalinoPreferences(
         setTourState = { value -> tourState = value; store.saveTourState(value) },
         sampleChoice = sampleChoice,
         setSampleChoice = { value -> sampleChoice = value; store.saveSampleChoice(value) },
+        hiddenSampleCalendars = hiddenSampleCalendars,
+        setSampleCalendarHidden = { id, hidden ->
+            hiddenSampleCalendars = if (hidden) hiddenSampleCalendars + id else hiddenSampleCalendars - id
+            store.saveHiddenSampleCalendars(hiddenSampleCalendars)
+        },
+        hiddenSampleTaskCalendars = hiddenSampleTaskCalendars,
+        setSampleTaskCalendarHidden = { id, hidden ->
+            hiddenSampleTaskCalendars = if (hidden) hiddenSampleTaskCalendars + id else hiddenSampleTaskCalendars - id
+            store.saveHiddenSampleTaskCalendars(hiddenSampleTaskCalendars)
+        },
         pillHiddenViews = pillHiddenViews,
         setPillViewHidden = { name, hidden ->
             pillHiddenViews = if (hidden) pillHiddenViews + name else pillHiddenViews - name
