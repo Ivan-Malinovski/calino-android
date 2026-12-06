@@ -79,6 +79,12 @@
     <string name="ed_ai_shortcut_photo_import">Fotoimport</string>
     <string name="ed_ai_custom_provider">Tilpasset</string>
     <string name="ed_contacts_title">Kontakter</string>
+    <string name="ed_contacts_sort">Sortér kontakter efter</string>
+    <string name="ed_contacts_sort_display">Visningsnavn</string>
+    <string name="ed_contacts_sort_first">Fornavn</string>
+    <string name="ed_contacts_sort_last">Efternavn</string>
+    <string name="ed_contacts_sort_org">Organisation</string>
+    <string name="ed_contacts_no_organization">Ingen organisation</string>
     <string name="ed_contacts_search_hint">Søg efter personer, numre, tags…</string>
     <string name="ed_contacts_search_description">Søg i kontakter</string>
     <string name="ed_contacts_address_books">Adressebøger</string>
@@ -143,6 +149,9 @@
     <string name="ed_contacts_empty_hint">Føj en person til dine kontakter.</string>
     <string name="ed_contacts_no_match_hint">Prøv et navn, nummer eller tag.</string>
     <string name="ed_journal_title">Journal</string>
+    <string name="ed_journal_undated">Uden dato</string>
+    <string name="ed_journal_undated_tab">Uden dato · %1$d</string>
+    <string name="ed_journal_add_date">Tilføj dato</string>
     <string name="ed_journal_no_entries_yet">Ingen indlæg endnu</string>
     <plurals name="ed_journal_entries_since"><item quantity="one">%1$d indlæg siden %2$s</item><item quantity="other">%1$d indlæg siden %2$s</item></plurals>
     <string name="ed_journal_search">Søg i journal</string>
@@ -387,6 +396,16 @@
     <string name="ed_task_filter_all">Alle</string>
     <string name="ed_task_filter_active">Aktive</string>
     <string name="ed_task_filter_completed">Afsluttet</string>
+    <string name="ed_task_view_options">Visningsindstillinger for opgaver</string>
+    <string name="ed_task_group_by">Gruppér efter</string>
+    <string name="ed_task_group_current">Gruppe: %1$s</string>
+    <string name="ed_task_group_due">Frist</string>
+    <string name="ed_task_category_filter">Filtrér efter kategori</string>
+    <string name="ed_task_all_categories">Alle kategorier</string>
+    <string name="ed_task_no_category">Ingen kategori</string>
+    <string name="ed_task_search_categories">Find en kategori</string>
+    <string name="ed_task_category_empty">Ingen opgaver matcher denne kategori og status.</string>
+    <string name="ed_task_clear_category">Nulstil kategorifilter</string>
     <string name="ed_task_edit_named">Rediger %1$s</string>
     <string name="ed_task_subtasks_count">Delopgaver · %1$d af %2$d</string>
     <string name="ed_editor_title_event">Titel, begivenhed</string>

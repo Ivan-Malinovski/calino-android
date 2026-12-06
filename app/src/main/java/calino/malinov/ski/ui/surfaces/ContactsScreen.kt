@@ -35,6 +35,7 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.HorizontalDivider
@@ -83,7 +84,8 @@ import calino.malinov.ski.data.model.daysUntilNextContactDate
 import calino.malinov.ski.data.model.derivedDisplayName
 import calino.malinov.ski.data.model.hasContactEvent
 import calino.malinov.ski.data.model.alphaKey
-import calino.malinov.ski.data.model.groupContactsByAlpha
+import calino.malinov.ski.data.model.ContactSort
+import calino.malinov.ski.data.model.groupContactsForSort
 import calino.malinov.ski.data.model.primaryContactEmail
 import calino.malinov.ski.design.CalinoColors
 import calino.malinov.ski.design.CalinoShapes
@@ -98,6 +100,7 @@ import calino.malinov.ski.ui.components.CalinoChip
 import calino.malinov.ski.ui.components.CalinoIcon
 import calino.malinov.ski.ui.components.CalinoIcons
 import calino.malinov.ski.ui.components.CalinoSearchField
+import calino.malinov.ski.ui.components.CompactDropdownControl
 import calino.malinov.ski.ui.components.CalinoTextField
 import calino.malinov.ski.ui.components.DetailCardSurface
 import calino.malinov.ski.ui.components.DetailRow
@@ -128,6 +131,13 @@ fun ContactsSurface(
 ) {
     val now = LocalCalinoNow.current
     val posture = calino.malinov.ski.state.LocalFoldPosture.current
+    val context = LocalContext.current
+    val preferences = remember(context) { calino.malinov.ski.state.SharedPreferencesPreferenceStore(context) }
+    var sort by remember { mutableStateOf(preferences.loadContactSort()) }
+    val changeSort: (ContactSort) -> Unit = {
+        sort = it
+        preferences.saveContactSort(it)
+    }
     var query by rememberSaveable { mutableStateOf("") }
     var bookFilter by rememberSaveable { mutableStateOf<String?>(null) }
     var tagFilter by rememberSaveable { mutableStateOf<String?>(null) }
@@ -156,6 +166,8 @@ fun ContactsSurface(
             Row(Modifier.fillMaxSize()) {
                 ContactDirectory(
                     contacts = filtered,
+                    sort = sort,
+                    onSortChanged = changeSort,
                     addressBooks = addressBooks,
                     bookFilter = bookFilter,
                     tagFilter = tagFilter,
@@ -203,6 +215,8 @@ fun ContactsSurface(
         } else {
             ContactDirectory(
                 contacts = filtered,
+                sort = sort,
+                onSortChanged = changeSort,
                 addressBooks = addressBooks,
                 bookFilter = bookFilter,
                 tagFilter = tagFilter,
@@ -319,6 +333,8 @@ private val ContactsListPaneWidth = 360.dp
 @Composable
 private fun ContactDirectory(
     contacts: List<Contact>,
+    sort: ContactSort,
+    onSortChanged: (ContactSort) -> Unit,
     addressBooks: List<ContactAddressBook>,
     bookFilter: String?,
     tagFilter: String?,
@@ -332,6 +348,13 @@ private fun ContactDirectory(
     onOpenMenu: (() -> Unit)?,
     modifier: Modifier,
 ) {
+    val locale = LocalCalinoLocale
+    val listState = rememberLazyListState()
+    var previousSort by remember { mutableStateOf(sort) }
+    LaunchedEffect(sort) {
+        if (sort != previousSort) listState.scrollToItem(0)
+        previousSort = sort
+    }
     Column(modifier) {
         Row(
             Modifier.fillMaxWidth().padding(start = 20.dp, end = 14.dp, top = 12.dp, bottom = 8.dp),
@@ -339,6 +362,19 @@ private fun ContactDirectory(
         ) {
             onOpenMenu?.let { MenuButton(onClick = it, modifier = Modifier.padding(end = 6.dp)) }
             Text(stringResource(R.string.ed_contacts_title), style = CalinoTypography.displayLarge, modifier = Modifier.weight(1f))
+            CompactDropdownControl(
+                options = ContactSort.entries.map { option ->
+                    stringResource(when (option) {
+                        ContactSort.DisplayName -> R.string.ed_contacts_sort_display
+                        ContactSort.FirstName -> R.string.ed_contacts_sort_first
+                        ContactSort.LastName -> R.string.ed_contacts_sort_last
+                        ContactSort.Organization -> R.string.ed_contacts_sort_org
+                    })
+                },
+                selectedIndex = sort.ordinal,
+                onSelected = { onSortChanged(ContactSort.entries[it]) },
+                semanticLabel = stringResource(R.string.ed_contacts_sort),
+            )
         }
         CalinoSearchField(
             query = query,
@@ -357,15 +393,21 @@ private fun ContactDirectory(
         if (contacts.isEmpty()) {
             ContactEmptySearch(query)
         } else {
-            val groups = groupContactsByAlpha(contacts)
+            val groups = remember(contacts, sort, locale) { groupContactsForSort(contacts, sort, locale) }
             LazyColumn(
                 Modifier.fillMaxSize(),
+                state = listState,
                 contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 10.dp, bottom = CalinoSpacing.PillClearance),
                 verticalArrangement = Arrangement.spacedBy(9.dp),
             ) {
                 groups.forEach { (key, members) ->
                     item(key = "contact-section:$key") {
-                        Text(key, style = CalinoTypography.labelSmall, color = CalinoColors.Ink3, modifier = Modifier.padding(top = 6.dp, bottom = 1.dp))
+                        val label = when {
+                            key.isNotEmpty() -> key
+                            sort == ContactSort.Organization -> stringResource(R.string.ed_contacts_no_organization)
+                            else -> "#"
+                        }
+                        Text(label, style = CalinoTypography.labelSmall, color = CalinoColors.Ink3, modifier = Modifier.padding(top = 6.dp, bottom = 1.dp))
                     }
                     items(members, key = { "contact:${it.id}" }) { contact ->
                         ContactCard(contact, selected = selectedId == contact.id, onClick = { onContact(contact) }, modifier = Modifier.animateItem())

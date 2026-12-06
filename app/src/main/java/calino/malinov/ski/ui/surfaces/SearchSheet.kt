@@ -919,7 +919,7 @@ private fun SearchResultRow(result: CalinoSearchResult, onSelect: (CalinoSearchR
             append(result.task.due?.format(searchDateFormat) ?: stringResource(R.string.cal_no_due_date))
             result.task.category?.let { append(" · $it") }
         }
-        is CalinoSearchResult.Journal -> result.journal.title.ifBlank { stringResource(R.string.cal_untitled_note) } to result.journal.date.format(searchDateFormat)
+        is CalinoSearchResult.Journal -> result.journal.title.ifBlank { stringResource(R.string.cal_untitled_note) } to (result.journal.date?.format(searchDateFormat) ?: stringResource(R.string.ed_journal_undated))
         is CalinoSearchResult.Contact -> result.contact.derivedDisplayName() to
             (result.contact.organization.ifBlank { result.contact.emails.firstOrNull()?.value ?: stringResource(R.string.cal_contact) })
     }

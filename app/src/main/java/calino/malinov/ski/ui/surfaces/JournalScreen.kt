@@ -2,6 +2,8 @@ package calino.malinov.ski.ui.surfaces
 
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandVertically
@@ -53,7 +55,10 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.remember
+import androidx.compose.animation.Crossfade
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.runtime.derivedStateOf
+import androidx.compose.ui.semantics.Role
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -170,7 +175,13 @@ fun JournalSurface(
         entries
     }
     val sorted = remember(visibleEntries) { visibleEntries.sortedByDescending { it.date } }
-    val initialMonth = YearMonth.from(sorted.firstOrNull()?.date ?: newEntryDate)
+    val (dated, undated) = remember(sorted) { sorted.partition { it.date != null } }
+    var selectUndated by rememberSaveable { mutableStateOf(false) }
+    val showingUndated = undated.isNotEmpty() && (selectUndated || dated.isEmpty())
+    LaunchedEffect(undated.isEmpty()) {
+        if (undated.isEmpty()) selectUndated = false
+    }
+    val initialMonth = YearMonth.from(dated.firstOrNull()?.date ?: newEntryDate)
     var visibleEpochMonth by rememberSaveable { mutableStateOf(initialMonth.journalEpochMonth()) }
     val visibleMonth = journalMonthFromEpoch(visibleEpochMonth)
     val dragProgress = remember { Animatable(overviewLevel.toFloat()) }
@@ -228,10 +239,11 @@ fun JournalSurface(
                 }
                 Column(Modifier.weight(1f)) {
                     Text(stringResource(R.string.ed_journal_title), style = CalinoTypography.displayLarge)
-                    val oldest = sorted.lastOrNull()?.date
-                    val subtitle = when (sorted.size) {
-                        0 -> stringResource(R.string.ed_journal_no_entries_yet)
-                        else -> pluralStringResource(R.plurals.ed_journal_entries_since, sorted.size, sorted.size, oldest!!.format(monthFormat))
+                    val oldest = dated.lastOrNull()?.date
+                    val subtitle = when {
+                        sorted.isEmpty() -> stringResource(R.string.ed_journal_no_entries_yet)
+                        oldest == null -> pluralStringResource(R.plurals.ed_journal_entries_count, sorted.size, sorted.size)
+                        else -> pluralStringResource(R.plurals.ed_journal_entries_since, sorted.size, sorted.size, oldest.format(monthFormat))
                     }
                     Text(subtitle, style = CalinoTypography.bodyMedium, color = CalinoColors.Ink2, modifier = Modifier.padding(top = 3.dp))
                 }
@@ -250,7 +262,10 @@ fun JournalSurface(
             } else {
                 JournalOverview(
                     modifier = Modifier.weight(1f),
-                    entries = sorted,
+                    entries = dated,
+                    undated = undated,
+                    showingUndated = showingUndated,
+                    onUndated = { selectUndated = true },
                     visibleMonth = visibleMonth,
                     overviewLevel = overviewLevel,
                     overviewProgress = overviewProgress,
@@ -258,10 +273,18 @@ fun JournalSurface(
                     onVisibleMonth = { visibleEpochMonth = it.journalEpochMonth() },
                     onProgrammaticScroll = { targetMonth, entryIndex ->
                         visibleEpochMonth = targetMonth.journalEpochMonth()
-                        programmaticScroll = true
-                        scope.launch {
-                            listState.animateScrollToItem(entryIndex + 1)
-                            programmaticScroll = false
+                        selectUndated = false
+                        if (showingUndated) {
+                            listState.requestScrollToItem(entryIndex + 1)
+                        } else {
+                            scope.launch {
+                                programmaticScroll = true
+                                try {
+                                    listState.animateScrollToItem(entryIndex + 1)
+                                } finally {
+                                    programmaticScroll = false
+                                }
+                            }
                         }
                     },
                     onEntry = { selectEditor(it.id) },
@@ -301,7 +324,7 @@ fun JournalSurface(
                     },
                 )
 
-                LaunchedEffect(listState, sorted) {
+                LaunchedEffect(listState, dated, showingUndated) {
                     snapshotFlow { listState.firstVisibleItemIndex }
                         .collect { index ->
                             // The sticky rule is item 0, so the entry under it
@@ -310,9 +333,9 @@ fun JournalSurface(
                             // than skipping index 0 is what re-labels the rule
                             // when an entry is moved into a new month and
                             // lands at the head of the list.
-                            if (!programmaticScroll) {
-                                sorted.getOrNull((index - 1).coerceAtLeast(0))
-                                    ?.let { visibleEpochMonth = YearMonth.from(it.date).journalEpochMonth() }
+                            if (!programmaticScroll && !showingUndated) {
+                                dated.getOrNull((index - 1).coerceAtLeast(0))
+                                    ?.date?.let { visibleEpochMonth = YearMonth.from(it).journalEpochMonth() }
                             }
                         }
                 }
@@ -362,6 +385,9 @@ fun JournalSurface(
 private fun JournalOverview(
     modifier: Modifier = Modifier,
     entries: List<JournalEntry>,
+    undated: List<JournalEntry>,
+    showingUndated: Boolean,
+    onUndated: () -> Unit,
     visibleMonth: YearMonth,
     overviewLevel: Int,
     overviewProgress: Float,
@@ -375,73 +401,114 @@ private fun JournalOverview(
     onDragEnd: () -> Unit,
     onDragCancel: () -> Unit,
 ) {
-    val oldestMonth = YearMonth.from(entries.last().date)
-    val newestMonth = YearMonth.from(entries.first().date)
+    val entryMonths = remember(entries) { entries.mapNotNull { it.date?.let(YearMonth::from) } }
+    val oldestMonth = entryMonths.lastOrNull()
+    val newestMonth = entryMonths.firstOrNull()
     val months = remember(oldestMonth, newestMonth) {
-        List(ChronoUnit.MONTHS.between(oldestMonth, newestMonth).toInt() + 1) { oldestMonth.plusMonths(it.toLong()) }
+        if (oldestMonth == null || newestMonth == null) emptyList()
+        else List(ChronoUnit.MONTHS.between(oldestMonth, newestMonth).toInt() + 1) { oldestMonth.plusMonths(it.toLong()) }
     }
-    val monthCounts = remember(entries) { entries.groupingBy { YearMonth.from(it.date) }.eachCount() }
+    val monthCounts = remember(entryMonths) { entryMonths.groupingBy { it }.eachCount() }
+    val undatedListState = rememberLazyListState()
     val scrubberState = rememberLazyListState(initialFirstVisibleItemIndex = months.lastIndex.coerceAtLeast(0))
 
     fun entryIndexFor(month: YearMonth): Int? =
-        entries.indexOfFirst { YearMonth.from(it.date) == month }.takeIf { it >= 0 }
+        entryMonths.indexOfFirst { it == month }.takeIf { it >= 0 }
 
     LaunchedEffect(visibleMonth, months) {
         months.indexOf(visibleMonth).takeIf { it >= 0 }?.let { scrubberState.animateScrollToItem(it) }
     }
 
     Column(modifier.fillMaxWidth()) {
-        JournalMonthScrubber(
-            months = months,
-            counts = monthCounts,
-            visibleMonth = visibleMonth,
-            state = scrubberState,
-            modifier = Modifier.alpha(1f - overviewProgress * .55f),
-            onMonth = { month ->
-                val index = entryIndexFor(month)
-                    ?: entries.indexOfFirst { YearMonth.from(it.date) < month }.takeIf { it >= 0 }
-                    ?: entries.lastIndex
-                onProgrammaticScroll(month, index)
-            },
-        )
-        // The month block is this surface's header, so it closes on the same
-        // hairline the day group headers elsewhere draw with.
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            JournalMonthScrubber(
+                months = months,
+                counts = monthCounts,
+                visibleMonth = visibleMonth,
+                monthSelected = !showingUndated,
+                state = scrubberState,
+                modifier = Modifier.weight(1f).alpha(if (showingUndated) 1f else 1f - overviewProgress * .55f),
+                onMonth = { month ->
+                    val index = entryIndexFor(month)
+                        ?: entryMonths.indexOfFirst { it < month }.takeIf { it >= 0 }
+                        ?: entryMonths.lastIndex
+                    onProgrammaticScroll(month, index)
+                },
+            )
+            if (undated.isNotEmpty()) {
+                Box(
+                    Modifier.padding(end = CalinoSpacing.Screen)
+                        .heightIn(min = JournalTouchLane)
+                        .selectable(showingUndated, interactionSource = null, indication = null, role = Role.Tab, onClick = onUndated)
+                        .padding(bottom = 8.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(
+                        stringResource(R.string.ed_journal_undated_tab, undated.size),
+                        style = CalinoTypography.labelSmall,
+                        color = if (showingUndated) CalinoColors.OnSelection else CalinoColors.Ink2,
+                        modifier = Modifier.clip(RoundedCornerShape(CalinoSegmented.SegmentRadius))
+                            .background(if (showingUndated) CalinoColors.SelectionFill else Color.Transparent)
+                            .padding(horizontal = 11.dp, vertical = 5.dp),
+                    )
+                }
+            }
+        }
         Box(
             Modifier.fillMaxWidth().padding(horizontal = CalinoSpacing.Screen)
                 .height(1.dp).background(CalinoColors.Line2),
         )
-        JournalMonthGrid(
-            month = visibleMonth,
-            entries = entries,
-            progress = overviewProgress,
-            onMonth = onVisibleMonth,
-            onDay = { date -> entries.indexOfFirst { it.date == date }.takeIf { it >= 0 }?.let { onProgrammaticScroll(YearMonth.from(date), it) } },
-        )
-        JournalOverviewHandle(
-            level = overviewLevel,
-            progress = overviewProgress,
-            onClick = onToggleLevel,
-            onDragStart = onDragStart,
-            onDrag = onDrag,
-            onDragEnd = onDragEnd,
-            onDragCancel = onDragCancel,
-        )
-        LazyColumn(
-            state = listState,
-            modifier = Modifier.fillMaxSize().graphicsLayer { alpha = 1f - overviewProgress * .45f },
-            contentPadding = PaddingValues(start = CalinoSpacing.Screen, end = CalinoSpacing.Screen, bottom = CalinoSpacing.PillClearance),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
+        AnimatedVisibility(
+            visible = months.isNotEmpty() && !showingUndated,
+            enter = expandVertically(CalinoMotion.standardSpatial(), expandFrom = Alignment.Top) +
+                fadeIn(tween(CalinoMotion.ContentEnterMillis)),
+            exit = shrinkVertically(CalinoMotion.standardSpatial(), shrinkTowards = Alignment.Top) +
+                fadeOut(tween(CalinoMotion.FadeThroughMillis)),
         ) {
-            stickyHeader(key = "journal-month-rule") {
-                JournalMonthRule(visibleMonth, monthCounts[visibleMonth] ?: 0, overviewLevel)
+            Column {
+            JournalMonthGrid(
+                month = visibleMonth,
+                entries = entries,
+                progress = overviewProgress,
+                onMonth = onVisibleMonth,
+                onDay = { date -> entries.indexOfFirst { it.date == date }.takeIf { it >= 0 }?.let { onProgrammaticScroll(YearMonth.from(date), it) } },
+            )
+            JournalOverviewHandle(
+                level = overviewLevel,
+                progress = overviewProgress,
+                onClick = onToggleLevel,
+                onDragStart = onDragStart,
+                onDrag = onDrag,
+                onDragEnd = onDragEnd,
+                onDragCancel = onDragCancel,
+            )
             }
-            itemsIndexed(entries, key = { _, entry -> "journal:${entry.id}" }) { index, entry ->
-                JournalCard(
-                    entry = entry,
-                    mostRecent = index == 0,
-                    modifier = Modifier.animateItem(),
-                    onClick = { onEntry(entry) },
-                )
+        }
+        Crossfade(showingUndated, animationSpec = tween(CalinoMotion.FadeThroughMillis), label = "Journal section") { undatedSelected ->
+            LazyColumn(
+                state = if (undatedSelected) undatedListState else listState,
+                modifier = Modifier.fillMaxSize().graphicsLayer { alpha = if (undatedSelected) 1f else 1f - overviewProgress * .45f },
+                contentPadding = PaddingValues(
+                    start = CalinoSpacing.Screen,
+                    top = if (undatedSelected) 12.dp else 0.dp,
+                    end = CalinoSpacing.Screen,
+                    bottom = CalinoSpacing.PillClearance,
+                ),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                if (!undatedSelected) {
+                    stickyHeader(key = "journal-month-rule") {
+                        JournalMonthRule(visibleMonth, monthCounts[visibleMonth] ?: 0, overviewLevel)
+                    }
+                }
+                itemsIndexed(if (undatedSelected) undated else entries, key = { _, entry -> "journal:${entry.id}" }) { index, entry ->
+                    JournalCard(
+                        entry = entry,
+                        mostRecent = !undatedSelected && index == 0,
+                        modifier = Modifier.animateItem(),
+                        onClick = { onEntry(entry) },
+                    )
+                }
             }
         }
     }
@@ -452,6 +519,7 @@ private fun JournalMonthScrubber(
     months: List<YearMonth>,
     counts: Map<YearMonth, Int>,
     visibleMonth: YearMonth,
+    monthSelected: Boolean,
     state: androidx.compose.foundation.lazy.LazyListState,
     modifier: Modifier = Modifier,
     onMonth: (YearMonth) -> Unit,
@@ -468,9 +536,14 @@ private fun JournalMonthScrubber(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         items(months, key = { it.toString() }) { month ->
-            val selected = month == visibleMonth
+            val selected = monthSelected && month == visibleMonth
             val count = counts[month] ?: 0
             val distance = kotlin.math.abs(ChronoUnit.MONTHS.between(month, visibleMonth).toInt())
+            val chipColor by animateColorAsState(
+                if (selected) CalinoColors.SelectionFill else CalinoColors.SelectionFill.copy(alpha = 0f),
+                tween(CalinoMotion.ContentEnterMillis),
+                label = "Journal month highlight",
+            )
             val monthDescription = if (count == 0) {
                 context.getString(R.string.ed_journal_month_empty, month.format(monthFormat))
             } else {
@@ -483,7 +556,7 @@ private fun JournalMonthScrubber(
                     .semantics(mergeDescendants = true) {
                         contentDescription = monthDescription
                     }
-                    .clickable { onMonth(month) },
+                    .selectable(selected, interactionSource = null, indication = null, role = Role.Tab) { onMonth(month) },
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.Center,
             ) {
@@ -493,7 +566,8 @@ private fun JournalMonthScrubber(
                     color = when { selected -> CalinoColors.OnSelection; count > 0 -> CalinoColors.Ink2; else -> CalinoColors.Ink3 },
                     modifier = Modifier
                         .clip(RoundedCornerShape(CalinoSegmented.SegmentRadius))
-                        .background(if (selected) CalinoColors.SelectionFill else Color.Transparent)
+                        .background(chipColor)
+                        .animateContentSize(tween(CalinoMotion.ContentEnterMillis))
                         .padding(
                             horizontal = if (selected) 11.dp else 9.dp,
                             vertical = 5.dp,
@@ -517,7 +591,7 @@ private fun JournalMonthGrid(
     onDay: (LocalDate) -> Unit,
 ) {
     if (progress <= 0f) return
-    val entryDates = remember(entries) { entries.mapTo(mutableSetOf()) { it.date } }
+    val entryDates = remember(entries) { entries.mapNotNullTo(mutableSetOf()) { it.date } }
     Column(
         Modifier
             .fillMaxWidth()
@@ -621,7 +695,7 @@ private fun JournalMonthRule(month: YearMonth, count: Int, level: Int) {
 @Composable
 private fun JournalCard(entry: JournalEntry, mostRecent: Boolean, modifier: Modifier = Modifier, onClick: () -> Unit) {
     val locale = LocalCalinoLocale
-    val dayName = entry.date.dayOfWeek.getDisplayName(TextStyle.SHORT, locale)
+    val dayName = entry.date?.dayOfWeek?.getDisplayName(TextStyle.SHORT, locale) ?: "—"
     val title = entry.title.ifBlank { stringResource(R.string.ed_journal_untitled_note) }
     val openDescription = stringResource(R.string.ed_journal_open_entry, title)
     Box(
@@ -642,7 +716,7 @@ private fun JournalCard(entry: JournalEntry, mostRecent: Boolean, modifier: Modi
         ) {
             Column(Modifier.width(45.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                 Text(dayName.uppercase(), style = CalinoTypography.labelSmall.copy(fontSize = CalinoTypography.labelSmall.fontSize * .9f), color = CalinoColors.Ink3)
-                Text(entry.date.dayOfMonth.toString(), style = CalinoTypography.titleLarge, color = CalinoColors.Accent, modifier = Modifier.padding(top = 2.dp))
+                if (entry.date != null) Text(entry.date.dayOfMonth.toString(), style = CalinoTypography.titleLarge, color = CalinoColors.Accent, modifier = Modifier.padding(top = 2.dp))
             }
             Column(Modifier.weight(1f).padding(start = 13.dp)) {
                 Text(title, style = CalinoTypography.titleSmall.copy(fontWeight = FontWeight.Medium), maxLines = 2, overflow = TextOverflow.Ellipsis)
@@ -685,12 +759,6 @@ private fun JournalEmptyState() {
 
 private val WordBoundaryPattern = Regex("\\s+")
 
-/** A rememberSaveable saver for the editor's working date. */
-private val EpochDaySaver = androidx.compose.runtime.saveable.Saver<LocalDate, Long>(
-    save = { it.toEpochDay() },
-    restore = LocalDate::ofEpochDay,
-)
-
 @Composable
 private fun JournalEditor(
     entry: JournalEntry,
@@ -708,8 +776,8 @@ private fun JournalEditor(
     val isNewEntry = entry.id.startsWith("draft-journal-")
     // A draft's date belongs to the host, which rebuilds the synthetic entry
     // from it; an existing entry's date is editor state until it is saved.
-    var editedDate by rememberSaveable(entry.id, stateSaver = EpochDaySaver) { mutableStateOf(entry.date) }
-    val date = if (isNewEntry) entry.date else editedDate
+    var editedEpochDay by rememberSaveable(entry.id) { mutableStateOf(entry.date?.toEpochDay()) }
+    val date = if (isNewEntry) entry.date else editedEpochDay?.let(LocalDate::ofEpochDay)
     // The web's journal tags: chips the person toggles, kept as editor state so
     // a rotation does not lose them.
     val categories = rememberSaveable(
@@ -917,7 +985,7 @@ private fun JournalEditor(
                             onBodyChange = { body = it },
                             date = date,
                             onDateChange = { picked ->
-                                if (isNewEntry) onDraftDateChange(picked) else editedDate = picked
+                                if (isNewEntry) onDraftDateChange(picked) else editedEpochDay = picked.toEpochDay()
                             },
                             categories = categories,
                             knownCategories = knownCategories,
@@ -946,7 +1014,7 @@ private fun ColumnScope.JournalEditorContent(
     onBodyChange: (TextFieldValue) -> Unit,
     categories: androidx.compose.runtime.snapshots.SnapshotStateList<String>,
     knownCategories: List<String>,
-    date: LocalDate,
+    date: LocalDate?,
     onDateChange: (LocalDate) -> Unit,
     wordCount: Int,
     isEditing: Boolean,
@@ -1005,7 +1073,7 @@ private fun JournalEditPane(
     onBodyChange: (TextFieldValue) -> Unit,
     categories: androidx.compose.runtime.snapshots.SnapshotStateList<String>,
     knownCategories: List<String>,
-    date: LocalDate,
+    date: LocalDate?,
     onDateChange: (LocalDate) -> Unit,
     wordCount: Int,
     mode: Int,
@@ -1143,11 +1211,12 @@ private fun JournalEditPane(
  * leaves the full date to the semantics.
  */
 @Composable
-private fun JournalDateChip(date: LocalDate, onDateChange: (LocalDate) -> Unit) {
-    val pickDate = rememberDatePicker({ date }, onDateChange)
+private fun JournalDateChip(date: LocalDate?, onDateChange: (LocalDate) -> Unit) {
+    val pickDate = rememberDatePicker({ date ?: calino.malinov.ski.state.SampleClock.today() }, onDateChange)
     val dateFormat = localizedDateFormatter("EEE, d MMM")
     val fullDateFormat = localizedDateFormatter("EEEE d MMMM yyyy")
-    val description = stringResource(R.string.ed_journal_date_description, date.format(fullDateFormat))
+    val description = date?.let { stringResource(R.string.ed_journal_date_description, it.format(fullDateFormat)) }
+        ?: stringResource(R.string.ed_journal_add_date)
     Box(
         Modifier.heightIn(min = 44.dp)
             .clip(RoundedCornerShape(50))
@@ -1159,7 +1228,7 @@ private fun JournalDateChip(date: LocalDate, onDateChange: (LocalDate) -> Unit) 
         Row(verticalAlignment = Alignment.CenterVertically) {
             CalinoIcon(CalinoIcon.Calendar, tint = CalinoColors.Ink3, modifier = Modifier.size(16.dp), contentDescription = null)
             Text(
-                date.format(dateFormat),
+                date?.format(dateFormat) ?: stringResource(R.string.ed_journal_add_date),
                 modifier = Modifier.padding(start = 7.dp),
                 style = CalinoTypography.labelSmall,
                 color = CalinoColors.Ink2,
@@ -1191,7 +1260,7 @@ private fun JournalReadPane(
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
         item(key = "read-date") {
-            Text(entry.date.format(fullDateFormat).uppercase(LocalCalinoLocale), style = CalinoTypography.labelSmall, color = CalinoColors.Accent)
+            Text((entry.date?.format(fullDateFormat) ?: stringResource(R.string.ed_journal_undated)).uppercase(LocalCalinoLocale), style = CalinoTypography.labelSmall, color = CalinoColors.Accent)
         }
         item(key = "read-title") {
             Text(

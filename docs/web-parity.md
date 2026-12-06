@@ -23,7 +23,7 @@ is the way between them.
 | Day | Split endpoint (zoom 2) + the day sheet (`OPEN DAY`) | Web `DayView` is an hour grid; Android's day is the agenda plus a sheet. The hour grid lives in Range. |
 | Agenda | `AgendaScreen` root (month list; day pane beside it in landscape) | Same reading list, with a focus line that owns the add pill. |
 | Year | `YearScreen` root (twelve month tiles, day dots) | |
-| Tasks | `TasksSurface` root | Rows carry the notes excerpt, priority chip, category and due cue, as the web's list does. |
+| Tasks | `TasksSurface` root | Rows carry the notes excerpt, priority chip, category and due cue, as the web's list does. Android defaults to due-date sections, with optional category sections and a category filter that combines with status. |
 | Journal | `JournalScreen` root | Entries carry the web's tags as category chips (editor, cards, reader) on VJOURNAL `CATEGORIES`, so a tag set on either side survives an edit on the other. |
 | Contacts | `ContactsScreen` root | |
 | — | **Range** (1 / 3 / 7 days) with the week-task shelf | Android's answer to the web's Week grid: same hour rail (now marker included) plus the shelf for planning "sometime this week". The web has no multi-day range surface; planning "sometime this week" happens here. |

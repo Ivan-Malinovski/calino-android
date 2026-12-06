@@ -833,11 +833,11 @@ class ICalMapper(private val zone: ZoneId = ZoneId.systemDefault()) {
 
     private fun mapJournal(vjournal: VJournal, href: String, etag: String?): JournalEntry? {
         val uid = vjournal.uid?.value ?: return null
-        // A journal entry is a dated note: DTSTART is read as a date even when
+        // DTSTART is optional, and is read as a date even when
         // the server sends a date-time.
         val date = vjournal.dateStart?.let { property ->
             property.toLocalDateOnly() ?: toLocalDateTime(property.value.toInstant()).toLocalDate()
-        } ?: return null
+        }
         return JournalEntry(
             id = uid,
             date = date,

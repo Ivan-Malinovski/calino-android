@@ -439,19 +439,6 @@ fun editorDraftFor(task: CalTask, fallbackDate: LocalDate): EditorDraft = Editor
     recurrenceScope = if (task.recurrenceId != null || task.recurrenceDate != null) RecurrenceEditScope.This else RecurrenceEditScope.All,
 )
 
-fun editorDraftFor(entry: JournalEntry): EditorDraft = EditorDraft(
-    kind = PocQuickAddKind.Journal,
-    editingId = entry.id,
-    rawInput = entry.title,
-    title = entry.title,
-    date = entry.date,
-    body = entry.body,
-    touched = EditorField.entries.toSet(),
-    uid = entry.uid,
-    href = entry.href,
-    etag = entry.etag,
-)
-
 private val UntilFormat = DateTimeFormatter.ofPattern("yyyyMMdd'T'HHmmss'Z'", Locale.US)
 
 /** Builds the RRULE subset `occursOn` and `nextOccurrences` understand. */
