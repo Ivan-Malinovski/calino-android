@@ -157,6 +157,8 @@ class CalinoContainer private constructor(context: Context) {
     // Read here, not in the UI, so an install that chose "empty" never flashes them.
     val fixtureRepository = FixtureRepository(
         anchor = SampleClock.anchor(),
+        includePreviewSamples = !SampleClock.frozen &&
+            (application.applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE) != 0,
         startEmpty = !SampleClock.frozen &&
             SharedPreferencesPreferenceStore(context).loadSampleChoice() == SampleCalendarChoice.Skip,
     )

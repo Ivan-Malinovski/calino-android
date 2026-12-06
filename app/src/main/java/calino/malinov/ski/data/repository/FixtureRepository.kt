@@ -275,6 +275,7 @@ class FixtureRepository(
      * sample mode (local edits, trash, the notice) works as before.
      */
     startEmpty: Boolean = false,
+    private val includePreviewSamples: Boolean = false,
 ) : CalinoRepository {
     companion object {
         /** A fixture series is expanded this far ahead of its first day, in years. */
@@ -291,7 +292,7 @@ class FixtureRepository(
         } else {
             CalinoSnapshot(
                 events = fixtureEvents(anchor),
-                tasks = fixtureTasks(anchor),
+                tasks = sampleTasks(),
                 journals = fixtureJournals(anchor),
                 contacts = fixtureContacts(),
                 addressBooks = FixtureAddressBooks,
@@ -776,7 +777,7 @@ class FixtureRepository(
         update {
             CalinoSnapshot(
                 events = fixtureEvents(anchor),
-                tasks = fixtureTasks(anchor),
+                tasks = sampleTasks(),
                 journals = fixtureJournals(anchor),
                 contacts = fixtureContacts(),
                 addressBooks = FixtureAddressBooks,
@@ -784,6 +785,8 @@ class FixtureRepository(
             )
         }
     }
+
+    private fun sampleTasks() = fixtureTasks(anchor) + if (includePreviewSamples) previewCategoryTasks(anchor) else emptyList()
 
     private fun update(transform: (CalinoSnapshot) -> CalinoSnapshot) {
         val current = snapshot()
@@ -1030,6 +1033,16 @@ Florist: 555-123-4567""",
             listOf(day.plusDays(4), day.plusDays(11)),
         )
 }
+
+private fun previewCategoryTasks(day: LocalDate): List<CalTask> = listOf(
+    CalTask("task-preview-courtyard", "Plan the courtyard cleanup", Green, day.plusWeeks(1), category = "Home"),
+    CalTask("task-preview-gloves", "Buy gloves for the cleanup", Amber, day.plusWeeks(1), category = "Errands", parentTaskId = "task-preview-courtyard"),
+    CalTask("task-preview-neighbors", "Ask the neighbors for help", Green, day.plusWeeks(1), category = "Home", parentTaskId = "task-preview-courtyard"),
+    CalTask("task-preview-bike", "Book the bike service", Amber, day.minusDays(1), category = "Errands"),
+    CalTask("task-preview-quotes", "Compare insulation quotes", Green, null, category = "Home"),
+    CalTask("task-preview-links", "Review saved links", Blue, null),
+    CalTask("task-preview-bulb", "Replace hall bulb", Green, day.minusDays(2), done = true, category = "Home"),
+)
 
 private fun fixtureRepeatingTask(
     uid: String,

@@ -554,6 +554,11 @@ class SharedPreferencesPreferenceStore(context: Context) : CalinoPreferenceStore
 
     fun saveContactSort(sort: calino.malinov.ski.data.model.ContactSort) = putString("contact_sort", sort.name)
 
+    internal fun loadTaskGrouping(): TaskGrouping =
+        TaskGrouping.entries.firstOrNull { it.name == name("task_grouping") } ?: TaskGrouping.DueDate
+
+    internal fun saveTaskGrouping(grouping: TaskGrouping) = putString("task_grouping", grouping.name)
+
     override fun loadThemeChoice(): CalinoThemeChoice = CalinoThemeChoice.fromName(name(ThemeChoiceKey))
     override fun saveThemeChoice(choice: CalinoThemeChoice) = putString(ThemeChoiceKey, choice.name)
     override fun loadDisplaySize(): CalinoDisplaySize = CalinoDisplaySize.fromName(name(DisplaySizeKey))
