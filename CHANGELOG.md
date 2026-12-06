@@ -3,6 +3,18 @@
 Notable changes per release. Releases before 0.2.1 are recorded in the git
 history and their tags.
 
+## Unreleased
+
+### Added
+
+- **An event's calendar in its quick view (#32).** With more than one calendar, the card shows which one the event is in, above Location, with the calendar's colour and its name as text. The card's tint follows the event's own colour, which can differ from its calendar's, so the name settles it. With a single calendar the row is left out.
+- **Show all, hide all, and show only one calendar (#32).** The "n of m visible" count in the sidebar now has a chevron and opens Show all / Hide all, and each calendar's menu has "Show only this", with an Undo for a few seconds. Changing many calendars at once is one stored change and one sync, not one per calendar.
+
+### Changed
+
+- **The calendar picker shows each calendar's colour (#32).** On the closed row and on every option in the editor's calendar menu, with a check on the current one, so the colours match the sidebar's.
+- **Location in the quick view reads like the rows around it.** Its label is small caps like Description and Calendar, the gap between label and value is the same on all three, and an empty location offers "+ Add location".
+
 ## 0.15.0 — 2026-12-02
 
 Calino 0.15.0 makes the month grid fit more and read better (display size, two-line titles that favour the current week), shows your phone's own calendars properly, and adds client certificates, tappable phone numbers and addresses, and a first-run choice about sample events.
