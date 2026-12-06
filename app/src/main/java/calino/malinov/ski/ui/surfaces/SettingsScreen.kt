@@ -157,6 +157,7 @@ import calino.malinov.ski.util.CalinoWeekStart
 import calino.malinov.ski.util.LocalCalinoLocale
 import calino.malinov.ski.util.WidgetEarlierToday
 import calino.malinov.ski.util.WidgetLookAhead
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
@@ -288,6 +289,16 @@ fun SettingsSurface(
     val sectionRailState = rememberLazyListState()
     val sectionPagerState = rememberPagerState(initialPage = section.ordinal) { SettingsSection.entries.size }
 
+    // Every request to centre the rail (the chosen chip, the pager's position)
+    // goes through one flow with one consumer, so the rail is never scrolled
+    // by two coroutines at once. Two scrollToItem calls waiting for the list's
+    // first layout throw inside Compose when it arrives, which recreating the
+    // activity with Settings open did every time.
+    val railTarget = remember { MutableStateFlow(section.ordinal.toFloat()) }
+    LaunchedEffect(sectionRailState) {
+        railTarget.collectLatest { position -> sectionRailState.centreOnPosition(position) }
+    }
+
     LaunchedEffect(openAiVisionRequest, aiPhotoImportLabel) {
         if (openAiVisionRequest > 0) {
             sectionName = SettingsSection.DataAccess.name
@@ -308,7 +319,7 @@ fun SettingsSurface(
         // The rail follows the pager while it moves (below); this puts it on
         // the chosen chip when the pager did not move, on first composition
         // and while search keeps the pager out of the tree.
-        sectionRailState.centreOnPosition(section.ordinal.toFloat())
+        railTarget.value = section.ordinal.toFloat()
     }
 
     // The rail rides along with the pager, a frame behind the finger at most:
@@ -317,7 +328,7 @@ fun SettingsSurface(
     // view and never jumps once it does.
     LaunchedEffect(sectionPagerState) {
         snapshotFlow { sectionPagerState.currentPage + sectionPagerState.currentPageOffsetFraction }
-            .collectLatest { position -> sectionRailState.centreOnPosition(position) }
+            .collect { position -> railTarget.value = position }
     }
 
     // The section rail remains an accessible shortcut, while the pager is the
@@ -553,8 +564,18 @@ fun SettingsSurface(
  * the scroll bounds keep the first and last chips from being dragged off the
  * edge. When the two items are not laid out yet it brings the first one into
  * view and measures again.
+ *
+ * Nothing scrolls before the list has been laid out once. Two callers run at
+ * first composition (the chosen section and the pager follower), and a
+ * scrollToItem issued before the first layout parks each of them inside the
+ * lazy list; when the layout arrives, resuming the first cancels the second,
+ * which edits the list being resumed and throws. Recreating the activity with
+ * Settings open hit that every time.
  */
 private suspend fun LazyListState.centreOnPosition(position: Float) {
+    if (layoutInfo.visibleItemsInfo.isEmpty()) {
+        snapshotFlow { layoutInfo.visibleItemsInfo.isNotEmpty() }.first { it }
+    }
     val lower = kotlin.math.floor(position).toInt().coerceIn(0, SettingsSection.entries.lastIndex)
     val upper = kotlin.math.ceil(position).toInt().coerceIn(0, SettingsSection.entries.lastIndex)
     val fraction = (position - lower).coerceIn(0f, 1f)
