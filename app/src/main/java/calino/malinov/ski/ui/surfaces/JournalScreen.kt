@@ -2,6 +2,8 @@ package calino.malinov.ski.ui.surfaces
 
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandVertically
@@ -437,7 +439,8 @@ private fun JournalOverview(
                 Box(
                     Modifier.padding(end = CalinoSpacing.Screen)
                         .heightIn(min = JournalTouchLane)
-                        .selectable(showingUndated, role = Role.Tab, onClick = onUndated),
+                        .selectable(showingUndated, interactionSource = null, indication = null, role = Role.Tab, onClick = onUndated)
+                        .padding(bottom = 8.dp),
                     contentAlignment = Alignment.Center,
                 ) {
                     Text(
@@ -455,7 +458,14 @@ private fun JournalOverview(
             Modifier.fillMaxWidth().padding(horizontal = CalinoSpacing.Screen)
                 .height(1.dp).background(CalinoColors.Line2),
         )
-        if (months.isNotEmpty() && !showingUndated) {
+        AnimatedVisibility(
+            visible = months.isNotEmpty() && !showingUndated,
+            enter = expandVertically(CalinoMotion.standardSpatial(), expandFrom = Alignment.Top) +
+                fadeIn(tween(CalinoMotion.ContentEnterMillis)),
+            exit = shrinkVertically(CalinoMotion.standardSpatial(), shrinkTowards = Alignment.Top) +
+                fadeOut(tween(CalinoMotion.FadeThroughMillis)),
+        ) {
+            Column {
             JournalMonthGrid(
                 month = visibleMonth,
                 entries = entries,
@@ -472,12 +482,18 @@ private fun JournalOverview(
                 onDragEnd = onDragEnd,
                 onDragCancel = onDragCancel,
             )
+            }
         }
         Crossfade(showingUndated, animationSpec = tween(CalinoMotion.FadeThroughMillis), label = "Journal section") { undatedSelected ->
             LazyColumn(
                 state = if (undatedSelected) undatedListState else listState,
                 modifier = Modifier.fillMaxSize().graphicsLayer { alpha = if (undatedSelected) 1f else 1f - overviewProgress * .45f },
-                contentPadding = PaddingValues(start = CalinoSpacing.Screen, end = CalinoSpacing.Screen, bottom = CalinoSpacing.PillClearance),
+                contentPadding = PaddingValues(
+                    start = CalinoSpacing.Screen,
+                    top = if (undatedSelected) 12.dp else 0.dp,
+                    end = CalinoSpacing.Screen,
+                    bottom = CalinoSpacing.PillClearance,
+                ),
                 verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
                 if (!undatedSelected) {
@@ -523,6 +539,11 @@ private fun JournalMonthScrubber(
             val selected = monthSelected && month == visibleMonth
             val count = counts[month] ?: 0
             val distance = kotlin.math.abs(ChronoUnit.MONTHS.between(month, visibleMonth).toInt())
+            val chipColor by animateColorAsState(
+                if (selected) CalinoColors.SelectionFill else CalinoColors.SelectionFill.copy(alpha = 0f),
+                tween(CalinoMotion.ContentEnterMillis),
+                label = "Journal month highlight",
+            )
             val monthDescription = if (count == 0) {
                 context.getString(R.string.ed_journal_month_empty, month.format(monthFormat))
             } else {
@@ -535,7 +556,7 @@ private fun JournalMonthScrubber(
                     .semantics(mergeDescendants = true) {
                         contentDescription = monthDescription
                     }
-                    .selectable(selected, role = Role.Tab) { onMonth(month) },
+                    .selectable(selected, interactionSource = null, indication = null, role = Role.Tab) { onMonth(month) },
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.Center,
             ) {
@@ -545,7 +566,8 @@ private fun JournalMonthScrubber(
                     color = when { selected -> CalinoColors.OnSelection; count > 0 -> CalinoColors.Ink2; else -> CalinoColors.Ink3 },
                     modifier = Modifier
                         .clip(RoundedCornerShape(CalinoSegmented.SegmentRadius))
-                        .background(if (selected) CalinoColors.SelectionFill else Color.Transparent)
+                        .background(chipColor)
+                        .animateContentSize(tween(CalinoMotion.ContentEnterMillis))
                         .padding(
                             horizontal = if (selected) 11.dp else 9.dp,
                             vertical = 5.dp,
