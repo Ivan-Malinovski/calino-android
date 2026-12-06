@@ -65,6 +65,8 @@ private fun WriteRejectionCode.stringResource(): Int = when (this) {
     WriteRejectionCode.JOURNAL_CALENDAR_UNCONNECTED -> R.string.err_journal_calendar_unconnected
     WriteRejectionCode.OCCURRENCE_NO_LONGER_IN_SERIES -> R.string.err_occurrence_no_longer_in_series
     WriteRejectionCode.RECURRING_EVENT_MOVE_UNSAFE -> R.string.err_recurring_event_move_unsafe
+    WriteRejectionCode.RECURRING_EVENT_MOVE_NEEDS_SERIES -> R.string.err_recurring_event_move_needs_series
+    WriteRejectionCode.QUEUED_EVENT_CANNOT_MOVE -> R.string.err_queued_event_cannot_move
     WriteRejectionCode.TASK_CHANGE_NOT_UNDONE -> R.string.err_task_change_not_undone
     WriteRejectionCode.TASK_NO_DUE_DATE_FOR_EVENT -> R.string.err_task_no_due_date_for_event
     WriteRejectionCode.TASK_UNAVAILABLE -> R.string.err_task_unavailable

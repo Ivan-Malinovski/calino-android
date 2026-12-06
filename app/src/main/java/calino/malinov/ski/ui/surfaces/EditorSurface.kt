@@ -131,6 +131,10 @@ import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import calino.malinov.ski.state.LocalCalinoPreferences
 import calino.malinov.ski.state.LocalTimeFormat
+import calino.malinov.ski.state.calendarChangeMovesSeries
+import calino.malinov.ski.state.defaultEventCalendarId
+import calino.malinov.ski.state.eventDestinationCalendars
+import calino.malinov.ski.state.scopeAfterCalendarChange
 import calino.malinov.ski.util.formatCalinoDuration
 import java.time.format.TextStyle
 import java.util.Locale
@@ -155,6 +159,13 @@ fun EditorSurface(
     initial: EditorDraft,
     baseDate: LocalDate,
     calendars: List<CalinoCalendar> = emptyList(),
+    /**
+     * The host knows its calendar list is complete, so an empty list of event
+     * destinations means there is genuinely nowhere to file a new event (every
+     * calendar off, or none connected) and Save is held back with a reason. Left
+     * false by hosts that do not pass calendars at all.
+     */
+    calendarsRequired: Boolean = false,
     categories: List<String> = emptyList(),
     relatedCandidates: List<Pair<String, String>> = emptyList(),
     onPhoto: (() -> Unit)? = null,
@@ -178,10 +189,34 @@ fun EditorSurface(
     val autoCategoryRules = LocalCalinoPreferences.current.autoCategoryRules
     // A new draft is matched once as it opens (a quick-add line or AI import
     // arrives with a title); a saved record is matched only if its title is edited.
+    // Where an event may be filed or moved: one rule for the row, the default and
+    // the empty state. The calendar a saved event lives in stays on the list.
+    val hiddenSampleCalendars = LocalCalinoPreferences.current.hiddenSampleCalendars
+    val eventCalendars = remember(calendars, hiddenSampleCalendars, initial.calendarId, initial.editingId) {
+        eventDestinationCalendars(
+            calendars = calendars,
+            currentCalendarId = initial.calendarId.takeIf { initial.isEditing },
+            hiddenSampleCalendarIds = hiddenSampleCalendars,
+        )
+    }
     var draft by remember(initial.editingId, initial.kind) {
-        mutableStateOf(if (initial.isEditing) initial else initial.withAutoCategories(autoCategoryRules))
+        mutableStateOf(
+            if (initial.isEditing) {
+                initial
+            } else {
+                // A new event starts in a calendar that is really on offer, so
+                // the row, the default and the saved record agree before the
+                // person touches anything (and a pristine sheet is not "dirty").
+                initial.withAutoCategories(autoCategoryRules).let { seeded ->
+                    if (seeded.kind != PocQuickAddKind.Event || eventCalendars.isEmpty()) seeded
+                    else seeded.copy(calendarId = defaultEventCalendarId(eventCalendars, seeded.calendarId) ?: seeded.calendarId)
+                }
+            },
+        )
     }
     val startingDraft = remember(initial.editingId, initial.kind) { draft }
+    val noEventCalendar = calendarsRequired && draft.kind == PocQuickAddKind.Event &&
+        !draft.isEditing && eventCalendars.isEmpty()
     val dirty = draft.copy(
         touched = startingDraft.touched,
         recurrenceChanged = startingDraft.recurrenceChanged,
@@ -310,7 +345,7 @@ fun EditorSurface(
                 // A record that exists and has not been touched has nothing
                 // to save; the pill then offers only the way out.
                 primaryVisible = !draft.isEditing || dirty,
-                primaryEnabled = draft.canSave() && !saving,
+                primaryEnabled = draft.canSave() && !saving && !noEventCalendar,
                 primaryDescription = stringResource(R.string.ed_editor_save_description),
                 cancelDescription = stringResource(R.string.ed_editor_cancel_description),
             )
@@ -373,7 +408,10 @@ fun EditorSurface(
                     when {
                         kind == PocQuickAddKind.Event -> EventEditorFields(
                             draft = draft,
-                            calendars = calendars,
+                            calendars = eventCalendars,
+                            noCalendarAvailable = noEventCalendar,
+                            originalCalendarId = startingDraft.calendarId,
+                            startingScope = startingDraft.recurrenceScope,
                             categories = (categories + draft.categories).distinct(),
                             descriptionOpen = descriptionOpen,
                             remindersOpen = remindersOpen,
@@ -560,6 +598,9 @@ private fun EditorDivider() {
 private fun EventEditorFields(
     draft: EditorDraft,
     calendars: List<CalinoCalendar>,
+    noCalendarAvailable: Boolean,
+    originalCalendarId: String,
+    startingScope: RecurrenceEditScope,
     categories: List<String>,
     descriptionOpen: Boolean,
     remindersOpen: Boolean,
@@ -595,8 +636,32 @@ private fun EventEditorFields(
         onValueChange = { onDraft(draft.copy(location = it, touched = draft.touched + EditorField.Location)) },
     )
     EditorDivider()
+    // A saved repeating event moves as a whole series (the server resource holds
+    // the master and every exception), so choosing another calendar selects the
+    // entire series and the narrower scopes step aside.
+    val repeats = draft.isEditing &&
+        (draft.providerRecurring || draft.recurrence != null || draft.recurrenceId != null || draft.recurrenceDate != null)
+    val movesSeries = draft.isEditing &&
+        calendarChangeMovesSeries(originalCalendarId, draft.calendarId, repeats)
     if (calendars.isNotEmpty()) {
-        CalendarRow(draft, calendars, onDraft)
+        CalendarRow(draft, calendars, onDraft, adjust = { next ->
+            if (!repeats) next else next.copy(
+                recurrenceScope = scopeAfterCalendarChange(
+                    startingScope = startingScope,
+                    currentScope = next.recurrenceScope,
+                    movesSeries = calendarChangeMovesSeries(originalCalendarId, next.calendarId, true),
+                ),
+            )
+        })
+        EditorDivider()
+    } else if (noCalendarAvailable) {
+        EditorValueRow(CalinoIcon.Calendar, stringResource(R.string.ed_editor_calendar), stringResource(R.string.ed_editor_no_calendar))
+        Text(
+            stringResource(R.string.ed_editor_no_calendar_hint),
+            style = CalinoTypography.bodySmall,
+            color = CalinoColors.Ink3,
+            modifier = Modifier.padding(bottom = 10.dp),
+        )
         EditorDivider()
     }
     EditorValueRow(
@@ -631,8 +696,8 @@ private fun EventEditorFields(
     // Turning repeat on while editing conjures this whole block. It is the
     // same kind of optional detail as the reveals above it, so it arrives the
     // same way rather than displacing the rows below in one frame.
-    EditorReveal(draft.isEditing && (draft.providerRecurring || draft.recurrence != null || draft.recurrenceId != null || draft.recurrenceDate != null)) {
-        RecurrenceScopeSelector(draft, onDraft)
+    EditorReveal(repeats) {
+        RecurrenceScopeSelector(draft, onDraft, movingSeries = movesSeries)
     }
     EditorDivider()
     DescriptionSection(draft, descriptionOpen, onDescriptionOpen, onDraft)
@@ -1137,9 +1202,23 @@ private fun EditorTextRow(
 }
 
 @Composable
-private fun CalendarRow(draft: EditorDraft, calendars: List<CalinoCalendar>, onDraft: (EditorDraft) -> Unit) {
+private fun CalendarRow(
+    draft: EditorDraft,
+    calendars: List<CalinoCalendar>,
+    onDraft: (EditorDraft) -> Unit,
+    /** Applied to the draft a choice produces, for rules that follow the calendar. */
+    adjust: (EditorDraft) -> EditorDraft = { it },
+) {
     var open by remember { mutableStateOf(false) }
     val current = calendars.firstOrNull { it.id == draft.calendarId } ?: calendars.first()
+    // A new event's draft may still hold an id that is not on offer (the kind
+    // was switched, or the list changed). Name the calendar the row shows so
+    // the saved record lands where the person was told.
+    LaunchedEffect(calendars, draft.calendarId, draft.isEditing) {
+        if (!draft.isEditing && calendars.none { it.id == draft.calendarId }) {
+            onDraft(draft.copy(calendarId = current.id))
+        }
+    }
     Box(Modifier.fillMaxWidth()) {
         EditorValueRow(
             CalinoIcon.Calendar,
@@ -1161,11 +1240,13 @@ private fun CalendarRow(draft: EditorDraft, calendars: List<CalinoCalendar>, onD
                     modifier = Modifier.semantics { selected = calendar.id == current.id },
                     onClick = {
                         onDraft(
-                            draft.copy(
-                                calendarId = calendar.id,
-                                color = if (calino.malinov.ski.platform.AndroidCalendarId.isImported(calendar.id)) {
-                                    calendar.color
-                                } else draft.color,
+                            adjust(
+                                draft.copy(
+                                    calendarId = calendar.id,
+                                    color = if (calino.malinov.ski.platform.AndroidCalendarId.isImported(calendar.id)) {
+                                        calendar.color
+                                    } else draft.color,
+                                ),
                             ),
                         )
                         open = false
@@ -1205,9 +1286,14 @@ private fun DueTimeAction(time: LocalTime?, onClick: () -> Unit) {
  */
 @Composable
 private fun TaskCalendarRow(draft: EditorDraft, calendars: List<CalinoCalendar>, onDraft: (EditorDraft) -> Unit) {
-    val eligible = remember(calendars) {
+    // A sample calendar the person turned off (or took out of the task views)
+    // is not a place to file a new task: it would vanish on save.
+    val hiddenSample = LocalCalinoPreferences.current.hiddenSampleCalendars +
+        LocalCalinoPreferences.current.hiddenSampleTaskCalendars
+    val eligible = remember(calendars, hiddenSample) {
         calendars.filter {
-            !it.readOnly && it.accepts("VTODO") && !calino.malinov.ski.platform.AndroidCalendarId.isImported(it.id)
+            !it.readOnly && it.accepts("VTODO") && !calino.malinov.ski.platform.AndroidCalendarId.isImported(it.id) &&
+                it.id !in hiddenSample
         }
     }
     val fixed = draft.isEditing || draft.parentTaskId != null
@@ -1441,7 +1527,12 @@ private fun recurrenceFrequencyName(frequency: RecurrenceFreq): String = when (f
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun RecurrenceScopeSelector(draft: EditorDraft, onDraft: (EditorDraft) -> Unit) {
+private fun RecurrenceScopeSelector(
+    draft: EditorDraft,
+    onDraft: (EditorDraft) -> Unit,
+    /** The calendar is being changed, which moves the whole series: only that scope is honest. */
+    movingSeries: Boolean = false,
+) {
     val context = LocalContext.current
     Column(
         Modifier.fillMaxWidth().padding(vertical = 10.dp),
@@ -1452,7 +1543,9 @@ private fun RecurrenceScopeSelector(draft: EditorDraft, onDraft: (EditorDraft) -
             horizontalArrangement = Arrangement.spacedBy(7.dp),
             verticalArrangement = Arrangement.spacedBy(7.dp),
         ) {
-            val scopes = if (draft.kind == PocQuickAddKind.Task || draft.providerRecurring) {
+            val scopes = if (movingSeries) {
+                listOf(RecurrenceEditScope.All)
+            } else if (draft.kind == PocQuickAddKind.Task || draft.providerRecurring) {
                 listOf(RecurrenceEditScope.This, RecurrenceEditScope.All)
             } else {
                 RecurrenceEditScope.entries
@@ -1473,7 +1566,7 @@ private fun RecurrenceScopeSelector(draft: EditorDraft, onDraft: (EditorDraft) -
             }
         }
         Text(
-            when (draft.recurrenceScope) {
+            if (movingSeries) stringResource(R.string.ed_repeat_scope_move_hint) else when (draft.recurrenceScope) {
                 RecurrenceEditScope.This -> stringResource(R.string.ed_repeat_scope_this_hint)
                 RecurrenceEditScope.Future -> stringResource(R.string.ed_repeat_scope_future_hint)
                 RecurrenceEditScope.All -> stringResource(R.string.ed_repeat_scope_all_hint)

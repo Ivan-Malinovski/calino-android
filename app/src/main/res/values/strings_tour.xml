@@ -36,4 +36,5 @@
     <string name="sample_question_description">Welcome to Calino. Choose whether to start with sample events.</string>
     <string name="set_sample_events">Sample events</string>
     <string name="set_sample_events_detail">Made-up events to try Calino with. They disappear once you connect a calendar.</string>
+    <string name="set_sample_calendar_detail">Show this sample calendar in views and the editor. Its events are kept either way.</string>
 </resources>

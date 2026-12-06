@@ -1430,6 +1430,16 @@ private fun SyncSettings(
                     preferences.setSampleChoice(if (shown) SampleCalendarChoice.Show else SampleCalendarChoice.Skip)
                     CalinoContainer.get(context.applicationContext).fixtureRepository.setSamplesShown(shown)
                 }
+                // The three sample calendars can be turned off one by one. This
+                // only hides them (their events are kept), and it is remembered.
+                calino.malinov.ski.data.repository.FixtureCalendars.forEach { calendar ->
+                    SettingDivider()
+                    SettingToggleRow(
+                        calendar.name,
+                        t(R.string.set_sample_calendar_detail),
+                        calendar.id !in preferences.hiddenSampleCalendars,
+                    ) { shown -> preferences.setSampleCalendarHidden(calendar.id, !shown) }
+                }
             }
             SettingDivider()
             TextButton(
