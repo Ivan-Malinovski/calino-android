@@ -99,6 +99,19 @@ These are decisions, not omissions:
   check never present it; a subscription behind mutual TLS therefore does not
   work. The web app has no merged support yet: its draft PR #304 proposes one
   app-wide certificate (checked 2026-11-30).
+- **Calendar visibility has no modifier key.** The web shows only one calendar
+  with Alt/Option-click on it. A phone has no modifier, and a long-press would
+  compete with the double-tap rename, so the sidebar's calendar menu carries
+  "Show only this" (with an Undo, since it hides everything else at once), and
+  the "n of m visible" count opens Show all / Hide all. Both go through one
+  batch write (`CalDavAccountStore.updateCalendarsVisibility`) so a long list is
+  one stored change and one sync, not one per calendar.
+- **An event's card names its calendar only when there is more than one.** The
+  row sits above Location with the calendar's colour and its name as text, since
+  the card's tint is the event's own colour and colour alone does not tell
+  similar calendars apart. With a single calendar it would say the same thing on
+  every event. The calendar picker in the editor shows each calendar's colour
+  too, on the closed row and every option.
 - **The paper/ink design language** (Krellis heritage) replaces the web's plain
   app shell. Same information, different voice.
 - **One morphing calendar** instead of Month/Week pages: the zoom gesture is the

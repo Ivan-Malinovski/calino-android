@@ -391,6 +391,7 @@
     <string name="ed_pending">pending</string>
     <string name="ed_description">Description</string>
     <string name="ed_add_description">+ Add description</string>
+    <string name="ed_add_location">+ Add location</string>
     <string name="ed_delete_series_question">Choose which part of the series to remove.</string>
     <string name="ed_this_event">This event</string>
     <string name="ed_this_and_future">This and future</string>
