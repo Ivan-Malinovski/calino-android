@@ -169,6 +169,8 @@ data class CalinoPreferences(
     val setWidgetEarlierToday: (WidgetEarlierToday) -> Unit = {},
     val widgetBackgroundOpacity: Int = DEFAULT_WIDGET_BACKGROUND_OPACITY,
     val setWidgetBackgroundOpacity: (Int) -> Unit = {},
+    val widgetOutline: Boolean = false,
+    val setWidgetOutline: (Boolean) -> Unit = {},
     val showEndTimes: Boolean = true,
     val setShowEndTimes: (Boolean) -> Unit = {},
     val showLocations: Boolean = true,
@@ -308,6 +310,8 @@ interface CalinoPreferenceStore {
     fun saveWidgetEarlierToday(earlier: WidgetEarlierToday)
     fun loadWidgetBackgroundOpacity(): Int
     fun saveWidgetBackgroundOpacity(percent: Int)
+    fun loadWidgetOutline(): Boolean
+    fun saveWidgetOutline(show: Boolean)
     fun loadShowEndTimes(): Boolean
     fun loadRangeMultiDayEventsInHeader(): Boolean
     fun saveRangeMultiDayEventsInHeader(enabled: Boolean)
@@ -419,6 +423,7 @@ interface CalinoPreferenceStore {
         private var widgetLookAhead = WidgetLookAhead.Default
         private var widgetEarlierToday = WidgetEarlierToday.Default
         private var widgetBackgroundOpacity = DEFAULT_WIDGET_BACKGROUND_OPACITY
+        private var widgetOutline = false
         private var endTimes = true
         private var rangeMultiDayEventsInHeader = true
         private var locations = true
@@ -486,6 +491,8 @@ interface CalinoPreferenceStore {
         override fun saveWidgetEarlierToday(earlier: WidgetEarlierToday) { widgetEarlierToday = earlier }
         override fun loadWidgetBackgroundOpacity() = widgetBackgroundOpacity
         override fun saveWidgetBackgroundOpacity(percent: Int) { widgetBackgroundOpacity = percent.coerceIn(0, 100) }
+        override fun loadWidgetOutline() = widgetOutline
+        override fun saveWidgetOutline(show: Boolean) { widgetOutline = show }
         override fun loadShowEndTimes() = endTimes
         override fun loadRangeMultiDayEventsInHeader() = rangeMultiDayEventsInHeader
         override fun saveRangeMultiDayEventsInHeader(enabled: Boolean) { rangeMultiDayEventsInHeader = enabled }
@@ -682,6 +689,9 @@ class SharedPreferencesPreferenceStore(context: Context) : CalinoPreferenceStore
     override fun saveWidgetBackgroundOpacity(percent: Int) =
         prefs.edit().putInt(WidgetBackgroundOpacityKey, percent.coerceIn(0, 100)).apply()
 
+    override fun loadWidgetOutline(): Boolean = prefs.getBoolean(WidgetOutlineKey, false)
+    override fun saveWidgetOutline(show: Boolean) = putBoolean(WidgetOutlineKey, show)
+
     override fun loadShowEndTimes(): Boolean = prefs.getBoolean(ShowEndTimesKey, true)
     override fun loadRangeMultiDayEventsInHeader(): Boolean = prefs.getBoolean(RangeMultiDayEventsInHeaderKey, true)
     override fun saveRangeMultiDayEventsInHeader(enabled: Boolean) = putBoolean(RangeMultiDayEventsInHeaderKey, enabled)
@@ -792,6 +802,7 @@ class SharedPreferencesPreferenceStore(context: Context) : CalinoPreferenceStore
         const val WidgetLookAheadKey = "widget_look_ahead"
         const val WidgetEarlierTodayKey = "widget_earlier_today"
         const val WidgetBackgroundOpacityKey = "widget_background_opacity"
+        const val WidgetOutlineKey = "widget_outline"
         const val ShowEndTimesKey = "show_end_times"
         const val RangeMultiDayEventsInHeaderKey = "range_multi_day_events_in_header"
         const val ShowLocationsKey = "show_locations"
@@ -868,6 +879,7 @@ fun rememberCalinoPreferences(
     var widgetLookAhead by remember(store) { mutableStateOf(store.loadWidgetLookAhead()) }
     var widgetEarlierToday by remember(store) { mutableStateOf(store.loadWidgetEarlierToday()) }
     var widgetBackgroundOpacity by remember(store) { mutableIntStateOf(store.loadWidgetBackgroundOpacity()) }
+    var widgetOutline by remember(store) { mutableStateOf(store.loadWidgetOutline()) }
     // A widget setting has to reach widgets that are already on the home screen.
     // They hold a Glance session open and do not re-read preferences on their own,
     // so a change redraws them here rather than waiting for the next sync.
@@ -979,6 +991,12 @@ fun rememberCalinoPreferences(
                 store.saveWidgetBackgroundOpacity(percent)
                 widgetScope.launch { calino.malinov.ski.widget.CalinoWidgets.update(appContext) }
             }
+        },
+        widgetOutline = widgetOutline,
+        setWidgetOutline = { value ->
+            widgetOutline = value
+            store.saveWidgetOutline(value)
+            widgetScope.launch { calino.malinov.ski.widget.CalinoWidgets.update(appContext) }
         },
         showEndTimes = showEndTimes,
         rangeMultiDayEventsInHeader = rangeMultiDayEventsInHeader,

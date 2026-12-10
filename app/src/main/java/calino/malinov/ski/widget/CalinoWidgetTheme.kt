@@ -10,6 +10,9 @@ import calino.malinov.ski.design.CalinoThemes
 internal fun widgetCanvasColor(canvas: Color, opacity: Int): Color =
     canvas.copy(alpha = canvas.alpha * (opacity.coerceIn(0, 100) / 100f))
 
+internal fun widgetOutlineAlpha(opacity: Int): Float =
+    .18f + .82f * (opacity.coerceIn(0, 100) / 100f)
+
 /**
  * The widget's colours.
  *
@@ -48,6 +51,14 @@ internal object CalinoWidgetColors {
     val ink2 = pair(light.Ink2, dark.Ink2)
     val ink3 = pair(light.Ink3, dark.Ink3)
     val accent = pair(light.Accent, dark.Accent)
+
+    // A restrained tint of the theme's ink, with a higher alpha than its canvas.
+    fun outline(opacity: Int, night: Boolean): Color {
+        val theme = if (night) dark else light
+        val inkAlpha = if (night) .20f else .14f
+        return theme.Ink.copy(alpha = inkAlpha).compositeOver(theme.Canvas)
+            .copy(alpha = widgetOutlineAlpha(opacity))
+    }
 
     /**
      * The floating header and footer pills' fill.

@@ -1,6 +1,8 @@
 package calino.malinov.ski.widget
 
 import calino.malinov.ski.R
+import android.content.res.ColorStateList
+import android.widget.RemoteViews
 import android.content.Context
 import android.os.Bundle
 import android.content.Intent
@@ -13,6 +15,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -20,6 +23,7 @@ import androidx.glance.GlanceId
 import androidx.glance.GlanceModifier
 import androidx.glance.LocalSize
 import androidx.glance.action.clickable
+import androidx.glance.appwidget.AndroidRemoteViews
 import androidx.glance.appwidget.GlanceAppWidget
 import androidx.glance.appwidget.LocalAppWidgetOptions
 import androidx.glance.appwidget.SizeMode
@@ -180,18 +184,18 @@ abstract class CalinoAgendaWidget internal constructor(
             WidgetAgendaBuilder.build(it, today, shaped, now = LocalTime.now())
         }
 
+        val isAgenda = content == WidgetContent.Agenda
+        val opacity = if (isAgenda) WidgetSettings.backgroundOpacity else DEFAULT_WIDGET_BACKGROUND_OPACITY
+        val outline = if (isAgenda && WidgetSettings.showOutline) WidgetOutlineShape.forScale(LocalWidgetScale.current) else null
+
         Box(
             modifier = GlanceModifier
                 .fillMaxSize()
-                .background(
-                    CalinoWidgetColors.canvas(
-                        if (content == WidgetContent.Agenda) WidgetSettings.backgroundOpacity
-                        else DEFAULT_WIDGET_BACKGROUND_OPACITY,
-                    ),
-                )
-                .cornerRadius(20.wdp)
+                .background(CalinoWidgetColors.canvas(opacity))
+                .cornerRadius(outline?.radius?.dp ?: 20.wdp)
                 .clickable(openAgenda(today)),
         ) {
+            if (outline != null) WidgetOutline(outline, opacity)
             when {
                 agenda == null -> Notice(context.getString(R.string.sys_widget_connect), context.getString(R.string.sys_widget_setup))
                 agenda.empty -> Notice(emptyText, null)
@@ -209,6 +213,19 @@ abstract class CalinoAgendaWidget internal constructor(
                 }
             }
         }
+    }
+
+    @Composable
+    private fun WidgetOutline(shape: WidgetOutlineShape, opacity: Int) {
+        val context = androidx.glance.LocalContext.current
+        fun tint(night: Boolean) = ColorStateList.valueOf(CalinoWidgetColors.outline(opacity, night).toArgb())
+        val views = RemoteViews(context.packageName, R.layout.calino_widget_outline).apply {
+            setInt(R.id.calino_widget_outline, "setBackgroundResource", shape.drawable)
+            // Let the launcher choose the theme even if the app has not redrawn the widget.
+            setColorStateList(R.id.calino_widget_outline, "setBackgroundTintList", tint(false), tint(true))
+        }
+        // This is a stroke-only drawable; no second background dims the wallpaper.
+        AndroidRemoteViews(views, modifier = GlanceModifier.fillMaxSize())
     }
 
     @Composable

@@ -216,6 +216,7 @@ private val SettingsSearchEntries = listOf(
     SettingsSearchEntry(R.string.set_hide_completed_tasks, SettingsSection.EventsTasks, R.string.set_tasks_in_calendar, "Hide completed tasks"),
     SettingsSearchEntry(R.string.set_widget_look_ahead, SettingsSection.EventsTasks, R.string.set_widgets, "home screen widget agenda days ahead scroll"),
     SettingsSearchEntry(R.string.set_widget_background_opacity, SettingsSection.EventsTasks, R.string.set_widgets, "agenda widget transparency wallpaper alpha"),
+    SettingsSearchEntry(R.string.set_widget_outline, SettingsSection.EventsTasks, R.string.set_widgets, "agenda widget border hairline outline"),
     SettingsSearchEntry(R.string.set_widget_earlier_today, SettingsSection.EventsTasks, R.string.set_widgets, "home screen widget finished past events dim hide"),
     SettingsSearchEntry(R.string.set_default_duration, SettingsSection.EventsTasks, R.string.set_new_event_defaults, "Default duration"),
     SettingsSearchEntry(R.string.set_show_end_times, SettingsSection.EventsTasks, R.string.set_display, "Show end times"),
@@ -1097,6 +1098,12 @@ private fun EventSettings() {
             WidgetBackgroundOpacitySetting(
                 percent = preferences.widgetBackgroundOpacity,
                 onPercentChange = preferences.setWidgetBackgroundOpacity,
+            )
+            SettingToggleRow(
+                t(R.string.set_widget_outline),
+                t(R.string.set_widget_outline_description),
+                preferences.widgetOutline,
+                preferences.setWidgetOutline,
             )
         }
     }

@@ -431,6 +431,8 @@ Last successful sync: %2$s</string>
     <string name="set_releases_detail">Release notes and downloads on GitHub</string>
     <string name="set_search_terms_releases">releases github download update changelog</string>
     <string name="set_widgets">Widgets</string>
+    <string name="set_widget_outline">Agenda widget outline</string>
+    <string name="set_widget_outline_description">Draw a subtle border around both agenda styles.</string>
     <string name="set_widget_background_opacity">Agenda widget background opacity</string>
     <string name="set_widget_background_opacity_description">Show more wallpaper through both agenda styles without fading text or cards.</string>
     <string name="set_widget_background_opacity_percent">%1$d%%</string>

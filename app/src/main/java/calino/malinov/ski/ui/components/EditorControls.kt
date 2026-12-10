@@ -449,6 +449,10 @@ fun CalinoProgressSlider(
     )
 }
 
+// Material's fractional tick calculation can produce 29.999998 or 59.999996.
+internal fun snapSliderPercent(value: Float): Int =
+    (kotlin.math.round(value / 10f).toInt() * 10).coerceIn(0, 100)
+
 @Composable
 internal fun CalinoPercentSlider(
     percent: Int,
@@ -461,7 +465,7 @@ internal fun CalinoPercentSlider(
     Slider(
         value = percent.toFloat(),
         onValueChange = {
-            val next = it.toInt()
+            val next = snapSliderPercent(it)
             if (next != percent) {
                 haptics.performHapticFeedback(HapticFeedbackType.SegmentFrequentTick)
                 onPercentChange(next)
