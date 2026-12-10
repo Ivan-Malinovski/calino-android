@@ -431,7 +431,7 @@ abstract class CalinoAgendaWidget internal constructor(
         val textStyle = TextStyle(
             color = if (backing == null) CalinoWidgetColors.ink3 else CalinoWidgetColors.ink,
             fontSize = 11.widgetSp,
-            fontWeight = FontWeight.Medium,
+            fontWeight = if (backing == null) FontWeight.Medium else FontWeight.Normal,
         )
         if (backing == null) {
             Text(text = label, modifier = modifier, style = textStyle)
@@ -441,8 +441,8 @@ abstract class CalinoAgendaWidget internal constructor(
                     text = label,
                     modifier = GlanceModifier
                         .background(backing)
-                        .cornerRadius(4.wdp)
-                        .padding(horizontal = 4.wdp),
+                        .cornerRadius(PillHeight / 2)
+                        .padding(horizontal = 6.wdp, vertical = 1.wdp),
                     style = textStyle,
                 )
             }

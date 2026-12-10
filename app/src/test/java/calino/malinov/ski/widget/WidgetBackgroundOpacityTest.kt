@@ -26,9 +26,10 @@ class WidgetBackgroundOpacityTest {
     fun `backed date text reaches 4 point 5 to 1 contrast over wallpaper in both themes`() {
         // A fully transparent widget exposes the backing to the widest range of wallpaper colors.
         val alpha = checkNotNull(widgetDayHeadingBackingAlpha(0))
+        assertTrue(alpha < .78f)
         for (theme in listOf(CalinoThemes.PaperLight, CalinoThemes.PaperDark)) {
             for (wallpaper in listOf(Color.Black, Color.White)) {
-                val fill = theme.Canvas.copy(alpha = alpha).compositeOver(wallpaper)
+                val fill = widgetPillFill(theme, alpha).compositeOver(wallpaper)
                 val ink = theme.Ink.luminance()
                 val background = fill.luminance()
                 val ratio = (maxOf(ink, background) + .05f) / (minOf(ink, background) + .05f)
