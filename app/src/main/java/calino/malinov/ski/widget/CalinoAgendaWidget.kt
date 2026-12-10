@@ -46,6 +46,7 @@ import androidx.glance.layout.width
 import androidx.glance.text.FontWeight
 import androidx.glance.text.Text
 import androidx.glance.text.TextStyle
+import androidx.glance.unit.ColorProvider
 import calino.malinov.ski.MainActivity
 import calino.malinov.ski.data.CalinoContainer
 import calino.malinov.ski.data.repository.CalinoSnapshot
@@ -199,7 +200,7 @@ abstract class CalinoAgendaWidget internal constructor(
             when {
                 agenda == null -> Notice(context.getString(R.string.sys_widget_connect), context.getString(R.string.sys_widget_setup))
                 agenda.empty -> Notice(emptyText, null)
-                else -> Agenda(agenda, today, size, shaped.timeFormat)
+                else -> Agenda(agenda, today, size, shaped.timeFormat, opacity)
             }
             // Over the list, not above it: the rows scroll under the pills, so
             // the widget's whole height is agenda and the chrome costs a
@@ -326,7 +327,9 @@ abstract class CalinoAgendaWidget internal constructor(
         today: LocalDate,
         size: DpSize,
         timeFormat: CalinoTimeFormat,
+        opacity: Int,
     ) {
+        val dayHeadingBacking = CalinoWidgetColors.dayHeadingBacking(opacity)
         // Flattened before the list so a day heading and its rows scroll as one
         // stream; LazyColumn has no section concept to lean on.
         val entries = buildList {
@@ -362,9 +365,20 @@ abstract class CalinoAgendaWidget internal constructor(
                     // Room for a pill to sit over: the first and last rows have to
                     // be able to scroll clear of the chrome.
                     is WidgetEntry.Gap -> Spacer(GlanceModifier.fillMaxWidth().height(ListGap))
-                    is WidgetEntry.Heading -> DayHeading(entry.date)
+                    is WidgetEntry.Heading -> DayHeading(
+                        label = entry.date.format(calino.malinov.ski.util.localizedDisplayFormatter("EEE, MMM d", androidx.glance.LocalContext.current.resources.configuration.locales[0])),
+                        modifier = GlanceModifier
+                            .fillMaxWidth()
+                            .padding(top = 8.wdp, bottom = 2.wdp)
+                            .clickable(openAgenda(entry.date)),
+                        backing = dayHeadingBacking,
+                    )
                     is WidgetEntry.Overdue -> SectionHeading(androidx.glance.LocalContext.current.getString(R.string.sys_overdue))
-                    is WidgetEntry.Today -> SectionHeading(androidx.glance.LocalContext.current.getString(R.string.sys_today))
+                    is WidgetEntry.Today -> DayHeading(
+                        label = androidx.glance.LocalContext.current.getString(R.string.sys_today),
+                        modifier = GlanceModifier.fillMaxWidth().padding(bottom = 2.wdp),
+                        backing = dayHeadingBacking,
+                    )
                     is WidgetEntry.Empty -> Text(
                         text = emptyText,
                         modifier = GlanceModifier.padding(vertical = 4.wdp),
@@ -409,19 +423,30 @@ abstract class CalinoAgendaWidget internal constructor(
     }
 
     @Composable
-    private fun DayHeading(date: LocalDate) {
-        Text(
-            text = date.format(calino.malinov.ski.util.localizedDisplayFormatter("EEE, MMM d", androidx.glance.LocalContext.current.resources.configuration.locales[0])),
-            modifier = GlanceModifier
-                .fillMaxWidth()
-                .padding(top = 8.wdp, bottom = 2.wdp)
-                .clickable(openAgenda(date)),
-            style = TextStyle(
-                color = CalinoWidgetColors.ink3,
-                fontSize = 11.widgetSp,
-                fontWeight = FontWeight.Medium,
-            ),
+    private fun DayHeading(
+        label: String,
+        modifier: GlanceModifier,
+        backing: ColorProvider?,
+    ) {
+        val textStyle = TextStyle(
+            color = if (backing == null) CalinoWidgetColors.ink3 else CalinoWidgetColors.ink,
+            fontSize = 11.widgetSp,
+            fontWeight = FontWeight.Medium,
         )
+        if (backing == null) {
+            Text(text = label, modifier = modifier, style = textStyle)
+        } else {
+            Box(modifier = modifier) {
+                Text(
+                    text = label,
+                    modifier = GlanceModifier
+                        .background(backing)
+                        .cornerRadius(4.wdp)
+                        .padding(horizontal = 4.wdp),
+                    style = textStyle,
+                )
+            }
+        }
     }
 
     private fun openAgenda(date: LocalDate) =

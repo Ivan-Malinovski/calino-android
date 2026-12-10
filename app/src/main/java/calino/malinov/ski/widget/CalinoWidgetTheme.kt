@@ -13,6 +13,9 @@ internal fun widgetCanvasColor(canvas: Color, opacity: Int): Color =
 internal fun widgetOutlineAlpha(opacity: Int): Float =
     .18f + .82f * (opacity.coerceIn(0, 100) / 100f)
 
+internal fun widgetDayHeadingBackingAlpha(opacity: Int): Float? =
+    if (opacity <= 25) .80f else null
+
 /**
  * The widget's colours.
  *
@@ -51,6 +54,11 @@ internal object CalinoWidgetColors {
     val ink2 = pair(light.Ink2, dark.Ink2)
     val ink3 = pair(light.Ink3, dark.Ink3)
     val accent = pair(light.Accent, dark.Accent)
+
+    fun dayHeadingBacking(opacity: Int): ColorProvider? {
+        val alpha = widgetDayHeadingBackingAlpha(opacity) ?: return null
+        return pair(light.Canvas.copy(alpha = alpha), dark.Canvas.copy(alpha = alpha))
+    }
 
     // A restrained tint of the theme's ink, with a higher alpha than its canvas.
     fun outline(opacity: Int, night: Boolean): Color {

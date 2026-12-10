@@ -1,13 +1,42 @@
 package calino.malinov.ski.widget
 
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.compositeOver
+import androidx.compose.ui.graphics.luminance
 import calino.malinov.ski.design.CalinoThemes
 import calino.malinov.ski.state.CalinoPreferenceStore
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class WidgetBackgroundOpacityTest {
+    @Test
+    fun `day heading backing is more opaque than the canvas only through 25 percent`() {
+        for (opacity in 0..25) {
+            assertTrue(checkNotNull(widgetDayHeadingBackingAlpha(opacity)) > opacity / 100f)
+        }
+        for (opacity in 26..100) {
+            assertNull(widgetDayHeadingBackingAlpha(opacity))
+        }
+    }
+
+    @Test
+    fun `backed date text reaches 4 point 5 to 1 contrast over wallpaper in both themes`() {
+        // A fully transparent widget exposes the backing to the widest range of wallpaper colors.
+        val alpha = checkNotNull(widgetDayHeadingBackingAlpha(0))
+        for (theme in listOf(CalinoThemes.PaperLight, CalinoThemes.PaperDark)) {
+            for (wallpaper in listOf(Color.Black, Color.White)) {
+                val fill = theme.Canvas.copy(alpha = alpha).compositeOver(wallpaper)
+                val ink = theme.Ink.luminance()
+                val background = fill.luminance()
+                val ratio = (maxOf(ink, background) + .05f) / (minOf(ink, background) + .05f)
+                assertTrue("${theme.id} over $wallpaper: $ratio", ratio >= 4.5f)
+            }
+        }
+    }
+
     @Test
     fun `outline is optional and its alpha remains slightly higher than the canvas`() {
         for (opacity in 0 until 100) {
@@ -50,13 +79,15 @@ class WidgetBackgroundOpacityTest {
             WidgetSettings.refresh(store)
             assertEquals(original, WidgetSettings.backgroundOpacity)
 
-            store.saveWidgetBackgroundOpacity(40)
+            store.saveWidgetBackgroundOpacity(25)
             WidgetSettings.refresh(store)
-            assertEquals(40, WidgetSettings.backgroundOpacity)
+            assertEquals(25, WidgetSettings.backgroundOpacity)
+            assertTrue(CalinoWidgetColors.dayHeadingBacking(WidgetSettings.backgroundOpacity) != null)
 
             store.saveWidgetBackgroundOpacity(DEFAULT_WIDGET_BACKGROUND_OPACITY)
             WidgetSettings.refresh(store)
             assertEquals(DEFAULT_WIDGET_BACKGROUND_OPACITY, WidgetSettings.backgroundOpacity)
+            assertNull(CalinoWidgetColors.dayHeadingBacking(WidgetSettings.backgroundOpacity))
         } finally {
             store.saveWidgetBackgroundOpacity(original)
             WidgetSettings.refresh(store)
