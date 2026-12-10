@@ -431,6 +431,11 @@ Letzte erfolgreiche Synchronisierung: %2$s</string>
     <string name="set_releases_detail">Versionshinweise und Downloads auf GitHub</string>
     <string name="set_search_terms_releases">Releases GitHub Download Update Änderungen</string>
     <string name="set_widgets">Widgets</string>
+    <string name="set_widget_outline">Rahmen für Agenda-Widgets</string>
+    <string name="set_widget_outline_description">Zeigt einen dezenten Rahmen um beide Agenda-Varianten.</string>
+    <string name="set_widget_background_opacity">Hintergrunddeckkraft der Agenda-Widgets</string>
+    <string name="set_widget_background_opacity_description">Lässt das Hintergrundbild bei beiden Agenda-Varianten stärker durchscheinen. Text und Karten werden nicht transparenter.</string>
+    <string name="set_widget_background_opacity_percent">%1$d %%</string>
     <string name="set_widget_look_ahead">Widget-Vorschau</string>
     <string name="set_widget_look_ahead_description">Wie weit die Widgets auf dem Startbildschirm Termine und Aufgaben vorausschauen. Sie lassen sich scrollen, ein kleines Widget zeigt also dieselbe Agenda.</string>
     <string name="set_widget_today">Heute</string>

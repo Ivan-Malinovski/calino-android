@@ -7,6 +7,8 @@ import calino.malinov.ski.state.CalinoPreferenceStore
 import calino.malinov.ski.util.WidgetEarlierToday
 import calino.malinov.ski.util.WidgetLookAhead
 
+internal const val DEFAULT_WIDGET_BACKGROUND_OPACITY = 100
+
 /**
  * The widget settings, as observable state.
  *
@@ -29,11 +31,21 @@ internal object WidgetSettings {
     var earlierToday: WidgetEarlierToday by mutableStateOf(WidgetEarlierToday.Default)
         private set
 
+    var backgroundOpacity: Int by mutableStateOf(DEFAULT_WIDGET_BACKGROUND_OPACITY)
+        private set
+
+    var showOutline: Boolean by mutableStateOf(false)
+        private set
+
     /** Re-read the store. Equal values are not written, so an update that changed nothing recomposes nothing. */
     fun refresh(store: CalinoPreferenceStore) {
         val look = store.loadWidgetLookAhead()
         if (look != lookAhead) lookAhead = look
         val earlier = store.loadWidgetEarlierToday()
         if (earlier != earlierToday) earlierToday = earlier
+        val opacity = store.loadWidgetBackgroundOpacity()
+        if (opacity != backgroundOpacity) backgroundOpacity = opacity
+        val outline = store.loadWidgetOutline()
+        if (outline != showOutline) showOutline = outline
     }
 }

@@ -7,6 +7,20 @@ import androidx.glance.unit.ColorProvider
 import calino.malinov.ski.design.CalinoPalette
 import calino.malinov.ski.design.CalinoThemes
 
+internal fun widgetCanvasColor(canvas: Color, opacity: Int): Color =
+    canvas.copy(alpha = canvas.alpha * (opacity.coerceIn(0, 100) / 100f))
+
+internal fun widgetOutlineAlpha(opacity: Int): Float =
+    .18f + .82f * (opacity.coerceIn(0, 100) / 100f)
+
+internal fun widgetDayHeadingBackingAlpha(opacity: Int): Float? =
+    if (opacity <= 25) .70f else null
+
+private const val PillInkPercent = .08f
+
+internal fun widgetPillFill(theme: CalinoPalette, alpha: Float): Color =
+    theme.Ink.copy(alpha = PillInkPercent).compositeOver(theme.Canvas).copy(alpha = alpha)
+
 /**
  * The widget's colours.
  *
@@ -38,11 +52,26 @@ internal object CalinoWidgetColors {
 
     private fun pair(day: Color, night: Color): ColorProvider = dayNightColor(day, night)
 
-    val canvas = pair(light.Canvas, dark.Canvas)
+    /** Tint only the canvas; text, markers, and cards keep their original contrast. */
+    fun canvas(opacity: Int): ColorProvider =
+        pair(widgetCanvasColor(light.Canvas, opacity), widgetCanvasColor(dark.Canvas, opacity))
     val ink = pair(light.Ink, dark.Ink)
     val ink2 = pair(light.Ink2, dark.Ink2)
     val ink3 = pair(light.Ink3, dark.Ink3)
     val accent = pair(light.Accent, dark.Accent)
+
+    fun dayHeadingBacking(opacity: Int): ColorProvider? {
+        val alpha = widgetDayHeadingBackingAlpha(opacity) ?: return null
+        return pair(widgetPillFill(light, alpha), widgetPillFill(dark, alpha))
+    }
+
+    // A restrained tint of the theme's ink, with a higher alpha than its canvas.
+    fun outline(opacity: Int, night: Boolean): Color {
+        val theme = if (night) dark else light
+        val inkAlpha = if (night) .20f else .14f
+        return theme.Ink.copy(alpha = inkAlpha).compositeOver(theme.Canvas)
+            .copy(alpha = widgetOutlineAlpha(opacity))
+    }
 
     /**
      * The floating header and footer pills' fill.
@@ -55,8 +84,8 @@ internal object CalinoWidgetColors {
      * over a passing title.
      */
     val pill = pair(
-        light.Ink.copy(alpha = PillInkPercent).compositeOver(light.Canvas).copy(alpha = PillAlpha),
-        dark.Ink.copy(alpha = PillInkPercent).compositeOver(dark.Canvas).copy(alpha = PillAlpha),
+        widgetPillFill(light, PillAlpha),
+        widgetPillFill(dark, PillAlpha),
     )
 
     /**
@@ -96,8 +125,6 @@ internal object CalinoWidgetColors {
         light.tint(Color(value), CardTintPercent),
         dark.tint(Color(value), CardTintPercent),
     )
-
-    private const val PillInkPercent = .08f
 
     /** How much of the pill's fill is opaque; the rest lets rows show through. */
     private const val PillAlpha = .78f

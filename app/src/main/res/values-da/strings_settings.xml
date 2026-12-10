@@ -431,6 +431,11 @@ Seneste vellykkede synkronisering: %2$s</string>
     <string name="set_releases_detail">Udgivelsesnoter og downloads på GitHub</string>
     <string name="set_search_terms_releases">udgivelser github download opdatering</string>
     <string name="set_widgets">Widgets</string>
+    <string name="set_widget_outline">Kant på agendawidgets</string>
+    <string name="set_widget_outline_description">Vis en diskret kant omkring begge agendavisninger.</string>
+    <string name="set_widget_background_opacity">Baggrundens uigennemsigtighed i agendawidgets</string>
+    <string name="set_widget_background_opacity_description">Lad mere af baggrunden skinne igennem i begge agendavisninger. Tekst og kort bliver ikke mere gennemsigtige.</string>
+    <string name="set_widget_background_opacity_percent">%1$d %%</string>
     <string name="set_widget_look_ahead">Widgettens rækkevidde</string>
     <string name="set_widget_look_ahead_description">Hvor langt frem widgets på startskærmen viser aftaler og opgaver. De kan scrolles, så en lille widget viser den samme dagsorden.</string>
     <string name="set_widget_today">I dag</string>

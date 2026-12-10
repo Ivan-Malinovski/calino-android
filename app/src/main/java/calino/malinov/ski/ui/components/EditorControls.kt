@@ -441,21 +441,41 @@ fun CalinoProgressSlider(
     onPercentChange: (Int) -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    CalinoPercentSlider(
+        percent = percent,
+        description = stringResource(R.string.cal_task_progress, percent),
+        onPercentChange = onPercentChange,
+        modifier = modifier,
+    )
+}
+
+// Material's fractional tick calculation can produce 29.999998 or 59.999996.
+internal fun snapSliderPercent(value: Float): Int =
+    (kotlin.math.round(value / 10f).toInt() * 10).coerceIn(0, 100)
+
+@Composable
+internal fun CalinoPercentSlider(
+    percent: Int,
+    description: String,
+    onPercentChange: (Int) -> Unit,
+    modifier: Modifier = Modifier,
+    onPercentChangeFinished: (() -> Unit)? = null,
+) {
     val haptics = LocalHapticFeedback.current
-    val progressDescription = stringResource(R.string.cal_task_progress, percent)
     Slider(
         value = percent.toFloat(),
         onValueChange = {
-            val next = it.toInt()
+            val next = snapSliderPercent(it)
             if (next != percent) {
                 haptics.performHapticFeedback(HapticFeedbackType.SegmentFrequentTick)
                 onPercentChange(next)
             }
         },
+        onValueChangeFinished = onPercentChangeFinished,
         valueRange = 0f..100f,
         steps = 9,
         modifier = modifier
             .heightIn(min = 44.dp)
-            .semantics { contentDescription = progressDescription },
+            .semantics { contentDescription = description },
     )
 }

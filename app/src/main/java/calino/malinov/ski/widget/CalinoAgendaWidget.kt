@@ -1,6 +1,8 @@
 package calino.malinov.ski.widget
 
 import calino.malinov.ski.R
+import android.content.res.ColorStateList
+import android.widget.RemoteViews
 import android.content.Context
 import android.os.Bundle
 import android.content.Intent
@@ -13,6 +15,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -20,6 +23,7 @@ import androidx.glance.GlanceId
 import androidx.glance.GlanceModifier
 import androidx.glance.LocalSize
 import androidx.glance.action.clickable
+import androidx.glance.appwidget.AndroidRemoteViews
 import androidx.glance.appwidget.GlanceAppWidget
 import androidx.glance.appwidget.LocalAppWidgetOptions
 import androidx.glance.appwidget.SizeMode
@@ -42,6 +46,7 @@ import androidx.glance.layout.width
 import androidx.glance.text.FontWeight
 import androidx.glance.text.Text
 import androidx.glance.text.TextStyle
+import androidx.glance.unit.ColorProvider
 import calino.malinov.ski.MainActivity
 import calino.malinov.ski.data.CalinoContainer
 import calino.malinov.ski.data.repository.CalinoSnapshot
@@ -86,6 +91,8 @@ abstract class CalinoAgendaWidget internal constructor(
         container.awaitImportedCalendars()
 
         val preferences = container.preferenceStore
+        // A newly placed widget can start without going through CalinoWidgets.update.
+        WidgetSettings.refresh(preferences)
         val deviceDefaults = CalinoDeviceDefaults.from(context)
         val options = WidgetAgendaOptions(
             hideCompletedTasks = preferences.loadHideCompletedTasks(),
@@ -178,17 +185,22 @@ abstract class CalinoAgendaWidget internal constructor(
             WidgetAgendaBuilder.build(it, today, shaped, now = LocalTime.now())
         }
 
+        val isAgenda = content == WidgetContent.Agenda
+        val opacity = if (isAgenda) WidgetSettings.backgroundOpacity else DEFAULT_WIDGET_BACKGROUND_OPACITY
+        val outline = if (isAgenda && WidgetSettings.showOutline) WidgetOutlineShape.forScale(LocalWidgetScale.current) else null
+
         Box(
             modifier = GlanceModifier
                 .fillMaxSize()
-                .background(CalinoWidgetColors.canvas)
-                .cornerRadius(20.wdp)
+                .background(CalinoWidgetColors.canvas(opacity))
+                .cornerRadius(outline?.radius?.dp ?: 20.wdp)
                 .clickable(openAgenda(today)),
         ) {
+            if (outline != null) WidgetOutline(outline, opacity)
             when {
                 agenda == null -> Notice(context.getString(R.string.sys_widget_connect), context.getString(R.string.sys_widget_setup))
                 agenda.empty -> Notice(emptyText, null)
-                else -> Agenda(agenda, today, size, shaped.timeFormat)
+                else -> Agenda(agenda, today, size, shaped.timeFormat, opacity)
             }
             // Over the list, not above it: the rows scroll under the pills, so
             // the widget's whole height is agenda and the chrome costs a
@@ -202,6 +214,19 @@ abstract class CalinoAgendaWidget internal constructor(
                 }
             }
         }
+    }
+
+    @Composable
+    private fun WidgetOutline(shape: WidgetOutlineShape, opacity: Int) {
+        val context = androidx.glance.LocalContext.current
+        fun tint(night: Boolean) = ColorStateList.valueOf(CalinoWidgetColors.outline(opacity, night).toArgb())
+        val views = RemoteViews(context.packageName, R.layout.calino_widget_outline).apply {
+            setInt(R.id.calino_widget_outline, "setBackgroundResource", shape.drawable)
+            // Let the launcher choose the theme even if the app has not redrawn the widget.
+            setColorStateList(R.id.calino_widget_outline, "setBackgroundTintList", tint(false), tint(true))
+        }
+        // This is a stroke-only drawable; no second background dims the wallpaper.
+        AndroidRemoteViews(views, modifier = GlanceModifier.fillMaxSize())
     }
 
     @Composable
@@ -302,7 +327,9 @@ abstract class CalinoAgendaWidget internal constructor(
         today: LocalDate,
         size: DpSize,
         timeFormat: CalinoTimeFormat,
+        opacity: Int,
     ) {
+        val dayHeadingBacking = CalinoWidgetColors.dayHeadingBacking(opacity)
         // Flattened before the list so a day heading and its rows scroll as one
         // stream; LazyColumn has no section concept to lean on.
         val entries = buildList {
@@ -338,9 +365,20 @@ abstract class CalinoAgendaWidget internal constructor(
                     // Room for a pill to sit over: the first and last rows have to
                     // be able to scroll clear of the chrome.
                     is WidgetEntry.Gap -> Spacer(GlanceModifier.fillMaxWidth().height(ListGap))
-                    is WidgetEntry.Heading -> DayHeading(entry.date)
+                    is WidgetEntry.Heading -> DayHeading(
+                        label = entry.date.format(calino.malinov.ski.util.localizedDisplayFormatter("EEE, MMM d", androidx.glance.LocalContext.current.resources.configuration.locales[0])),
+                        modifier = GlanceModifier
+                            .fillMaxWidth()
+                            .padding(top = 8.wdp, bottom = 2.wdp)
+                            .clickable(openAgenda(entry.date)),
+                        backing = dayHeadingBacking,
+                    )
                     is WidgetEntry.Overdue -> SectionHeading(androidx.glance.LocalContext.current.getString(R.string.sys_overdue))
-                    is WidgetEntry.Today -> SectionHeading(androidx.glance.LocalContext.current.getString(R.string.sys_today))
+                    is WidgetEntry.Today -> DayHeading(
+                        label = androidx.glance.LocalContext.current.getString(R.string.sys_today),
+                        modifier = GlanceModifier.fillMaxWidth().padding(bottom = 2.wdp),
+                        backing = dayHeadingBacking,
+                    )
                     is WidgetEntry.Empty -> Text(
                         text = emptyText,
                         modifier = GlanceModifier.padding(vertical = 4.wdp),
@@ -385,19 +423,30 @@ abstract class CalinoAgendaWidget internal constructor(
     }
 
     @Composable
-    private fun DayHeading(date: LocalDate) {
-        Text(
-            text = date.format(calino.malinov.ski.util.localizedDisplayFormatter("EEE, MMM d", androidx.glance.LocalContext.current.resources.configuration.locales[0])),
-            modifier = GlanceModifier
-                .fillMaxWidth()
-                .padding(top = 8.wdp, bottom = 2.wdp)
-                .clickable(openAgenda(date)),
-            style = TextStyle(
-                color = CalinoWidgetColors.ink3,
-                fontSize = 11.widgetSp,
-                fontWeight = FontWeight.Medium,
-            ),
+    private fun DayHeading(
+        label: String,
+        modifier: GlanceModifier,
+        backing: ColorProvider?,
+    ) {
+        val textStyle = TextStyle(
+            color = if (backing == null) CalinoWidgetColors.ink3 else CalinoWidgetColors.ink,
+            fontSize = 11.widgetSp,
+            fontWeight = if (backing == null) FontWeight.Medium else FontWeight.Normal,
         )
+        if (backing == null) {
+            Text(text = label, modifier = modifier, style = textStyle)
+        } else {
+            Box(modifier = modifier) {
+                Text(
+                    text = label,
+                    modifier = GlanceModifier
+                        .background(backing)
+                        .cornerRadius(PillHeight / 2)
+                        .padding(horizontal = 6.wdp, vertical = 1.wdp),
+                    style = textStyle,
+                )
+            }
+        }
     }
 
     private fun openAgenda(date: LocalDate) =
