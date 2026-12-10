@@ -86,6 +86,8 @@ abstract class CalinoAgendaWidget internal constructor(
         container.awaitImportedCalendars()
 
         val preferences = container.preferenceStore
+        // A newly placed widget can start without going through CalinoWidgets.update.
+        WidgetSettings.refresh(preferences)
         val deviceDefaults = CalinoDeviceDefaults.from(context)
         val options = WidgetAgendaOptions(
             hideCompletedTasks = preferences.loadHideCompletedTasks(),
@@ -181,7 +183,12 @@ abstract class CalinoAgendaWidget internal constructor(
         Box(
             modifier = GlanceModifier
                 .fillMaxSize()
-                .background(CalinoWidgetColors.canvas)
+                .background(
+                    CalinoWidgetColors.canvas(
+                        if (content == WidgetContent.Agenda) WidgetSettings.backgroundOpacity
+                        else DEFAULT_WIDGET_BACKGROUND_OPACITY,
+                    ),
+                )
                 .cornerRadius(20.wdp)
                 .clickable(openAgenda(today)),
         ) {

@@ -50,7 +50,7 @@ write failures in the pill lane and Settings → Calendars & sync).
 
 ## Native extras the web cannot have
 
-- Home-screen widgets (`widget/`): scrolling agenda, size-aware, themed.
+- Home-screen widgets (`widget/`): scrolling agenda, size-aware, themed. Both agenda styles can use a translucent background without fading text or cards.
 - Wear OS companion (`wear/`): the phone stays authoritative; local Data Layer only.
 - Android Calendar Provider: outbound projection (`platform/CalendarProjection*`)
   and device-calendar import/write-back (`docs/calendar-provider.md`).

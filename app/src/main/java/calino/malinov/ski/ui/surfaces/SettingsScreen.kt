@@ -108,6 +108,7 @@ import calino.malinov.ski.data.model.DefaultCategoryStyleRules
 import calino.malinov.ski.data.model.categoryNames
 import calino.malinov.ski.data.model.resolveCategoryAppearance
 import calino.malinov.ski.ui.components.CalinoColorSwatchRow
+import calino.malinov.ski.ui.components.CalinoPercentSlider
 import calino.malinov.ski.ui.components.CategoryStyledText
 import calino.malinov.ski.ui.components.EditorLabel
 import calino.malinov.ski.ui.components.cardFill
@@ -214,6 +215,7 @@ private val SettingsSearchEntries = listOf(
     SettingsSearchEntry(R.string.set_sometime_this_week, SettingsSection.Display, R.string.set_display, "week tasks range badge sheet shelf", R.string.set_search_terms_sometime_this_week),
     SettingsSearchEntry(R.string.set_hide_completed_tasks, SettingsSection.EventsTasks, R.string.set_tasks_in_calendar, "Hide completed tasks"),
     SettingsSearchEntry(R.string.set_widget_look_ahead, SettingsSection.EventsTasks, R.string.set_widgets, "home screen widget agenda days ahead scroll"),
+    SettingsSearchEntry(R.string.set_widget_background_opacity, SettingsSection.EventsTasks, R.string.set_widgets, "agenda widget transparency wallpaper alpha"),
     SettingsSearchEntry(R.string.set_widget_earlier_today, SettingsSection.EventsTasks, R.string.set_widgets, "home screen widget finished past events dim hide"),
     SettingsSearchEntry(R.string.set_default_duration, SettingsSection.EventsTasks, R.string.set_new_event_defaults, "Default duration"),
     SettingsSearchEntry(R.string.set_show_end_times, SettingsSection.EventsTasks, R.string.set_display, "Show end times"),
@@ -1092,6 +1094,42 @@ private fun EventSettings() {
                 labelOf = { it.localizedLabel() },
                 onSelected = preferences.setWidgetEarlierToday,
             )
+            WidgetBackgroundOpacitySetting(
+                percent = preferences.widgetBackgroundOpacity,
+                onPercentChange = preferences.setWidgetBackgroundOpacity,
+            )
+        }
+    }
+}
+
+@Composable
+private fun WidgetBackgroundOpacitySetting(percent: Int, onPercentChange: (Int) -> Unit) {
+    val label = t(R.string.set_widget_background_opacity)
+    // Render the live percentage while dragging, but ask the launcher to redraw only on commit.
+    var preview by remember(percent) { mutableIntStateOf(percent) }
+    SettingRow(
+        label,
+        t(R.string.set_widget_background_opacity_description),
+        controlLayout = SettingRowControlLayout.AdaptiveSegmented,
+    ) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            CalinoPercentSlider(
+                percent = preview,
+                description = label,
+                onPercentChange = { preview = it },
+                modifier = Modifier.weight(1f),
+                onPercentChangeFinished = { onPercentChange(preview) },
+            )
+            Text(
+                t(R.string.set_widget_background_opacity_percent, preview),
+                style = CalinoTypography.bodySmall,
+                color = CalinoColors.Ink2,
+                textAlign = TextAlign.End,
+                modifier = Modifier.widthIn(min = 40.dp),
+            )
         }
     }
 }
@@ -1839,7 +1877,7 @@ private fun SettingRow(
             // a switch that could not move.
             .semantics { if (!enabled) disabled() },
     ) {
-        // Only a segmented control takes a line of its own; it needs the full
+        // A slider or segmented control gets a line of its own; it needs the full
         // width to stay legible. Switches, value pills and tags stay inline on
         // the right, where the label's weight keeps them from starving it.
         val stacked = controlLayout == SettingRowControlLayout.AdaptiveSegmented ||
