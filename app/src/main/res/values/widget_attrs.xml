@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- One UI Home reads these package-local provider attributes by name. -->
+    <attr name="widgetStyle">
+        <flag name="colorful" value="1" />
+    </attr>
+    <attr name="widgetSize">
+        <flag name="tiny" value="1" />
+        <flag name="small" value="2" />
+        <flag name="wideSmall" value="4" />
+        <flag name="medium" value="8" />
+        <flag name="large" value="16" />
+        <flag name="extraLarge" value="32" />
+        <flag name="extraLargeLong" value="64" />
+    </attr>
+</resources>

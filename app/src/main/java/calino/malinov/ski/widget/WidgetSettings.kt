@@ -34,6 +34,9 @@ internal object WidgetSettings {
     var backgroundOpacity: Int by mutableStateOf(DEFAULT_WIDGET_BACKGROUND_OPACITY)
         private set
 
+    var wallpaperBlurEnabled: Boolean by mutableStateOf(false)
+        private set
+
     var showOutline: Boolean by mutableStateOf(false)
         private set
 
@@ -45,6 +48,8 @@ internal object WidgetSettings {
         if (earlier != earlierToday) earlierToday = earlier
         val opacity = store.loadWidgetBackgroundOpacity()
         if (opacity != backgroundOpacity) backgroundOpacity = opacity
+        val blurEnabled = store.loadWidgetWallpaperBlur()
+        if (blurEnabled != wallpaperBlurEnabled) wallpaperBlurEnabled = blurEnabled
         val outline = store.loadWidgetOutline()
         if (outline != showOutline) showOutline = outline
     }
