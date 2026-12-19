@@ -14,6 +14,7 @@ import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.Crossfade
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
@@ -87,6 +88,7 @@ import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.isSpecified
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.layer.drawLayer
 import androidx.compose.ui.graphics.rememberGraphicsLayer
@@ -143,6 +145,7 @@ import calino.malinov.ski.util.startOfWeek
 import calino.malinov.ski.util.resolveAllDaySpans
 import java.time.LocalDate
 import java.time.LocalDateTime
+import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.time.format.TextStyle
 import java.util.Locale
@@ -333,6 +336,7 @@ fun RangeScreen(
             RangePagerSurface(
                 pager = pager,
                 activeMode = activeMode,
+                liveFirstDay = liveFirstDay,
                 popoverOpen = popoverOpen,
                 onPopoverOpenChange = ::changePopoverVisibility,
                 base = base,
@@ -448,6 +452,7 @@ private fun RangeLabelPart(page: Int, text: String, slide: Int, style: androidx.
 private fun RangePagerSurface(
     pager: androidx.compose.foundation.pager.PagerState,
     activeMode: CalinoRangeMode,
+    liveFirstDay: LocalDate,
     popoverOpen: Boolean,
     onPopoverOpenChange: (Boolean) -> Unit,
     base: LocalDate,
@@ -814,12 +819,15 @@ private fun RangePagerSurface(
             // under the date bar's frosted scrim and its divider line.
             Box(Modifier.width(CalinoSpacing.RailGutter).fillMaxHeight()) {
                 RangeHourGutter(
+                    liveFirstDay,
                     timelineScale,
                     Modifier
                         .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
                         .drawWithContent {
                             gutterLayer.record { this@drawWithContent.drawContent() }
-                            drawLayer(gutterLayer)
+                            // The header draws a blurred copy. Keep the sharp
+                            // hour labels from showing through beneath it.
+                            clipRect(top = stripHeight.toPx()) { drawLayer(gutterLayer) }
                         }
                         .verticalScroll(timelineScroll)
                         .padding(top = stripHeight, bottom = bottomReserve),
@@ -1128,7 +1136,7 @@ private fun RangePage(
                 .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
                 .drawWithContent {
                     railLayer.record { this@drawWithContent.drawContent() }
-                    drawLayer(railLayer)
+                    clipRect(top = stripHeight.toPx()) { drawLayer(railLayer) }
                 }
                 .rangePinch(
                     onVerticalZoom = { zoom ->
@@ -1667,16 +1675,13 @@ private fun Modifier.rangePinch(
 }
 
 @Composable
-private fun RangeHourGutter(timelineScale: Float, modifier: Modifier = Modifier) {
+private fun RangeHourGutter(firstDay: LocalDate, timelineScale: Float, modifier: Modifier = Modifier) {
     val timeFormat = LocalTimeFormat
     val locale = LocalCalinoLocale
-    val secondary = calino.malinov.ski.state.LocalCalinoPreferences.current.secondaryZoneId
-        ?.let { runCatching { java.time.ZoneId.of(it) }.getOrNull() }
-        ?.takeIf { 62 * timelineScale >= 30f }
-    val device = androidx.compose.runtime.remember { java.time.ZoneId.systemDefault() }
-    // One label per hour serves the whole range; the offset between two zones
-    // only moves on a DST night, and today's is the one most likely in view.
-    val today = androidx.compose.runtime.remember { java.time.LocalDate.now() }
+    val secondaryId = LocalCalinoPreferences.current.secondaryZoneId
+    val secondary = remember(secondaryId) {
+        secondaryId?.let { runCatching { ZoneId.of(it) }.getOrNull() }
+    }?.takeIf { 62 * timelineScale >= 30f }
     Box(modifier.width(CalinoSpacing.RailGutter).height((62 * timelineScale * 24).dp)) {
         (0..23).forEach { hour ->
             Text(
@@ -1686,14 +1691,34 @@ private fun RangeHourGutter(timelineScale: Float, modifier: Modifier = Modifier)
                 color = CalinoColors.Ink3,
                 maxLines = 1,
             )
-            if (secondary != null) {
-                Text(
-                    calino.malinov.ski.util.CalinoZones.secondaryHour(today, hour, device, secondary, timeFormat, locale),
-                    Modifier.padding(start = 8.dp, top = (hour * 62 * timelineScale + 12).dp),
-                    fontSize = 9.sp,
-                    color = CalinoColors.Ink3.copy(alpha = .6f),
-                    maxLines = 1,
-                )
+        }
+        if (secondary != null) {
+            // The one shared rail follows the heading's first day, including
+            // swipe previews and ranges spanning an offset change. Convert each
+            // hour separately in case the change occurs on that first day.
+            val device = ZoneId.systemDefault()
+            val labels = remember(firstDay, device, secondary, timeFormat, locale) {
+                List(24) { hour ->
+                    calino.malinov.ski.util.CalinoZones.secondaryHour(firstDay, hour, device, secondary, timeFormat, locale)
+                }
+            }
+            Crossfade(
+                targetState = labels,
+                animationSpec = tween(CalinoMotion.SurfaceFadeMillis),
+                label = "secondary hour labels",
+            ) { hours ->
+                Box {
+                    hours.forEachIndexed { hour, label ->
+                        Text(
+                            label,
+                            Modifier.padding(start = 8.dp, top = (hour * 62 * timelineScale + 12).dp)
+                                .testTag("range-secondary-hour-$hour"),
+                            fontSize = 9.sp,
+                            color = CalinoColors.Ink3,
+                            maxLines = 1,
+                        )
+                    }
+                }
             }
         }
     }

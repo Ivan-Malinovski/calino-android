@@ -16,17 +16,29 @@ class CalendarEdgeTransitionTest {
         assertEquals(3f, calendarZoomAfterDrag(2f, 500f), .0001f)
     }
 
-    @Test fun oneDragNeverCrossesMoreThanOneView() {
-        // From the month a long pull stops at the day surface or the compact week,
-        // instead of running on into the Year or Agenda edge.
-        assertEquals(2f, calendarZoomWithinOneStep(calendarZoomAfterDrag(1f, 900f), anchorLevel = 1), .0001f)
-        assertEquals(0f, calendarZoomWithinOneStep(calendarZoomAfterDrag(1f, -900f), anchorLevel = 1), .0001f)
-        // From the compact week a long pull down stops at the month.
-        assertEquals(1f, calendarZoomWithinOneStep(calendarZoomAfterDrag(0f, 900f), anchorLevel = 0), .0001f)
-        assertEquals(1f, calendarZoomWithinOneStep(calendarZoomAfterDrag(2f, -900f), anchorLevel = 2), .0001f)
-        // The outward edge past each endpoint stays reachable from that endpoint.
-        assertEquals(-1f, calendarZoomWithinOneStep(calendarZoomAfterDrag(0f, -500f), anchorLevel = 0), .0001f)
-        assertEquals(3f, calendarZoomWithinOneStep(calendarZoomAfterDrag(2f, 500f), anchorLevel = 2), .0001f)
+    @Test fun splitPullSpendsOnlyTheRemainingDistanceOnYear() {
+        fun drag(zoom: Float, delta: Float) = calendarZoomForDrag(zoom, delta, anchorLevel = 1, edgeSwipes = true)
+        val month = drag(1f, 280f)
+        assertEquals(2f, month, .0001f)
+        val preview = drag(month, 110f)
+        assertEquals(2.5f, preview, .0001f)
+        assertEquals(preview, drag(1f, 390f), .0001f)
+        assertFalse(commitCalendarEdge(drag(1f, 350f) - 2f, 0f))
+        assertTrue(commitCalendarEdge(preview - 2f, 0f))
+        assertEquals(1f, drag(preview, -390f), .0001f)
+    }
+
+    @Test fun otherDragsKeepTheirOneStepLimitsAndTheEdgeSetting() {
+        fun drag(level: Int, delta: Float, enabled: Boolean = true) =
+            calendarZoomForDrag(level.toFloat(), delta, level, enabled)
+        assertEquals(0f, drag(1, -900f), .0001f)
+        assertEquals(1f, drag(0, 900f), .0001f)
+        assertEquals(1f, drag(2, -900f), .0001f)
+        assertEquals(-1f, drag(0, -500f), .0001f)
+        assertEquals(3f, drag(2, 500f), .0001f)
+        assertEquals(2f, drag(1, 900f, enabled = false), .0001f)
+        assertEquals(2f, drag(2, 900f, enabled = false), .0001f)
+        assertEquals(0f, drag(0, -900f, enabled = false), .0001f)
     }
 
     @Test fun slowReleaseNeedsIntentionalTravel() {

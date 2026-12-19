@@ -30,14 +30,23 @@ internal fun calendarZoomAfterDrag(zoom: Float, deltaDp: Float): Float {
 }
 
 /**
- * One drag moves at most one view, however far it travels: the live zoom may
- * not leave the stops next to the level the drag started on. The endpoints
- * keep their outward edge (Agenda below the compact week, Year past the day
- * surface), which is the one step beyond them. Clamping each sample, rather
- * than the stored total, keeps a reversal following the finger at once.
+ * A pull from split can continue past the full month into Year. Keep the
+ * other one-step limits: week cannot skip split, and only a pull starting
+ * at week can open Agenda. Clamp every sample so reversals apply at once.
  */
-internal fun calendarZoomWithinOneStep(zoom: Float, anchorLevel: Int): Float =
-    zoom.coerceIn((anchorLevel - 1).toFloat(), (anchorLevel + 1).toFloat())
+internal fun calendarZoomForDrag(zoom: Float, deltaDp: Float, anchorLevel: Int, edgeSwipes: Boolean): Float {
+    val minimum = when (anchorLevel) {
+        0 -> if (edgeSwipes) -1f else 0f
+        1 -> 0f
+        else -> 1f
+    }
+    val maximum = when {
+        anchorLevel == 0 -> 1f
+        edgeSwipes -> 3f
+        else -> 2f
+    }
+    return calendarZoomAfterDrag(zoom, deltaDp).coerceIn(minimum, maximum)
+}
 
 internal fun commitCalendarEdge(progress: Float, outwardVelocity: Float): Boolean = when {
     outwardVelocity <= -650f -> false

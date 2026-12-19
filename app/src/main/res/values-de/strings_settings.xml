@@ -114,7 +114,7 @@
     <string name="set_12h">12 Std.</string>
     <string name="set_24h">24 Std.</string>
     <string name="set_second_time_zone">Zweite Zeitzone</string>
-    <string name="set_hour_labels_also_show_1_s">Uhrzeitbeschriftungen zeigen auch %1$s</string>
+    <string name="set_hour_labels_also_show_1_s">Die Stundenleiste zeigt auch %1$s. Im Zeitraum zählt der erste angezeigte Tag.</string>
     <string name="set_label_the_day_and_week_hours_in_another_zone_too">Stunden für Tag und Woche zusätzlich in einer anderen Zeitzone anzeigen</string>
     <string name="set_notifications_are_off">Benachrichtigungen sind deaktiviert</string>
     <string name="set_calino_cannot_deliver_a_reminder_until_android_allows_it">Calino kann erst Erinnerungen anzeigen, wenn Android dies erlaubt</string>

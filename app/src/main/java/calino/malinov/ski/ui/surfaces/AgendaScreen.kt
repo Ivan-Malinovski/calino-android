@@ -452,10 +452,10 @@ private fun AgendaMonthPage(
     var positionedRequestId by remember(month) { mutableIntStateOf(Int.MIN_VALUE) }
     val requestId = startRequest?.id ?: 0
     val initialPositioningComplete = positionedRequestId == requestId && todayJump == null
-    var edgeFocus by remember(month, requestId) { mutableStateOf<LocalDate?>(null) }
+    var pinnedDay by remember(month, requestId) { mutableStateOf<LocalDate?>(null) }
     val focusedDay by remember(listState, days, requestId) {
         derivedStateOf {
-            edgeFocus?.let { return@derivedStateOf it }
+            pinnedDay?.let { return@derivedStateOf it }
             val layout = listState.layoutInfo
             val visible = layout.visibleItemsInfo
             if (visible.isEmpty()) return@derivedStateOf null
@@ -509,9 +509,7 @@ private fun AgendaMonthPage(
                 val index = todayJump.dayOfMonth - 1
                 if (reportsFocusedDate) listState.animateScrollToItem(index, -offset)
                 else listState.scrollToItem(index, -offset)
-                // Near either end the list can run out of room. Keep today's
-                // add target until the reader scrolls again.
-                if (!listState.canScrollForward || !listState.canScrollBackward) edgeFocus = todayJump
+                pinnedDay = todayJump
             } finally {
                 positionedRequestId = requestId
                 onTodayPositioned()
@@ -521,17 +519,23 @@ private fun AgendaMonthPage(
         if (positionedRequestId == requestId) return@LaunchedEffect
         val requestedDay = startRequest?.date?.takeIf { YearMonth.from(it) == month }
         val start = requestedDay ?: selected.takeIf { YearMonth.from(it) == month }
-        if (start != null && (requestedDay != null || start.dayOfMonth > 1)) {
+        if (start != null) {
             listState.scrollToItem(start.dayOfMonth - 1)
+            // A quiet day can end above the reading line. Keep the requested
+            // day for Add and the swipe preview until the list actually moves.
+            pinnedDay = start
         }
         positionedRequestId = requestId
     }
 
-    LaunchedEffect(edgeFocus) {
-        if (edgeFocus != null) {
-            snapshotFlow { listState.isScrollInProgress }.first { it }
-            edgeFocus = null
-        }
+    LaunchedEffect(pinnedDay, initialPositioningComplete) {
+        if (pinnedDay == null || !initialPositioningComplete) return@LaunchedEffect
+        val index = listState.firstVisibleItemIndex
+        val offset = listState.firstVisibleItemScrollOffset
+        snapshotFlow {
+            listState.firstVisibleItemIndex != index || listState.firstVisibleItemScrollOffset != offset
+        }.first { it }
+        pinnedDay = null
     }
 
     LazyColumn(

@@ -4,6 +4,7 @@ import android.content.Context
 import android.os.ParcelFileDescriptor
 import androidx.compose.ui.test.*
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.unit.dp
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.platform.app.InstrumentationRegistry
 import calino.malinov.ski.data.CalinoContainer
@@ -37,11 +38,11 @@ class RangeTaskOverflowTest : CalinoUiTest() {
             visible("Mark Plan weekend trip open").assertCountEquals(0)
             visible("Packing day", substring = true).assertCountEquals(0)
             capture("range-overflow-$count-days")
-            overflow().performClick()
+            overflow().assertHeightIsAtLeast(44.dp).performClick()
             visible("Mark Plan weekend trip open").assertCountEquals(1)
             visible("Packing day", substring = true).assertCountEquals(1)
             capture("range-overflow-expanded-$count-days")
-            visible("Show fewer all-day items")[0].performClick()
+            visible("Show fewer all-day items")[0].assertHeightIsAtLeast(44.dp).performClick()
         }
         compose.selectRangeDays(3)
         compose.waitForIdle()

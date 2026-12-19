@@ -22,6 +22,7 @@ import calino.malinov.ski.ui.components.AgendaRow
 import calino.malinov.ski.ui.surfaces.AgendaDayBlock
 import calino.malinov.ski.ui.surfaces.AgendaScreen
 import calino.malinov.ski.util.CalinoDefaultView
+import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.RuleChain
@@ -49,6 +50,34 @@ class AgendaPolishTest : CalinoUiTest(CalinoDefaultView.Agenda) {
         compose.onNode(todayHeader).assertIsDisplayed()
         compose.onNodeWithContentDescription("Add on Mon, 18 May. Swipe up for views").assertIsDisplayed()
         compose.onNodeWithContentDescription("Go to today").assertDoesNotExist()
+    }
+}
+
+class EmptyAgendaTest {
+    private val compose = createAndroidComposeRule<ComponentActivity>()
+    @get:Rule val rules: RuleChain = RuleChain.outerRule(CalinoResetRule()).around(compose)
+
+    @Test fun requestedDayOwnsAddUntilTheListMoves() {
+        val today = CalinoTestActions.FixtureDate
+        var selected = today
+        compose.setContent {
+            CalinoTheme {
+                AgendaScreen(
+                    events = emptyList(),
+                    tasks = emptyList(),
+                    initialDate = today,
+                    onDateChanged = { selected = it },
+                )
+            }
+        }
+        compose.onNodeWithContentDescription("Add on May 18, 2026").assertIsDisplayed()
+        compose.onNodeWithContentDescription("Go to today").assertDoesNotExist()
+        compose.runOnIdle { assertEquals(today, selected) }
+
+        compose.onNodeWithTag("agenda-month-list").performScrollToIndex(0)
+        compose.onNodeWithContentDescription("Go to today").assertIsDisplayed().performClick()
+        compose.waitForIdle()
+        compose.runOnIdle { assertEquals(today, selected) }
     }
 }
 

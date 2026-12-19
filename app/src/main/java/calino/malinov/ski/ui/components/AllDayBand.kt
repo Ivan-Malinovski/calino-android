@@ -44,6 +44,7 @@ import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextDecoration
@@ -89,8 +90,6 @@ internal fun localizedPriorityLabel(priority: Int): String? = when (priority) {
 // roomier sizing below.
 private val NarrowLaneHeight = 20.dp
 private val WideLaneHeight = 22.dp
-private val NarrowOverflowHeight = 16.dp
-private val WideOverflowHeight = 44.dp
 private val WideChipMinWidth = 150.dp
 private val WideChipGap = 6.dp
 private val NarrowChipFontSize = 9.sp
@@ -247,7 +246,6 @@ fun AllDayBand(
                 overflowEventCount = layout.overflowEventCount,
                 overflowTaskCount = layout.overflowTaskCount,
                 gutterWidth = gutterWidth,
-                density = density,
                 onToggle = { onExpandedChange(!expanded) },
             )
         }
@@ -498,7 +496,6 @@ private fun AllDayOverflowRow(
     overflowEventCount: Int,
     overflowTaskCount: Int,
     gutterWidth: Dp,
-    density: AllDayBandDensity,
     onToggle: () -> Unit,
 ) {
     val chevronRotation by animateFloatAsState(
@@ -516,21 +513,19 @@ private fun AllDayOverflowRow(
     }.joinToString(", ")
     val label = if (expanded) labelShowLess else stringResource(R.string.cal_overflow_more, overflowTotal, summary)
     val description = if (expanded) fewerDescription else showMoreDescription
-    val rowHeight = if (density == AllDayBandDensity.Narrow) NarrowOverflowHeight else WideOverflowHeight
 
     Row(
         Modifier
             .fillMaxWidth()
             .padding(start = gutterWidth, end = CalinoSpacing.LaneEdge)
-            .heightIn(min = rowHeight, max = rowHeight)
-            .clickable { onToggle() }
+            .heightIn(min = 44.dp)
+            .clickable(role = Role.Button, onClick = onToggle)
             .semantics(mergeDescendants = true) { contentDescription = description },
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        val contentOffset = if (density == AllDayBandDensity.Narrow) (-0.5).dp else 0.dp
         Text(
             label,
-            Modifier.weight(1f).offset(y = contentOffset),
+            Modifier.weight(1f),
             fontSize = 11.sp,
             color = CalinoColors.Ink3,
         )
@@ -538,7 +533,7 @@ private fun AllDayOverflowRow(
             CalinoIcons.ChevronRight,
             contentDescription = null,
             tint = CalinoColors.Ink3,
-            modifier = Modifier.size(16.dp).offset(y = contentOffset).graphicsLayer { rotationZ = chevronRotation },
+            modifier = Modifier.size(16.dp).graphicsLayer { rotationZ = chevronRotation },
         )
     }
 }

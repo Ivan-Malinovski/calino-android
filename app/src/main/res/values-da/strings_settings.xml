@@ -114,7 +114,7 @@
     <string name="set_12h">12 t</string>
     <string name="set_24h">24 t</string>
     <string name="set_second_time_zone">Anden tidszone</string>
-    <string name="set_hour_labels_also_show_1_s">Timeetiketter viser også %1$s</string>
+    <string name="set_hour_labels_also_show_1_s">Timeetiketter viser også %1$s. I Periode bruges den første viste dag.</string>
     <string name="set_label_the_day_and_week_hours_in_another_zone_too">Vis også timeangivelser for dag og uge i en anden tidszone</string>
     <string name="set_notifications_are_off">Notifikationer er slået fra</string>
     <string name="set_calino_cannot_deliver_a_reminder_until_android_allows_it">Calino kan ikke vise påmindelser, før Android tillader det</string>

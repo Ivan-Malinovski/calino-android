@@ -731,6 +731,7 @@ fun HomeScreen(
     // frames that pager needs to publish its destination after a week settle.
     var weekAgendaHandoffDay by remember { mutableStateOf<LocalDate?>(null) }
     var zoomJob by remember { mutableStateOf<Job?>(null) }
+    var returningFromCancelledEdge by remember { mutableStateOf(false) }
     var weekRollbackJob by remember { mutableStateOf<Job?>(null) }
     val currentZoom = zoomState
     val currentSelectedEpoch = rememberUpdatedState(selectedEpoch)
@@ -850,10 +851,12 @@ fun HomeScreen(
     fun cancelMotion() {
         zoomJob?.cancel()
         zoomJob = null
+        returningFromCancelledEdge = false
     }
 
-    fun animateZoomTo(targetValue: Float) {
+    fun animateZoomTo(targetValue: Float, cancelledEdge: Boolean = false) {
         cancelMotion()
+        returningFromCancelledEdge = cancelledEdge
         val target = targetValue.coerceIn(0f, 2f)
         val start = zoomState.floatValue
         zoomJob = scope.launch {
@@ -864,11 +867,14 @@ fun HomeScreen(
             ) { value, _ -> zoomState.floatValue = value.coerceIn(0f, 2f) }
             zoomState.floatValue = target
             settledZoom = target
+            returningFromCancelledEdge = false
         }
     }
 
     LaunchedEffect(interactionEnabled) {
-        if (!interactionEnabled) {
+        // The host disables input while the Year preview retracts. A cancelled
+        // pull from split must finish restoring the grid in that same interval.
+        if (!interactionEnabled && !returningFromCancelledEdge) {
             cancelMotion()
         }
     }
@@ -1846,30 +1852,6 @@ fun HomeScreen(
                             // Compose represents ACTION_CANCEL as a consumed release.
                             // A consumed up must return, never commit a destination.
                             if (!change.pressed && change.isConsumed) break
-                            if (!change.pressed) {
-                                if (owned) {
-                                    val velocity = velocityTracker.calculateVelocity()
-                                    if (edge != null && (extendedZoom < 0f || extendedZoom > 2f)) {
-                                        // Returning from the new root must restore the
-                                        // endpoint reached by this same continuous pull.
-                                        settledZoom = zoomState.floatValue
-                                        tour.report(TourEvent.CalendarZoomed)
-                                        edgeRelease(if (edge == CalendarEdge.Year) velocity.y.toDp().value else -velocity.y.toDp().value, false)
-                                    } else {
-                                        edgeDrag(null, 0f)
-                                        val settleLevel = zoomSettleLevel(
-                                            zoom = zoomState.floatValue,
-                                            anchorLevel = anchorLevel,
-                                            // Positive y velocity means a downward pull.
-                                            zoomVelocityDpPerSecond = velocity.y.toDp().value,
-                                        )
-                                        if (settleLevel != anchorLevel) tour.report(TourEvent.CalendarZoomed)
-                                        animateZoomTo(settleLevel.toFloat())
-                                    }
-                                } else edgeDrag(null, 0f)
-                                released = true
-                                break
-                            }
                             // Ignore-consumed: once this gesture consumes a change,
                             // `positionChange` reports zero for the rest of the
                             // drag. Reading that, the zoom stopped following the
@@ -1883,7 +1865,7 @@ fun HomeScreen(
                             previousRoot = rootPosition
                             travel += rootDelta
                             var claimed = 0f
-                            if (!owned) {
+                            if (!owned && change.pressed) {
                                 // The agenda owns a drag it can still scroll on.
                                 // Only once it sits against the matching edge --
                                 // top for a downward pull, bottom for an upward one
@@ -1928,33 +1910,60 @@ fun HomeScreen(
                                     break
                                 }
                             }
-                            if (owned) {
+                            // The up event can carry the last part of the drag,
+                            // especially while the Year grid is first being laid
+                            // out. Apply it before choosing the destination.
+                            if (owned && (change.pressed || rootDelta.y != 0f)) {
                                 velocityTracker.addPosition(change.uptimeMillis, rootPosition)
-                                change.consume()
+                                if (change.pressed) change.consume()
                                 val delta = with(density) { (if (claimed != 0f) claimed else rootDelta.y).toDp().value }
-                                extendedZoom = calendarZoomWithinOneStep(calendarZoomAfterDrag(extendedZoom, delta), anchorLevel).let { next ->
-                                    // Clamp each sample when disabled, so reversing
-                                    // follows the finger without stored overscroll.
-                                    if (calendarEdgeSwipes) next else next.coerceIn(0f, 2f)
-                                }
+                                extendedZoom = calendarZoomForDrag(extendedZoom, delta, anchorLevel, calendarEdgeSwipes)
                                 zoomState.floatValue = extendedZoom.coerceIn(0f, 2f)
                                 edge = when {
                                     extendedZoom > 2f -> CalendarEdge.Year
+                                    // Start measuring Year once Month is the
+                                    // nearest stop so a cold pull has time to
+                                    // prepare its destination before the edge.
+                                    calendarEdgeSwipes && anchorLevel == 1 && extendedZoom >= 1.5f -> CalendarEdge.Year
                                     extendedZoom < 0f -> CalendarEdge.Agenda
                                     else -> null
                                 }
                                 edgeDrag(edge, when (edge) {
-                                    CalendarEdge.Year -> extendedZoom - 2f
+                                    CalendarEdge.Year -> (extendedZoom - 2f).coerceAtLeast(0f)
                                     CalendarEdge.Agenda -> -extendedZoom
                                     null -> 0f
                                 })
+                            }
+                            if (!change.pressed) {
+                                if (owned) {
+                                    val velocity = velocityTracker.calculateVelocity()
+                                    if (edge != null && (extendedZoom < 0f || extendedZoom > 2f)) {
+                                        // Returning from the new root must restore the
+                                        // endpoint reached by this same continuous pull.
+                                        settledZoom = zoomState.floatValue
+                                        tour.report(TourEvent.CalendarZoomed)
+                                        edgeRelease(if (edge == CalendarEdge.Year) velocity.y.toDp().value else -velocity.y.toDp().value, false)
+                                    } else {
+                                        edgeDrag(null, 0f)
+                                        val settleLevel = zoomSettleLevel(
+                                            zoom = zoomState.floatValue,
+                                            anchorLevel = anchorLevel,
+                                            // Positive y velocity means a downward pull.
+                                            zoomVelocityDpPerSecond = velocity.y.toDp().value,
+                                        )
+                                        if (settleLevel != anchorLevel) tour.report(TourEvent.CalendarZoomed)
+                                        animateZoomTo(settleLevel.toFloat())
+                                    }
+                                } else edgeDrag(null, 0f)
+                                released = true
+                                break
                             }
                         }
                     } finally {
                         if (!released) {
                             if (owned) {
                                 edgeRelease(0f, true)
-                                animateZoomTo(anchorLevel.toFloat())
+                                animateZoomTo(anchorLevel.toFloat(), cancelledEdge = edge != null && anchorLevel == 1)
                             } else edgeDrag(null, 0f)
                         }
                     }
@@ -7122,7 +7131,7 @@ internal fun HourRailContent(
                         calino.malinov.ski.util.CalinoZones.secondaryHour(day, hour, device, secondary, timeFormat, locale),
                         Modifier.offset(x = 8.dp, y = (hour * hourHeight.value + 5f).dp),
                         fontSize = 9.sp,
-                        color = colors.Ink3.copy(alpha = .6f),
+                        color = colors.Ink3,
                     )
                 }
             }

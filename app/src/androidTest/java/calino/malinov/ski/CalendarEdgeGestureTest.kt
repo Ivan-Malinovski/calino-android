@@ -163,14 +163,6 @@ class CalendarEdgeGestureTest : CalinoUiTest() {
         compose.assertDaySelected(CalinoTestActions.MonthPager, CalinoTestActions.FixtureDate)
     }
 
-    /**
-     * Known gap (TODO 30): a continuous pull that starts at the split level
-     * stops at the month endpoint instead of carrying on into Year. The same
-     * pull started *at* month does open Year (see the test above), so the
-     * travel is being spent reaching the month rather than continuing. Ignored
-     * rather than weakened so the gap stays visible.
-     */
-    @org.junit.Ignore("TODO 30: a pull from the split level stops at month instead of continuing into Year")
     @Test fun oneContinuousPullCanPassThroughMonthAndContinueIntoYear() {
         zoomTo(1)
         // A deliberate pull, and a wait long enough for the edge drag's own
@@ -184,6 +176,34 @@ class CalendarEdgeGestureTest : CalinoUiTest() {
         compose.waitForIdle()
         assertEquals(1, currentZoomLevel())
         compose.assertDaySelected(CalinoTestActions.MonthPager, CalinoTestActions.FixtureDate)
+    }
+
+    @Test fun shortContinuationFromSplitSettlesAtMonth() {
+        zoomTo(1)
+        pullMonth(790f, 1_200)
+        assertEquals(2, currentZoomLevel())
+        assertFalse(compose.hasDescribedNode("Previous year"))
+        compose.assertDaySelected(CalinoTestActions.MonthPager, CalinoTestActions.FixtureDate)
+    }
+
+    @Test fun cancellingOrReversingYearPreviewFromSplitRestoresSplit() {
+        zoomTo(1)
+        for (cancelled in listOf(true, false)) {
+            compose.onNodeWithTag("calendar-zoom-surface").performTouchInput {
+                val start = Offset(width * .95f, height * .2f)
+                down(start)
+                moveTo(start + Offset(0f, 1_150f), 400)
+                if (cancelled) cancel() else {
+                    moveTo(start + Offset(0f, 30f), 400)
+                    advanceEventTime(120)
+                    up()
+                }
+            }
+            compose.waitForIdle()
+            assertEquals(1, currentZoomLevel())
+            assertFalse(compose.hasDescribedNode("Previous year"))
+            compose.assertDaySelected(CalinoTestActions.MonthPager, CalinoTestActions.FixtureDate)
+        }
     }
 
     @Test fun shortMonthPullReturnsWithoutChangingDateOrRoute() {

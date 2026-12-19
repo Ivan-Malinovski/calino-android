@@ -114,7 +114,7 @@
     <string name="set_12h">12h</string>
     <string name="set_24h">24h</string>
     <string name="set_second_time_zone">Second time zone</string>
-    <string name="set_hour_labels_also_show_1_s">Hour labels also show %1$s</string>
+    <string name="set_hour_labels_also_show_1_s">Hour labels also show %1$s. Range uses the first day shown.</string>
     <string name="set_label_the_day_and_week_hours_in_another_zone_too">Label the day and week hours in another zone too</string>
     <string name="set_notifications_are_off">Notifications are off</string>
     <string name="set_calino_cannot_deliver_a_reminder_until_android_allows_it">Calino cannot deliver a reminder until Android allows it</string>
