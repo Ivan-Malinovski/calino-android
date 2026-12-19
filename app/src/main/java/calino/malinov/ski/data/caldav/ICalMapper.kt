@@ -660,6 +660,7 @@ class ICalMapper(private val zone: ZoneId = ZoneId.systemDefault()) {
             return@flatMap detached + listOfNotNull(mapTask(master, calendarId, color, href, etag))
         }
         val base = mapTask(master, calendarId, color, href, etag) ?: return@flatMap detached
+        if (base.cancelled) return@flatMap listOf(base)
         val carrier = master.dateStart ?: master.dateDue ?: return@flatMap detached
         val tz = timeZoneFor(calendar, carrier)
         // Public parse callers historically use MIN/MAX for an unbounded
@@ -767,8 +768,8 @@ class ICalMapper(private val zone: ZoneId = ZoneId.systemDefault()) {
         }
 
         val status = vtodo.status?.value?.uppercase()
-        val percent = vtodo.percentComplete?.value ?: 0
-        val done = status == "COMPLETED" || percent >= 100 || vtodo.completed != null
+        val percent = if (status == "CANCELLED") 0 else vtodo.percentComplete?.value ?: 0
+        val done = status != "CANCELLED" && (status == "COMPLETED" || percent >= 100 || vtodo.completed != null)
         val recurrenceDate = vtodo.recurrenceId?.takeIf { !it.value.hasTime() }?.let { rid ->
             rid.value.rawComponents?.let { LocalDate.of(it.year, it.month, it.date) }
                 ?: rid.value.toInstant().atZone(zone).toLocalDate()
@@ -791,7 +792,7 @@ class ICalMapper(private val zone: ZoneId = ZoneId.systemDefault()) {
             priority = (vtodo.priority?.value ?: 0).coerceIn(0, 9),
             percentComplete = percent.coerceIn(0, 100),
             status = status ?: if (done) "COMPLETED" else "NEEDS-ACTION",
-            completedAt = vtodo.completed?.value?.toInstant(),
+            completedAt = vtodo.completed?.value?.toInstant()?.takeIf { done },
             category = readCategories(vtodo).firstOrNull(),
             notes = vtodo.description?.value?.trim()?.takeIf(String::isNotEmpty),
             // The model holds one task reminder, so the longest lead time wins

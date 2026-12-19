@@ -425,7 +425,8 @@ class ReminderPlannerTest {
         val done = task(id = "t-done", due = LocalDate.of(2026, 9, 12), reminder = Reminder(0), done = true)
         val hidden = task(id = "t-hidden", due = LocalDate.of(2026, 9, 12), reminder = Reminder(0), calendarId = "elsewhere")
 
-        assertTrue(plan(tasks = listOf(noReminder, done, hidden), options = options).isEmpty())
+        val cancelled = done.copy(id = "cancelled", done = false, status = "CANCELLED")
+        assertTrue(plan(tasks = listOf(noReminder, done, hidden, cancelled), options = options).isEmpty())
         assertTrue(
             plan(tasks = listOf(overdue), options = options.copy(taskRemindersEnabled = false)).isEmpty(),
         )

@@ -3,6 +3,7 @@ package calino.malinov.ski.qa
 import calino.malinov.ski.data.model.NewTask
 import calino.malinov.ski.data.model.RecurrenceEditScope
 import calino.malinov.ski.data.repository.FixtureRepository
+import calino.malinov.ski.data.repository.setCancelled
 import java.time.LocalDate
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
@@ -22,6 +23,18 @@ class FixtureRepeatingTaskTest {
         assertEquals(4, repository.plants().size)
         assertTrue(repository.plants().all { it.recurrence == "FREQ=WEEKLY;BYDAY=MO,TH" && it.recurrenceDate == it.due })
         assertEquals(2, repository.tasks().count { it.id.startsWith("task-review@") })
+    }
+
+    @Test fun cancellationPreservesIndividualSlotsAcrossSeriesReopening() = runBlocking {
+        val repo = FixtureRepository()
+        repo.setCancelled(repo.plants().first(), true)
+        assertEquals(1, repo.plants().count { it.cancelled })
+        repo.setCancelled(repo.plants().last(), true, RecurrenceEditScope.All)
+        assertTrue(repo.plants().isEmpty())
+        repo.setCancelled(repo.tasks().single { it.id == "task-plants" }, false)
+        assertEquals(4, repo.plants().size)
+        repo.setCancelled(repo.plants().single { it.cancelled }, false)
+        assertTrue(repo.plants().none { it.closed })
     }
 
     @Test fun thisRemovesOnlyThatOccurrence() {

@@ -693,7 +693,7 @@ fun HomeScreen(
     val eventDateIndex = remember(events) { EventDateIndex.build(events) }
     val hideCompletedTasks = LocalCalinoPreferences.current.hideCompletedTasks
     val tasksByDueDate = remember(tasks, hideCompletedTasks) {
-        tasks.filter { it.due != null && !(hideCompletedTasks && it.done) }
+        tasks.filter { it.due != null && !(hideCompletedTasks && it.closed) }
             .groupBy { it.due!! }
             .mapValues { (date, dueTasks) -> tasksDueOn(dueTasks, date) }
     }
@@ -2970,7 +2970,7 @@ private fun DayTasksSection(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(
-                pluralStringResource(R.plurals.cal_tasks_due_heading, dayTasks.count { !it.done }, dayTasks.count { !it.done }),
+                pluralStringResource(R.plurals.cal_tasks_due_heading, dayTasks.count { !it.closed }, dayTasks.count { !it.closed }),
                 fontSize = 10.sp,
                 letterSpacing = 1.sp,
                 color = CalinoColors.Green,
@@ -3588,7 +3588,7 @@ private fun MonthGridHitTargets(
                     val date = start.plusDays((row * 7 + column).toLong())
                     val dayEvents = events[date].orEmpty().filterNotNull()
                     val dueTasks = tasks[date].orEmpty()
-                    val openTaskCount = dueTasks.count { !it.done }
+                    val openTaskCount = dueTasks.count { !it.closed }
                     val openTaskLabel = if (openTaskCount > 0) pluralStringResource(R.plurals.cal_open_tasks_due, openTaskCount, openTaskCount) else null
                     val dateDescription = remember(date, selected, dayEvents, date in journalDates, openTaskLabel, fullDateFormatter, selectedLabel, eventsLabel, journalEntryLabel) {
                         buildString {

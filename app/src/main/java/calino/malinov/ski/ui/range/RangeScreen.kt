@@ -599,7 +599,7 @@ private fun RangePagerSurface(
         DisposableEffect(key) { onDispose { taskBounds.remove(key) } }
         Modifier.onGloballyPositioned { taskBounds[key] = task to it.boundsInRoot() }
             .semantics { customActions = listOf(
-                CustomAccessibilityAction(if (task.done) reopenTaskLabel else completeTaskLabel) { onTaskDone(task, !task.done); true },
+                CustomAccessibilityAction(if (task.done) reopenTaskLabel else completeTaskLabel) { onTaskDone(task, !task.closed); true },
                 CustomAccessibilityAction(scheduleTaskLabel) { taskAction(TaskMenuAction.Schedule, task); true },
                 CustomAccessibilityAction(moveTaskThisWeekLabel) { if (!task.isRecurringTask() && taskIsWritable(task)) { onTaskWeek(task, weekFirst, weekLast); true } else false },
             ) }
@@ -994,7 +994,7 @@ private fun RangePagerSurface(
             )
             // Last, so the badge stays lit above the popover's scrim.
             WeekTaskBadge(
-                openTasks = weekTasks.count { !it.done }, expanded = popoverOpen,
+                openTasks = weekTasks.count { !it.closed }, expanded = popoverOpen,
                 onClick = { onPopoverOpenChange(!popoverOpen); if (popoverOpen) weekComposer.adding = false },
                 modifier = Modifier.align(Alignment.TopStart)
                     .padding(start = 2.dp, top = ((headerHeight - 48.dp) / 2).coerceAtLeast(0.dp)),
@@ -1189,7 +1189,7 @@ private fun RangePage(
                         day = day,
                         hourHeight = (62 * timelineScale).dp,
                     )
-                    tasks.filter { it.due == day && it.dueTime != null && (!hideDone || !it.done) }.forEach { task ->
+                    tasks.filter { it.due == day && it.dueTime != null && (!hideDone || !it.closed) }.forEach { task ->
                         val minute = task.dueTime!!.hour * 60 + task.dueTime.minute
                         RangeTaskDeadline(task, onTaskClick, onTaskDone, onTaskAction,
                             Modifier.offset(y = (minute / 60f * 62 * timelineScale).dp).then(taskModifier(task)))
@@ -1238,7 +1238,7 @@ private fun RangePage(
             }
             // Filtered once, ahead of the packer, rather than per day inside
             // it -- otherwise toggling "hide completed" would not relayout.
-            val visibleTasks = remember(tasks, hideDone) { tasks.filter { it.dueTime == null && (!hideDone || !it.done) } }
+            val visibleTasks = remember(tasks, hideDone) { tasks.filter { it.dueTime == null && (!hideDone || !it.closed) } }
             val spans = remember(eventIndex, days, multiDayEventsInHeader) {
                 resolveAllDaySpans(days, includeTimedSpans = multiDayEventsInHeader, eventsOn = eventIndex::eventsOn)
             }

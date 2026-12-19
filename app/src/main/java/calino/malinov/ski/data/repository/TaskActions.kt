@@ -62,6 +62,22 @@ fun CalTask.asUpdate(parentTaskId: String? = this.parentTaskId, due: java.time.L
         recurrenceScope = recurrenceScope,
     )
 
+suspend fun CalinoRepository.setCancelled(
+    task: CalTask,
+    cancelled: Boolean,
+    scope: RecurrenceEditScope = task.recurrenceScope,
+): WriteResult<CalTask> = updateTask(
+    task.id,
+    task.asUpdate().copy(
+        status = if (cancelled) "CANCELLED" else "NEEDS-ACTION",
+        completedAt = null,
+        percentComplete = 0,
+        recurrenceScope = scope,
+        recurrenceChanged = false,
+    ),
+    done = false,
+)
+
 suspend fun CalinoRepository.reparentTask(task: CalTask, parentTaskId: String?): WriteResult<CalTask> {
     if (TaskTreeValidation.wouldCycle(tasks(), task.id, parentTaskId)) {
         return WriteResult.Rejected(WriteRejectionCode.TASK_CANNOT_CONTAIN_ITSELF)

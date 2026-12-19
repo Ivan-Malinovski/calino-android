@@ -209,6 +209,7 @@ enum class TaskBucket {
     LATER,
     NO_DATE,
     DONE,
+    CANCELLED,
 }
 
 /**
@@ -219,6 +220,7 @@ enum class TaskBucket {
  * under today until the day is over.
  */
 fun taskBucket(task: CalTask, today: LocalDate, now: LocalTime? = null): TaskBucket = when {
+    task.cancelled -> TaskBucket.CANCELLED
     task.done -> TaskBucket.DONE
     task.due == null -> TaskBucket.NO_DATE
     task.due.isBefore(today) -> TaskBucket.OVERDUE

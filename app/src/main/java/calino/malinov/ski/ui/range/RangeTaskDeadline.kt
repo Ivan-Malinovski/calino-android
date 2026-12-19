@@ -56,18 +56,18 @@ internal fun RangeTaskDeadline(
             .background(eventTint(Color(task.color), .065f, CalinoColors.Panel), shape).border(1.dp, color.copy(alpha = .5f), shape)
             .padding(start = 3.dp, end = if (wide) 44.dp else 3.dp),
             verticalAlignment = Alignment.CenterVertically) {
-            CalinoIcon(if (task.done) CalinoIcon.Check else CalinoIcon.Clock, tint = color, modifier = Modifier.size(12.dp))
+            CalinoIcon(if (task.cancelled) CalinoIcon.Cancelled else if (task.done) CalinoIcon.Check else CalinoIcon.Clock, tint = color, modifier = Modifier.size(12.dp))
             Text(task.title, modifier = Modifier.padding(start = 3.dp),
                 style = if (wide) CalinoTypography.bodySmall else CalinoTypography.bodySmall.copy(fontSize = 10.sp),
-                color = if (task.done) CalinoColors.Ink3 else CalinoColors.Ink,
+                color = if (task.closed) CalinoColors.Ink3 else CalinoColors.Ink,
                 maxLines = 1, overflow = TextOverflow.Ellipsis,
-                textDecoration = if (task.done) TextDecoration.LineThrough else null)
+                textDecoration = if (task.closed) TextDecoration.LineThrough else null)
         }
         // The 44dp touch target hangs below the 24dp badge, so the icon is
         // centred on the badge rather than on the target.
-        if (wide) Box(Modifier.align(Alignment.TopEnd).size(44.dp).clickable { onDone(task, !task.done) }
-            .semantics { contentDescription = if (task.done) openDescription else completeDescription }, contentAlignment = Alignment.TopCenter) {
-            CalinoIcon(if (task.done) CalinoIcon.Check else CalinoIcon.Clock, tint = color,
+        if (wide) Box(Modifier.align(Alignment.TopEnd).size(44.dp).clickable { onDone(task, !task.closed) }
+            .semantics { contentDescription = if (task.closed) openDescription else completeDescription }, contentAlignment = Alignment.TopCenter) {
+            CalinoIcon(if (task.cancelled) CalinoIcon.Cancelled else if (task.done) CalinoIcon.Check else CalinoIcon.Clock, tint = color,
                 modifier = Modifier.padding(top = (badgeHeight - doneIconSize) / 2).size(doneIconSize))
         }
         TaskActionMenu(task, expanded = menu, onDismiss = { menu = false }, onAction = { onAction(it, task) })

@@ -237,13 +237,16 @@ data class CalTask(
     val priority: Int = 0,
     /** RFC 5545 progress, retained between 0 and 100 instead of flattened to done/open. */
     val percentComplete: Int = if (done) 100 else 0,
-    /** Original status, including states the UI does not originate such as CANCELLED. */
+    /** VTODO status. A cancellation closes a task without completing it. */
     val status: String = if (done) "COMPLETED" else "NEEDS-ACTION",
     val completedAt: Instant? = null,
     /** Editor-only write intent; never serialized as a vendor property. */
     val recurrenceChanged: Boolean = false,
     val recurrenceScope: RecurrenceEditScope = RecurrenceEditScope.All,
-)
+) {
+    val cancelled get() = status == "CANCELLED"
+    val closed get() = done || cancelled
+}
 
 data class JournalEntry(
     val id: String,

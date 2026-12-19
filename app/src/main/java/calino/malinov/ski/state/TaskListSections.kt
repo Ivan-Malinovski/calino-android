@@ -67,7 +67,7 @@ internal class TaskListSections(
     private val matching = statusTasks.filter { categoryFilter == null || it.categoryKey() == categoryFilter }
     private val bySection = matching.groupBy { task ->
         val date = displayBucket(task)
-        if (grouping == TaskGrouping.Category && (groupCompleted || date != TaskBucket.DONE)) {
+        if (date != TaskBucket.CANCELLED && grouping == TaskGrouping.Category && (groupCompleted || date != TaskBucket.DONE)) {
             TaskSectionKey.Category(task.categoryKey())
         } else {
             TaskSectionKey.Date(date)
@@ -79,7 +79,7 @@ internal class TaskListSections(
     val sections = buildList {
         val order = when (grouping) {
             TaskGrouping.DueDate -> TaskBucket.entries.map(TaskSectionKey::Date)
-            TaskGrouping.Category -> categoryOptions.map { TaskSectionKey.Category(it.key) } + TaskSectionKey.Date(TaskBucket.DONE)
+            TaskGrouping.Category -> categoryOptions.map { TaskSectionKey.Category(it.key) } + TaskSectionKey.Date(TaskBucket.DONE) + TaskSectionKey.Date(TaskBucket.CANCELLED)
         }
         for (key in order) {
             val tasks = bySection[key].orEmpty()

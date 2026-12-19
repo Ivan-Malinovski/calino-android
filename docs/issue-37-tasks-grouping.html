@@ -1,0 +1,203 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Calino · Task categories</title>
+<style>
+:root{color-scheme:light;--sheet:#f0ebe1;--paper:#fbf8f0;--card:#f5efe5;--ink:#302821;--muted:#66594f;--line:#dbd0c0;--accent:#833e2b;--wash:#efddd0;--teal:#285746;--mint:#e0e9dd}
+*{box-sizing:border-box}body{margin:0;color:var(--ink);background:var(--sheet);font:16px/1.5 system-ui,sans-serif}main{max-width:1070px;margin:auto;padding:clamp(16px,5vw,55px)}a{color:var(--accent);text-underline-offset:3px}h1,h2,.phone-title{font-family:Georgia,serif;font-weight:400;line-height:1.04;margin:0}h1{font-size:clamp(40px,7vw,72px);max-width:680px}h2{font-size:32px}.phone-title{font-size:45px}p{margin:.65em 0}header>p{max-width:630px;color:var(--muted);font-size:17px}.kicker,.bucket,.eyebrow{font-size:11px;font-weight:750;letter-spacing:.13em;text-transform:uppercase}.kicker{margin-bottom:10px;color:var(--accent)}.eyebrow{color:var(--muted)}button,select{font:inherit;color:inherit}button{cursor:pointer}button:focus-visible,select:focus-visible,a:focus-visible{outline:2px solid var(--accent);outline-offset:3px}button:hover,select:hover{border-color:var(--accent)}[hidden]{display:none!important}
+.lab{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,420px);gap:clamp(20px,5vw,64px);align-items:start;margin:28px 0 42px}.concepts{display:grid;gap:8px}.concept{display:grid;grid-template-columns:30px minmax(0,1fr);gap:12px;align-items:start;text-align:left;background:transparent;border:1px solid var(--line);border-radius:16px;padding:12px}.concept[aria-pressed=true]{background:var(--paper);border-color:var(--accent)}.badge{background:var(--wash);color:var(--accent);display:grid;place-items:center;width:30px;height:30px;border-radius:50%;font:16px Georgia,serif}.concept strong{display:block}.concept small{color:var(--muted);font-size:13px}.recommend{color:var(--teal);font-size:11px;font-weight:750;text-transform:uppercase;letter-spacing:.08em;margin-inline-start:6px}.try{margin:18px 0 0;padding:14px 0;border-top:1px solid var(--line);color:var(--muted);font-size:14px}.try b{color:var(--ink)}
+.phone{background:var(--paper);border:1px solid var(--line);border-radius:26px;padding:16px 16px 10px;box-shadow:0 12px 30px #432d1920;min-width:0}.top{display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;gap:8px}.plain{background:transparent;border:1px solid transparent;border-radius:12px;min-height:44px;padding:0 8px;color:var(--accent);font-size:13px;font-weight:700}.status{display:grid;grid-template-columns:1fr 1fr 1.15fr;gap:3px;padding:3px;background:var(--card);border:1px solid var(--line);border-radius:28px}.status button{padding:0 4px;min-height:44px;border:1px solid transparent;border-radius:24px;background:transparent;font-size:13px;font-weight:650}.status button[aria-pressed=true]{background:var(--accent);color:white}.tools{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0 6px}.tools select,.crumb,.reset{background:var(--paper);border:1px solid var(--line);border-radius:12px;padding:0 10px;min-height:44px;font-size:13px;max-width:100%;min-width:0}.tools select.active{background:var(--wash);color:var(--accent);font-weight:700}.list{height:400px;overflow:auto;scrollbar-width:thin;padding:0 4px 8px 0;overscroll-behavior:contain}.list:focus-visible{outline:2px solid var(--accent);outline-offset:2px}.bucket{display:flex;align-items:center;gap:8px;color:var(--muted);margin:14px 0 6px}.bucket::after{content:'';flex:1;height:1px;background:var(--line)}.bucket.urgent{color:var(--accent)}.task{display:flex;align-items:center;gap:8px;margin-bottom:5px;border:1px solid var(--line);border-radius:14px;background:var(--card);padding:3px 9px 3px 3px;min-height:60px}.task.indented{margin-inline-start:16px;border-inline-start:2px solid #aa8971}.check{display:grid;place-items:center;width:44px;height:44px;flex-shrink:0;border:1px solid transparent;background:transparent;border-radius:12px}.check span{border:1px solid #8a7260;border-radius:50%;width:21px;height:21px;display:grid;place-items:center}.check[aria-pressed=true] span{background:var(--mint);color:var(--teal);border-color:var(--teal)}.task-body{flex:1;min-width:0;padding:4px 0}.task-name{font-weight:650;font-size:14px;overflow-wrap:anywhere}.done .task-name{text-decoration:line-through;color:var(--muted)}.meta{display:flex;gap:4px 7px;align-items:center;flex-wrap:wrap;font-size:11px;color:var(--muted)}.tag{border-radius:7px;padding:1px 5px;background:var(--wash);color:var(--accent)}.urgent{color:var(--accent)}.folder{display:flex;justify-content:space-between;align-items:center;width:100%;text-align:left;background:var(--card);border:1px solid var(--line);border-radius:14px;margin-bottom:6px;min-height:48px;padding:0 12px;font-weight:650}.folder small{color:var(--muted)}.empty{text-align:center;padding:35px 6px;color:var(--muted);font-size:14px}.empty strong{display:block;color:var(--ink)}.note{min-height:33px;padding:8px 2px 0;border-top:1px solid var(--line);font-size:12px;color:var(--muted)}
+.rules{border-top:1px solid var(--line);padding-top:22px}.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:16px 0}.rule{background:var(--paper);border:1px solid var(--line);border-radius:14px;padding:13px 15px}.rule h3{margin:0;font-size:15px}.rule p{font-size:14px;color:var(--muted);margin:.35em 0 0}details{border-block-start:1px solid var(--line);padding:10px 0;color:var(--muted);font-size:14px}summary{cursor:pointer;color:var(--ink);font-weight:700;min-height:30px}code{overflow-wrap:anywhere}footer{margin-top:20px;font-size:13px;color:var(--muted)}
+@media(max-width:730px){.lab{grid-template-columns:1fr}.phone{width:100%;max-width:450px;justify-self:center}}@media(max-width:420px){.grid{grid-template-columns:1fr}}@media(prefers-reduced-motion:no-preference){button,select{transition:background-color .15s,border-color .15s}}
+</style>
+</head>
+<body>
+<main>
+<header>
+  <div class="kicker">Calino Android · <a href="https://github.com/Ivan-Malinovski/calino-android/issues/37">Issue #37</a> · Interactive concept</div>
+  <h1>Find tasks by category.</h1>
+  <p>The Tasks screen already tells you <em>when</em> work is due. Categories tell you <em>what kind</em> of work it is. Keep the date view as the default, and let people narrow it down or switch to category sections.</p>
+</header>
+<section class="lab" aria-label="Compare three task category designs">
+  <div>
+    <div class="eyebrow" style="margin-bottom:8px">Choose a concept to try</div>
+    <div class="concepts" role="group" aria-label="Concept">
+      <button class="concept" data-mode="filter" aria-pressed="false"><span class="badge" aria-hidden="true">A</span><span><strong>Filter the date view</strong><small>Pick Work or Home without losing Overdue, Today, and the rest. The smallest change, but you can’t scan categories side by side.</small></span></button>
+      <button class="concept" data-mode="group" aria-pressed="true"><span class="badge" aria-hidden="true">B</span><span><strong>Optional category sections</strong><small>Swap date headings for category headings; keep due cues on rows and keep the category filter. Easiest way to compare categories, but due dates aren’t globally ordered in this view.</small></span></button>
+      <button class="concept" data-mode="browse" aria-pressed="false"><span class="badge" aria-hidden="true">C</span><span><strong>Browse categories first</strong><small>Open a category from a directory, then see its tasks grouped by date. Clean for many categories, but adds a step to get to the work.</small></span></button>
+    </div>
+    <p class="try" id="tip"></p>
+    <p class="try"><b>Recommendation:</b> Make A the default and offer B through <b>Group by</b>. Ship the filter first if needed. Skip C unless people treat categories like separate workspaces.</p>
+  </div>
+  <section class="phone" aria-label="Interactive Tasks preview">
+    <div class="top"><div class="phone-title">Tasks</div><button id="reset" class="plain" type="button">Reset demo</button></div>
+    <div class="status" role="group" aria-label="Task status">
+      <button data-status="all" aria-pressed="true">All</button><button data-status="active" aria-pressed="false">Active</button><button data-status="done" aria-pressed="false">Completed</button>
+    </div>
+    <div class="tools">
+      <select id="category" aria-label="Filter by category"></select>
+      <select id="group" aria-label="Group by"><option value="date">Group by: Due date</option><option value="category">Group by: Category</option></select>
+      <button id="back" class="crumb" hidden></button>
+    </div>
+    <div class="list" id="list" role="region" aria-label="Task list" tabindex="0"></div>
+    <div class="note" id="note" role="status"></div>
+  </section>
+</section>
+<section class="rules">
+  <h2>How it should behave</h2>
+  <div class="grid">
+    <article class="rule"><h3>Two controls, two jobs</h3><p>All / Active / Completed controls status. Category narrows the results; Group by only changes the layout. Show the selected category and a clear action, even with no matches. Count tasks in the current status before applying the category filter.</p></article>
+    <article class="rule"><h3>Keep the date cues</h3><p>“Due date” keeps the existing sections. In “Category”, use alphabetical headings, <b>No category</b> last, and the existing due order within each section. Keep one Completed section at the bottom of All, with the current history preview. Group Completed by category only in the dedicated Completed view.</p></article>
+    <article class="rule"><h3>Subtasks keep their own labels</h3><p>Nest only when parent and child are visible in the same section. Otherwise show a matching child with a “Subtask of …” line; never pull nonmatching rows into the filtered list. A collapsed parent must not hide a matching child in another section.</p></article>
+    <article class="rule"><h3>Fits narrow phones and the Fold8</h3><p>Use a compact Category control beside Group by, below the status switch. For many labels, open a searchable picker rather than add a scrolling chip strip. On wider layouts keep the controls with the list, and don’t leave a stale filtered-out task in the detail pane.</p></article>
+  </div>
+  <details>
+    <summary>What the Android app already supports</summary>
+    <p><code>TasksSurface</code> (in <code>SecondarySurfaces.kt</code>) already has status tabs, date buckets, a completed-history preview, and task hierarchy. Rows already display a category. <code>CalTask.category</code> is a single nullable string: <code>ICalMapper</code> reads the first VTODO <code>CATEGORIES</code> value, and <code>ICalWriter</code> preserves extra server categories on edits to existing tasks. Events already use a category list.</p>
+    <p>For a first release, label this as filtering by the category shown on the task. Reuse those names from visible task calendars, trimming whitespace and merging case variants for display only. Do not change CalDAV, relabel tasks, or invent category inheritance. Searching across <em>all</em> synced tags would be a separate follow-up: model all categories, match any tag, decide how a group is chosen so a task still renders once, and verify round-trips with a throwaway CalDAV server.</p>
+  </details>
+  <details>
+    <summary>Implementation and checks</summary>
+    <p>Derive one presentation model from the already-visible tasks: apply status and category, then produce ordered sections and visible rows. Use that result for both rendering and valid drag targets. Filtering, grouping, and dragging between sections must not change categories (task-to-task drag still means reparent). Preserve existing completion/undo, reschedule, recurrence scope, and task IDs. Remember the grouping preference locally; keep the filter during the current session, not across cold starts.</p>
+    <p>Test status × category, case variants, uncategorized tasks, a selected category with zero matches, completion across views, split parent/child, hidden calendars, and selection in the wide detail pane. Check the narrow and unfolded layouts with large text and long category names. Keep changes confined to the Tasks surface; no new sync, saved views, or bulk actions in v1.</p>
+  </details>
+</section>
+<footer>Sample tasks only. This file runs offline and does not change Calino or connect to a server.</footer>
+</main>
+<script>
+'use strict';
+const tasks = [
+  {id:1,title:'Email revised estimate',category:'Work',due:'Overdue',when:'2 days late'},
+  {id:2,title:'Book the bike service',category:'Errands',due:'Today',when:'Today'},
+  {id:3,title:'Plan the courtyard cleanup',category:'Home',due:'Today',when:'Today'},
+  {id:4,title:'Buy gloves for the cleanup',category:'Errands',due:'Today',when:'Today',parent:3},
+  {id:5,title:'Ask the neighbors for help',category:'Home',due:'Today',when:'Today',parent:3},
+  {id:6,title:'Prepare Friday handoff',category:' work ',due:'This week',when:'This week'},
+  {id:7,title:'Renew library card',category:'Errands',due:'Later',when:'Next Tuesday'},
+  {id:8,title:'Compare insulation quotes',category:'Home',due:'No date',when:'No date'},
+  {id:9,title:'Review saved links',category:'',due:'No date',when:'No date'},
+  {id:10,title:'File project receipt',category:'Work',due:'Later',when:'Next Monday',done:true},
+  {id:11,title:'Replace hall bulb',category:'Home',due:'Today',when:'Today',done:true},
+];
+const byId = new Map(tasks.map(t => [t.id,t]));
+const $ = s => document.querySelector(s);
+const $$ = s => [...document.querySelectorAll(s)];
+const list = $('#list'), category = $('#category'), group = $('#group'), back = $('#back');
+const dates = ['Overdue','Today','This week','Later','No date'];
+const labelKey = name => name.trim().toLocaleLowerCase();
+const labels = new Map();
+for(const task of tasks) if(!labels.has(labelKey(task.category))) labels.set(labelKey(task.category),task.category.trim() || 'No category');
+const keys = [...labels.keys()].sort((a,b) => !a ? 1 : !b ? -1 : labels.get(a).localeCompare(labels.get(b)));
+const EVERY = '*';
+let mode = 'group', status = 'all', selected = EVERY, folder = null, groupBy = 'category';
+let completed = new Set(tasks.filter(t => t.done).map(t => t.id));
+const tips = {
+  filter:'<b>Try:</b> Choose Errands. The child task “Buy gloves for the cleanup” keeps a reference to its Home parent without showing the parent itself.',
+  group:'<b>Try:</b> Switch between Category and Due date, then mark the estimate complete. It moves to the single Completed section, not another Work section.',
+  browse:'<b>Try:</b> Open Home, then go back to Categories. Compare the extra tap with the filter in concept A.'
+};
+function add(parent,tag,text='',cls='') {
+  const el=document.createElement(tag); el.textContent=text; el.className=cls; parent.append(el); return el;
+}
+function control(parent,text,fn,cls) {
+  const el=add(parent,'button',text,cls); el.type='button'; el.onclick=fn; return el;
+}
+function dateSections(rows) {
+  for(const name of dates) section(name,rows.filter(t=>t.due===name),{urgent:name==='Overdue'});
+}
+function labelSections(rows) {
+  for(const key of keys) section(labels.get(key),rows.filter(t=>labelKey(t.category)===key),{grouped:true});
+}
+function appendTasks(rows,grouped) {
+  const ids=new Set(rows.map(t=>t.id)), seen=new Set();
+  function branch(t,child=false) {
+    if(seen.has(t.id)) return;
+    seen.add(t.id);
+    const done=completed.has(t.id), card=add(list,'div','','task'+(done?' done':'')+(child?' indented':''));
+    const check=control(card,'',()=> {
+      if(done) completed.delete(t.id); else completed.add(t.id);
+      render();
+      (list.querySelector(`[data-check="${t.id}"]`) || list).focus({preventScroll:true});
+    },'check');
+    check.dataset.check=t.id; check.setAttribute('aria-label',(done?'Reopen ':'Complete ')+t.title);
+    check.setAttribute('aria-pressed',String(done)); add(check,'span',done?'✓':'').setAttribute('aria-hidden','true');
+    const body=add(card,'div','','task-body'); add(body,'div',t.title,'task-name');
+    const meta=add(body,'div','','meta');
+    if(!grouped && t.category.trim()) add(meta,'span',labels.get(labelKey(t.category)),'tag');
+    if(!done) add(meta,'span',t.when,t.due==='Overdue'?'urgent':'');
+    if(t.parent && !ids.has(t.parent)) add(meta,'span','Subtask of '+byId.get(t.parent).title);
+    rows.filter(row=>row.parent===t.id).forEach(row=>branch(row,true));
+  }
+  rows.filter(t=>!ids.has(t.parent)).forEach(t=>branch(t));
+}
+function section(name,rows,{grouped=false,urgent=false}={}) {
+  if(!rows.length) return;
+  add(list,'h3',`${name} · ${rows.length}`,'bucket'+(urgent?' urgent':''));
+  const ordered=[...rows].sort((a,b)=>dates.indexOf(a.due)-dates.indexOf(b.due));
+  appendTasks(ordered,grouped);
+}
+function showEmpty(scope) {
+  const el=add(list,'div','','empty');
+  add(el,'strong',status==='done'?'No completed tasks':status==='active'?'No active tasks':'No matching tasks');
+  if(scope!==EVERY) {
+    add(el,'p',`Nothing to show in ${labels.get(scope)} for this status.`);
+    control(el,mode==='browse'?'Back to categories':'Clear category',()=> {
+      if(mode==='browse') folder=null; else selected=EVERY;
+      redraw(); (mode==='browse'?list:category).focus();
+    },'reset');
+  }
+}
+function render() {
+  const prevScroll=list.scrollTop;
+  const candidates=tasks.filter(t=>status==='all'||(status==='done')===completed.has(t.id));
+  const counts=new Map(keys.map(key=>[key,candidates.filter(t=>labelKey(t.category)===key).length]));
+  const scope=mode==='browse' ? folder??EVERY : selected;
+  const matches=candidates.filter(t=>scope===EVERY || labelKey(t.category)===scope);
+  for(const button of $$('[data-status]')) button.setAttribute('aria-pressed',String(button.dataset.status===status));
+  for(const button of $$('[data-mode]')) button.setAttribute('aria-pressed',String(button.dataset.mode===mode));
+  $('#tip').innerHTML=tips[mode];
+  category.hidden=mode==='browse';
+  category.replaceChildren(new Option(`All categories (${candidates.length})`,EVERY),...keys.map(key=>new Option(`${labels.get(key)} (${counts.get(key)})`,key)));
+  category.value=selected;
+  category.classList.toggle('active',selected!==EVERY);
+  group.hidden=mode!=='group'; group.value=groupBy;
+  back.hidden=mode!=='browse'||folder===null;
+  back.textContent='‹ Categories'+(folder===null?'':` / ${labels.get(folder)}`);
+  list.replaceChildren();
+  if(mode==='browse'&&folder===null) {
+    add(list,'h3','Categories','bucket');
+    for(const key of keys) {
+      const button=control(list,labels.get(key),()=>{folder=key;redraw();back.focus();},'folder');
+      add(button,'small',`${counts.get(key)} ›`);
+    }
+    $('#note').textContent=`${keys.length} categories · ${matches.length} tasks in this status`;
+  } else {
+    if(!matches.length) showEmpty(scope);
+    else if(status==='done') {
+      if(mode==='group'&&groupBy==='category') labelSections(matches);
+      else section('Completed',matches);
+    } else {
+      const open=matches.filter(t=>!completed.has(t.id));
+      if(mode==='group'&&groupBy==='category') labelSections(open); else dateSections(open);
+      if(status==='all') section('Completed',matches.filter(t=>completed.has(t.id)));
+    }
+    $('#note').textContent=`${matches.length} ${matches.length===1?'task':'tasks'}${scope===EVERY?'':` · ${labels.get(scope)}`}`;
+  }
+  list.scrollTop=prevScroll;
+}
+function redraw(){render();list.scrollTop=0;}
+for(const button of $$('[data-mode]')) button.onclick=()=>{mode=button.dataset.mode;redraw();};
+for(const button of $$('[data-status]')) button.onclick=()=>{status=button.dataset.status;redraw();};
+category.onchange=()=>{selected=category.value;redraw();};
+group.onchange=()=>{groupBy=group.value;redraw();};
+back.onclick=()=>{folder=null;redraw();list.focus();};
+$('#reset').onclick=()=>{
+  status='all';selected=EVERY;folder=null;groupBy='category';
+  completed=new Set(tasks.filter(t=>t.done).map(t=>t.id));redraw();
+};
+render();
+</script>
+</body>
+</html>

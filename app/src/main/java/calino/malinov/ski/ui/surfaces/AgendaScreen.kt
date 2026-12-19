@@ -391,7 +391,7 @@ fun AgendaScreen(
         }
         if (split) {
             val selectedEvents = remember(events, selected, preferences.weekStart) { monthEventIndex(events, YearMonth.from(selected), preferences.weekStart)[selected].orEmpty() }
-            val selectedTasks = remember(tasks, selected, preferences.hideCompletedTasks) { tasksDueOn(tasks.filterNot { preferences.hideCompletedTasks && it.done }, selected) }
+            val selectedTasks = remember(tasks, selected, preferences.hideCompletedTasks) { tasksDueOn(tasks.filterNot { preferences.hideCompletedTasks && it.closed }, selected) }
             Row(Modifier.fillMaxSize()) {
                 monthContent(Modifier.width(layoutSpec.startPane.widthDp.dp).fillMaxHeight())
                 if (layoutSpec.hingeBandDp > 0f) Spacer(Modifier.width(layoutSpec.hingeBandDp.dp).fillMaxHeight().background(CalinoColors.Canvas))
@@ -445,7 +445,7 @@ private fun AgendaMonthPage(
     val eventsByDay = remember(events, month, weekStart) { monthEventIndex(events, month, weekStart) }
     val hideCompletedTasks = LocalCalinoPreferences.current.hideCompletedTasks
     val tasksByDay = remember(tasks, month, hideCompletedTasks) {
-        val visible = tasks.filterNot { hideCompletedTasks && it.done }
+        val visible = tasks.filterNot { hideCompletedTasks && it.closed }
         days.associateWith { day -> tasksDueOn(visible, day) }.filterValues { it.isNotEmpty() }
     }
     val listState = rememberLazyListState()

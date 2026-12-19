@@ -17,7 +17,7 @@ fun CalTask.isWeekTask(): Boolean = !isRecurringTask() &&
 
 /** An open week task that overlaps [first]..[last]; the Tasks list's "Sometime this week". */
 fun CalTask.isSometimeThisWeek(first: LocalDate, last: LocalDate): Boolean =
-    !done && isWeekTask() && !due!!.isBefore(first) && !startDate!!.isAfter(last)
+    !closed && isWeekTask() && !due!!.isBefore(first) && !startDate!!.isAfter(last)
 
 fun weekTasksInRange(tasks: List<CalTask>, first: LocalDate, last: LocalDate): List<CalTask> = tasks
     .filter { it.isWeekTask() && !it.due!!.isBefore(first) && !it.startDate!!.isAfter(last) }

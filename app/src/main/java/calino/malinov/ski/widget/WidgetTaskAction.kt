@@ -47,6 +47,7 @@ internal class ToggleTaskAction : ActionCallback {
         container.ensureCachedData()
         awaitCachedSnapshot(container)
 
+        if (container.activeRepository.tasks().any { it.id == id && it.cancelled }) return
         when (container.activeRepository.setTaskDone(id, done)) {
             // Applied and Queued both put the change in the overlay and
             // publish, so the row is already correct; the redraw below is what

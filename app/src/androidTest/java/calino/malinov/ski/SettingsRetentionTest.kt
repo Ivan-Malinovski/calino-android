@@ -143,7 +143,7 @@ class SettingsRetentionTest : CalinoUiTest() {
 
     @Test fun aGridToggleHoldsAcrossNavigation() {
         openSettingsSection("Events & tasks")
-        val hideCompleted = { compose.onNodeWithContentDescription("Hide completed tasks toggle") }
+        val hideCompleted = { compose.onNodeWithContentDescription("Hide completed or cancelled tasks toggle") }
         hideCompleted().performScrollTo().assertIsOff()
         hideCompleted().performClick()
         compose.waitForIdle()

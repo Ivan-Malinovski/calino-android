@@ -659,7 +659,7 @@ private fun SidebarUpcomingTasks(
         label = "upcoming tasks chevron",
     )
     val upcoming = tasks
-        .filter { !it.done }
+        .filter { !it.closed }
         .filter { it.parentTaskId == null }
         // Same day: timed tasks by time, untimed ones in their manual order.
         .sortedWith(

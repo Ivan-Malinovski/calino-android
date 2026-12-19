@@ -176,7 +176,7 @@ fun layoutAllDayBand(
     // from a lane a running-end shortcut would think was still busy.
     val laneOccupancy = mutableListOf<BooleanArray>()
 
-    val (openTasks, completedTasks) = taskItems.partition { !(it.item as AllDayItem.Task).task.done }
+    val (openTasks, completedTasks) = taskItems.partition { !(it.item as AllDayItem.Task).task.closed }
     (openTasks + eventItems + completedTasks).forEach { raw ->
         val range = raw.startColumn..raw.endColumn
         val lane = laneOccupancy.indexOfFirst { occupied -> range.none { occupied[it] } }

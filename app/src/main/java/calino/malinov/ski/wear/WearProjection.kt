@@ -65,7 +65,7 @@ object WearProjection {
                     .thenBy { it.occurrenceId },
             ).toList()
         val tasks = snapshot.tasks.asSequence()
-            .filter { !it.done && it.calendarId in taskCalendars }
+            .filter { !it.closed && it.calendarId in taskCalendars }
             .filter { it.due == null || !it.due.isBefore(today.minusDays(30)) }
             .map { task ->
                 WearTask(

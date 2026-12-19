@@ -23,6 +23,17 @@ internal class LocalOverlay(private val now: () -> Instant = Instant::now) {
     private val deletedEvents = mutableSetOf<String>()
     private val tasks = LinkedHashMap<String, CalTask>()
     private val deletedTasks = mutableSetOf<String>()
+    // A series changes shape between one cancelled master and N open slots.
+    // Keep that replacement separate from the server snapshot so discard works.
+    private data class SeriesLayer(val owner: String, val rows: List<CalTask>)
+    private val seriesLayers = mutableMapOf<Pair<String, String>, SeriesLayer>()
+
+    fun putSeries(owner: String, calendarId: String, uid: String, rows: List<CalTask>) {
+        val key = calendarId to uid
+        tasks.entries.removeIf { it.value.calendarId == calendarId && it.value.uid == uid }
+        stampedAt[owner] = now()
+        seriesLayers[key] = SeriesLayer(owner, rows.filter { it.calendarId == calendarId && it.uid == uid })
+    }
     private val journals = LinkedHashMap<String, JournalEntry>()
     private val deletedJournals = mutableSetOf<String>()
     private val contacts = LinkedHashMap<String, Contact>()
@@ -36,6 +47,7 @@ internal class LocalOverlay(private val now: () -> Instant = Instant::now) {
         events.clear()
         deletedEvents.clear()
         tasks.clear()
+        seriesLayers.clear()
         deletedTasks.clear()
         journals.clear()
         deletedJournals.clear()
@@ -56,6 +68,7 @@ internal class LocalOverlay(private val now: () -> Instant = Instant::now) {
     }
 
     fun dropTask(id: String) {
+        seriesLayers.entries.removeIf { it.value.owner == id }
         stampedAt.remove(id)
         tasks.remove(id)
         deletedTasks.remove(id)
@@ -76,8 +89,11 @@ internal class LocalOverlay(private val now: () -> Instant = Instant::now) {
     fun applyToEvents(base: List<CalEvent>): List<CalEvent> =
         merge(base, events) { it.id }.without(deletedEvents) { it.id }
 
-    fun applyToTasks(base: List<CalTask>): List<CalTask> =
-        merge(base, tasks.supersededBy(base)) { it.id }.without(deletedTasks) { it.id }
+    fun applyToTasks(base: List<CalTask>): List<CalTask> {
+        val visible = if (seriesLayers.isEmpty()) base else
+            base.filterNot { (it.calendarId to it.uid) in seriesLayers } + seriesLayers.values.flatMap { it.rows }
+        return merge(visible, tasks.supersededBy(visible)) { it.id }.without(deletedTasks) { it.id }
+    }
 
     /**
      * A one-off that was just made to repeat is saved under its own id, but the
@@ -299,6 +315,10 @@ internal class LocalOverlay(private val now: () -> Instant = Instant::now) {
                 server.sameContent(local) ||
                     supersedes(local.etag, server.etag, local.id, deadLetterIds)
             } == true
+        }
+        seriesLayers.entries.removeIf { (_, layer) ->
+            authoritative && layer.owner !in guardedIds && layer.owner !in deadLetterIds &&
+                readPostdates(layer.owner) == true
         }
         val seriesUids = serverTasks.mapNotNullTo(HashSet()) { task -> task.uid.takeIf { task.recurrence != null } }
         val serverTaskIds = serverTasks.mapTo(HashSet()) { it.id }

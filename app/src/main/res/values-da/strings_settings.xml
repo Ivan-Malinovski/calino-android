@@ -39,7 +39,7 @@
     <string name="set_how_much_of_a_busy_day_a_month_cell_shows">Hvor meget af en travl dag månedsfeltet viser</string>
     <string name="set_sometime_this_week">På et tidspunkt i denne uge</string>
     <string name="set_week_tasks_range_badge_sheet_shelf">week tasks range badge sheet shelf</string>
-    <string name="set_hide_completed_tasks">Skjul færdige opgaver</string>
+    <string name="set_hide_completed_tasks">Skjul afsluttede eller annullerede opgaver</string>
     <string name="set_tasks_in_calendar">Opgaver i kalenderen</string>
     <string name="set_keep_finished_work_out_of_the_calendar">Skjul færdige opgaver i kalenderen</string>
     <string name="set_default_duration">Standardvarighed</string>

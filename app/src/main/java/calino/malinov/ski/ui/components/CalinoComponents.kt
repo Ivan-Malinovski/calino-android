@@ -599,7 +599,7 @@ fun SwipeDownDismiss(
 enum class EventChipVariant { Rail, Tint, Task }
 enum class AgendaRowVariant { Card, Flat }
 
-enum class CalinoIcon { Back, Forward, Down, Plus, Search, Calendar, Repeat, Check, Pin, Note, Users, Edit, Trash, Bell, Filter, Clock, More, Globe, Paperclip }
+enum class CalinoIcon { Cancelled, Back, Forward, Down, Plus, Search, Calendar, Repeat, Check, Pin, Note, Users, Edit, Trash, Bell, Filter, Clock, More, Globe, Paperclip }
 
 /**
  * A transient feedback toast shared by writes and undoable actions.
@@ -1233,10 +1233,10 @@ fun AgendaTaskRow(
         onLongClick = onLongClick,
         onDragEnd = onDragEnd,
         trailingDescription = if (task.done) completedLabel else openLabel,
-        struck = task.done,
+        struck = task.closed,
         trailing = {
             val checkboxPressModifier = if (onCheckedChange != null) {
-                Modifier.calinoPressable(role = Role.Checkbox) { onCheckedChange(!task.done) }
+                Modifier.calinoPressable(role = Role.Checkbox) { onCheckedChange(!task.closed) }
             } else {
                 Modifier
             }
@@ -1255,7 +1255,7 @@ fun AgendaTaskRow(
                     },
                 contentAlignment = Alignment.Center,
             ) {
-                TaskCheckbox(task.done, color, Modifier.size(19.dp), circular = true)
+                if (task.cancelled) androidx.compose.material3.Icon(CalinoIcons.Cancelled, stringResource(R.string.task_cancelled), Modifier.size(19.dp), tint = CalinoColors.Ink3) else TaskCheckbox(task.done, color, Modifier.size(19.dp), circular = true)
             }
         },
     )
@@ -1335,7 +1335,7 @@ fun AgendaRow(
             Spacer(Modifier.width(6.dp))
         }
         val checkboxPressModifier = if (onCheckedChange != null) {
-            Modifier.calinoPressable(role = Role.Checkbox) { onCheckedChange(!task.done) }
+            Modifier.calinoPressable(role = Role.Checkbox) { onCheckedChange(!task.closed) }
         } else {
             Modifier
         }
@@ -1349,7 +1349,7 @@ fun AgendaRow(
                 },
             contentAlignment = Alignment.Center,
         ) {
-            TaskCheckbox(task.done, color, Modifier.size(21.dp), circular = true)
+            if (task.cancelled) androidx.compose.material3.Icon(CalinoIcons.Cancelled, stringResource(R.string.task_cancelled), Modifier.size(21.dp), tint = CalinoColors.Ink3) else TaskCheckbox(task.done, color, Modifier.size(21.dp), circular = true)
         }
         if (compact) {
             Row(
@@ -1361,8 +1361,8 @@ fun AgendaRow(
                     Modifier.weight(1f),
                     fontSize = 15.sp,
                     lineHeight = 22.5.sp,
-                    color = if (task.done) CalinoColors.Ink3 else CalinoColors.Ink,
-                    textDecoration = if (task.done) TextDecoration.LineThrough else TextDecoration.None,
+                    color = if (task.closed) CalinoColors.Ink3 else CalinoColors.Ink,
+                    textDecoration = if (task.closed) TextDecoration.LineThrough else TextDecoration.None,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
@@ -1392,8 +1392,8 @@ fun AgendaRow(
                     task.title,
                     fontSize = 15.sp,
                     lineHeight = 22.5.sp,
-                    color = if (task.done) CalinoColors.Ink3 else CalinoColors.Ink,
-                    textDecoration = if (task.done) TextDecoration.LineThrough else TextDecoration.None,
+                    color = if (task.closed) CalinoColors.Ink3 else CalinoColors.Ink,
+                    textDecoration = if (task.closed) TextDecoration.LineThrough else TextDecoration.None,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                 )
@@ -4378,6 +4378,7 @@ fun CalinoIcon(icon: CalinoIcon, tint: Color = LocalContentColor.current, modifi
             CalinoIcon.Calendar -> CalinoIcons.Calendar
             CalinoIcon.Repeat -> CalinoIcons.Repeat
             CalinoIcon.Check -> CalinoIcons.Check
+            CalinoIcon.Cancelled -> CalinoIcons.Cancelled
             CalinoIcon.Pin -> CalinoIcons.Pin
             CalinoIcon.Note -> CalinoIcons.Note
             CalinoIcon.Users -> CalinoIcons.Users
