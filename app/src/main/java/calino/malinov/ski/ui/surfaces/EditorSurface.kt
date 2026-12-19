@@ -41,8 +41,14 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.activity.compose.LocalActivity
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -122,6 +128,7 @@ import calino.malinov.ski.ui.components.ModalPillActionTone
 import calino.malinov.ski.ui.components.rememberDatePicker
 import calino.malinov.ski.ui.components.rememberTimePicker
 import calino.malinov.ski.ui.components.WhenHero
+import calino.malinov.ski.ui.components.heroInset
 import calino.malinov.ski.state.CalinoSurfaceKind
 import calino.malinov.ski.util.formatRecurrenceRule
 import java.time.DayOfWeek
@@ -138,12 +145,36 @@ import calino.malinov.ski.state.scopeAfterCalendarChange
 import calino.malinov.ski.util.formatCalinoDuration
 import java.time.format.TextStyle
 import java.util.Locale
+import java.util.UUID
 import kotlinx.coroutines.delay
 
 /** Matches the shared detail card's own removal timing. */
 private const val EditorExitMillis = CalinoMotion.SurfaceFadeMillis.toLong()
 private val TravelTimeChoices = listOf<Int?>(null, 5, 15, 30, 60)
 private val ReminderChoices = listOf(0, 5, 10, 30, 60, 24 * 60)
+
+// Keep only data across configuration changes. Calendar fields, attachments
+// and unsaved attendee text must never be serialized to the Activity bundle.
+private class EditorMemory : ViewModel() {
+    var active: EditorSession? = null
+}
+
+private sealed interface EditorExit {
+    class Saved(val draft: EditorDraft) : EditorExit
+    data object Dismissed : EditorExit
+}
+
+private class EditorSession(val id: String, val original: EditorDraft) {
+    val draft = mutableStateOf(original)
+    val attendeeInput = mutableStateOf("")
+    val attachmentInput = mutableStateOf("")
+    val showDiscard = mutableStateOf(false)
+    val descriptionOpen = mutableStateOf(false)
+    val moreOpen = mutableStateOf(false)
+    val remindersOpen = mutableStateOf(false)
+    val recurrenceOpen = mutableStateOf(false)
+    val exit = mutableStateOf<EditorExit?>(null)
+}
 
 /**
  * The full task/event/journal editor. The natural-language line stays at the
@@ -200,8 +231,15 @@ fun EditorSurface(
             hiddenSampleCalendarIds = hiddenSampleCalendars,
         )
     }
-    var draft by remember(initial.editingId, initial.kind) {
-        mutableStateOf(
+    // Only the opaque identity is saveable. Reopening the same record after
+    // dismissal gets a fresh identity, while recreation keeps the baseline
+    // as well as the draft so Back still asks about unsaved edits.
+    val memory = viewModel { EditorMemory() }
+    val sessionId = rememberSaveable(initial.editingId, initial.kind) { UUID.randomUUID().toString() }
+    val activity = LocalActivity.current
+    val session = remember(sessionId) {
+        memory.active?.takeIf { it.id == sessionId } ?: EditorSession(
+            sessionId,
             if (initial.isEditing) {
                 initial
             } else {
@@ -215,7 +253,14 @@ fun EditorSurface(
             },
         )
     }
-    val startingDraft = remember(initial.editingId, initial.kind) { draft }
+    DisposableEffect(session, activity) {
+        memory.active = session
+        onDispose {
+            if (activity?.isChangingConfigurations != true && memory.active === session) memory.active = null
+        }
+    }
+    var draft by session.draft
+    val startingDraft = session.original
     val noEventCalendar = calendarsRequired && draft.kind == PocQuickAddKind.Event &&
         !draft.isEditing && eventCalendars.isEmpty()
     val dirty = draft.copy(
@@ -225,40 +270,36 @@ fun EditorSurface(
         autoCategories = startingDraft.autoCategories,
         dismissedAutoCategories = startingDraft.dismissedAutoCategories,
     ) != startingDraft
-    var showDiscard by remember { mutableStateOf(false) }
-    var shown by remember { mutableStateOf(true) }
-    var closing by remember { mutableStateOf(false) }
-    var saving by remember { mutableStateOf(false) }
+    var showDiscard by session.showDiscard
+    var exit by session.exit
+    val shown = exit == null
+    var saving by remember(session) { mutableStateOf(false) }
     val saveScope = androidx.compose.runtime.rememberCoroutineScope()
-    var pendingCloseAction by remember { mutableStateOf<(() -> Unit)?>(null) }
-    var descriptionOpen by remember(initial.editingId) { mutableStateOf(false) }
-    var moreOpen by remember(initial.editingId) { mutableStateOf(false) }
-    var remindersOpen by remember(initial.editingId) { mutableStateOf(false) }
-    var recurrenceOpen by remember(initial.editingId) { mutableStateOf(false) }
-    var attendeeInput by remember(initial.editingId) { mutableStateOf("") }
+    var descriptionOpen by session.descriptionOpen
+    var moreOpen by session.moreOpen
+    var remindersOpen by session.remindersOpen
+    var recurrenceOpen by session.recurrenceOpen
+    var attendeeInput by session.attendeeInput
     val editorScrollState = rememberScrollState()
 
-    val closeAfterAnimation: (() -> Unit) -> Unit = { action ->
-        if (!closing) {
-            closing = true
-            pendingCloseAction = action
-            shown = false
+    // Retain the outcome, never the old Activity's callbacks. A recreation
+    // during the closing animation must not reopen an already saved draft.
+    LaunchedEffect(session, exit) {
+        val outcome = exit ?: return@LaunchedEffect
+        delay(EditorExitMillis)
+        when (outcome) {
+            is EditorExit.Saved -> onSaved(outcome.draft)
+            EditorExit.Dismissed -> onDismiss()
         }
     }
-    LaunchedEffect(closing) {
-        if (closing) {
-            delay(EditorExitMillis)
-            pendingCloseAction?.invoke()
-        }
-    }
-    LaunchedEffect(visible) { if (!visible) closeAfterAnimation(onDismiss) }
+    LaunchedEffect(session, visible) { if (!visible && exit == null) exit = EditorExit.Dismissed }
 
     val dismiss: () -> Unit = {
         when {
-            closing || saving -> Unit
+            exit != null || saving -> Unit
             showDiscard -> showDiscard = false
             dirty -> showDiscard = true
-            else -> closeAfterAnimation(onDismiss)
+            else -> exit = EditorExit.Dismissed
         }
     }
 
@@ -314,7 +355,7 @@ fun EditorSurface(
                 inPillLane = true,
                 expanded = shown,
                 dismissConfirmationActive = showDiscard,
-                onDiscardChanges = { showDiscard = false; closeAfterAnimation(onDismiss) },
+                onDiscardChanges = { showDiscard = false; exit = EditorExit.Dismissed },
                 onKeepEditing = { showDiscard = false },
                 cancelLabel = stringResource(R.string.ed_editor_cancel),
                 onCancel = dismiss,
@@ -324,14 +365,14 @@ fun EditorSurface(
                     // A second press while the card is already leaving would
                     // start another write report that no write ever finishes,
                     // leaving the pill tracing forever.
-                    if (closing || saving) return@ModalActionPill
+                    if (exit != null || saving) return@ModalActionPill
                     val saved = draft
                     saving = true
                     showDiscard = false
                     onSaveStarted(saved)
                     saveScope.launch {
                         try {
-                            if (onSave(saved)) closeAfterAnimation { onSaved(saved) }
+                            if (onSave(saved)) exit = EditorExit.Saved(saved)
                         } finally { saving = false }
                     }
                 },
@@ -420,6 +461,7 @@ fun EditorSurface(
                             moreOpen = moreOpen,
                             relatedCandidates = relatedCandidates,
                             attendeeInput = attendeeInput,
+                            attachmentInput = session.attachmentInput,
                             onDescriptionOpen = { descriptionOpen = !descriptionOpen },
                             onRemindersOpen = { remindersOpen = !remindersOpen },
                             onRecurrenceOpen = { recurrenceOpen = !recurrenceOpen },
@@ -607,6 +649,7 @@ private fun EventEditorFields(
     moreOpen: Boolean,
     relatedCandidates: List<Pair<String, String>>,
     attendeeInput: String,
+    attachmentInput: MutableState<String>,
     onDescriptionOpen: () -> Unit,
     onRemindersOpen: () -> Unit,
     onRecurrenceOpen: () -> Unit,
@@ -712,6 +755,7 @@ private fun EventEditorFields(
         onToggle = onMoreOpen,
         relatedCandidates = relatedCandidates,
         attendeeInput = attendeeInput,
+        attachmentInput = attachmentInput,
         onAttendeeInput = onAttendeeInput,
         onDraft = onDraft,
         providerOwned = calino.malinov.ski.platform.AndroidCalendarId.isImported(draft.calendarId),
@@ -765,7 +809,16 @@ private fun TaskEditorFields(
                 touched = draft.touched + EditorField.Date + EditorField.Time,
                 startTime = null, taskStartDate = null, taskStartTime = null))
         },
-        // Clear, Add start and This week sit behind the chevron the block draws.
+        // A time typed into the title can be the only reason this task has
+        // a date. Keep the displayed day even if the title is edited later.
+        onClearDueTime = if (draft.startTime == null) null else ({
+            onDraft(draft.copy(
+                startTime = null,
+                taskDueAbsent = due == null,
+                touched = draft.touched + EditorField.Date + EditorField.Time,
+            ))
+        }),
+        // Date actions sit behind the chevron the block draws.
         // The due time shares the date's line; a range swaps that line for its
         // Start and Due fields, so the time keeps a row of its own beneath.
         dueRow = {
@@ -911,13 +964,7 @@ private fun EventDateTimeSection(
         endTime = if (draft.allDay) null else draft.endTime,
         accent = CalinoColors.Accent,
         allDay = draft.allDay,
-        // Starts on the rows' text column -- the 28dp icon box plus its 12dp
-        // spacer -- so the when-block reads as one of the fields rather than
-        // as something hanging in the icon gutter, and ends the same distance
-        // in. The block is symmetric about its own middle, so an inset on one
-        // side only pushed the whole thing -- and the span rule with it --
-        // off the card's centre.
-        modifier = Modifier.padding(start = 40.dp, end = 40.dp, top = 14.dp, bottom = 14.dp),
+        modifier = Modifier.heroInset().padding(vertical = 14.dp),
         onStartDate = pickStartDate,
         onStartTime = if (draft.allDay) null else pickStartTime,
         // A timed end has nothing to hang off until the start is set; an
@@ -1587,6 +1634,7 @@ private fun MoreSection(
     onToggle: () -> Unit,
     relatedCandidates: List<Pair<String, String>>,
     attendeeInput: String,
+    attachmentInput: MutableState<String>,
     onAttendeeInput: (String) -> Unit,
     onDraft: (EditorDraft) -> Unit,
     providerOwned: Boolean,
@@ -1691,7 +1739,7 @@ private fun MoreSection(
                         color = CalinoColors.Ink3,
                     )
                 }
-                AttachmentLinksSection(draft, inlineAttachments, onDraft)
+                AttachmentLinksSection(draft, inlineAttachments, attachmentInput, onDraft)
                 CalinoColorSwatchRow(Color(draft.color)) { picked ->
                     onDraft(draft.copy(color = picked.toArgb().toLong() and 0xffffffffL))
                 }
@@ -1809,8 +1857,13 @@ private fun EditorDraft.rematchedFrom(previous: EditorDraft, rules: List<AutoCat
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun AttachmentLinksSection(draft: EditorDraft, inlineAttachments: Boolean, onDraft: (EditorDraft) -> Unit) {
-    var input by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf("") }
+private fun AttachmentLinksSection(
+    draft: EditorDraft,
+    inlineAttachments: Boolean,
+    attachmentInput: MutableState<String>,
+    onDraft: (EditorDraft) -> Unit,
+) {
+    var input by attachmentInput
     var note by remember { mutableStateOf<String?>(null) }
     val attachments = draft.attachments.orEmpty()
     val link = input.trim()

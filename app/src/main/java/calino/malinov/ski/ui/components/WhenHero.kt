@@ -7,10 +7,14 @@ import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.unit.offset
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.foundation.text.BasicText
+import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
@@ -198,6 +202,7 @@ private fun spanMinutes(startDate: LocalDate, start: LocalTime, endDate: LocalDa
     return (if (minutes < 0) minutes + Duration.ofDays(1).toMinutes() else minutes).toInt()
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun RowScope.HeroClock(
     time: LocalTime?,
@@ -241,23 +246,29 @@ private fun RowScope.HeroClock(
         } else {
             Row(
                 Modifier
-                    .heightIn(min = 40.dp)
+                    .heightIn(min = 44.dp)
                     .quarterSwipe(time, onSlide)
                     .onGloballyPositioned { if (align == Alignment.Start && time != null) tour.startClockCenter = it.boundsInRoot().center }
                     .pressable(onTime, onTimeTyped?.let { { typingTime = true } })
                     .semantics { contentDescription = timeDescription },
-                verticalAlignment = Alignment.Bottom,
+                verticalAlignment = Alignment.CenterVertically,
             ) {
-                Text(
-                    numerals,
+                // Measure the suffix first. The clock face can shrink to the
+                // space left over, but an AM/PM marker must never be clipped.
+                BasicText(
+                    text = numerals,
+                    modifier = Modifier.weight(1f, fill = false),
                     style = if (time == null) {
-                        CalinoTypography.displayMedium.copy(fontSize = 22.sp, lineHeight = 40.sp)
+                        CalinoTypography.displayMedium.copy(color = CalinoColors.Ink3, lineHeight = 24.sp)
                     } else {
-                        CalinoTypography.displayLarge.copy(fontSize = 32.sp, lineHeight = 40.sp)
+                        clockStyle.copy(color = CalinoColors.Ink)
                     },
-                    color = if (time == null) CalinoColors.Ink3 else CalinoColors.Ink,
-                    maxLines = 1,
-                    softWrap = false,
+                    autoSize = TextAutoSize.StepBased(
+                        minFontSize = 14.sp,
+                        maxFontSize = if (time == null) 22.sp else 32.sp,
+                        stepSize = 1.sp,
+                    ),
+                    maxLines = if (time == null) 2 else 1,
                 )
                 meridiem?.let {
                     Text(
@@ -266,7 +277,7 @@ private fun RowScope.HeroClock(
                         color = CalinoColors.Ink2,
                         maxLines = 1,
                         softWrap = false,
-                        modifier = Modifier.padding(start = 4.dp, bottom = 6.dp),
+                        modifier = Modifier.padding(start = 4.dp, top = 8.dp),
                     )
                 }
             }
@@ -290,7 +301,7 @@ private fun RowScope.HeroClock(
                 color = CalinoColors.Ink3,
                 textAlign = if (align == Alignment.End) TextAlign.End else TextAlign.Start,
                 modifier = Modifier
-                    .heightIn(min = 28.dp)
+                    .heightIn(min = 44.dp)
                     .pressable(onDate, onDateTyped?.let { { typingDate = true } })
                     .padding(top = 2.dp)
                     .semantics { contentDescription = dateDescription },
@@ -482,6 +493,17 @@ private fun AllDayHero(
     }
 }
 
+/**
+ * Align with the metadata text when possible. On narrow cards, give the two
+ * clocks up to 116dp each as well as the 72dp span before reserving gutters.
+ */
+internal fun Modifier.heroInset(): Modifier = layout { measurable, constraints ->
+    val preferredInset = 40.dp.roundToPx()
+    val inset = ((constraints.maxWidth - 304.dp.roundToPx()) / 2).coerceIn(0, preferredInset)
+    val content = measurable.measure(constraints.offset(horizontal = -2 * inset))
+    layout(content.width + 2 * inset, content.height) { content.placeRelative(inset, 0) }
+}
+
 /** The tint block a hero sits on, so the card and the editor share one shell. */
 @Composable
 fun HeroMasthead(
@@ -497,7 +519,8 @@ fun HeroMasthead(
             // 18dp of row inset, the 22dp icon and the 16dp gap after it. The
             // icons are a gutter, and a title hanging in it reads as indented
             // from the card rather than aligned to anything.
-            .padding(horizontal = 56.dp)
+            .padding(horizontal = 16.dp)
+            .heroInset()
             .padding(top = 4.dp, bottom = 8.dp),
     ) { content() }
 }

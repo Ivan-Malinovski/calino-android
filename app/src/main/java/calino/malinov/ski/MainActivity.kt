@@ -1250,6 +1250,21 @@ private fun SystemBarAppearance(light: Boolean) {
     }
 }
 
+/** Private editor seeds and queued photo candidates stay in memory only. */
+private class QuickAddInputs : ViewModel() {
+    val seed = mutableStateOf("")
+    val external = mutableStateOf<EditorDraft?>(null)
+    val photo = mutableStateOf<EditorDraft?>(null)
+    val queue = mutableStateOf<List<AiEventCandidate>>(emptyList())
+
+    fun clear() {
+        seed.value = ""
+        external.value = null
+        photo.value = null
+        queue.value = emptyList()
+    }
+}
+
 @Composable
 private fun CalinoAppContent(pocViewModel: PocRepositoryViewModel) {
     val textContext = androidx.compose.ui.platform.LocalContext.current
@@ -1425,7 +1440,11 @@ private fun CalinoAppContent(pocViewModel: PocRepositoryViewModel) {
     var taskDetailOrigin by rememberSaveable(stateSaver = ReturnTargetSaver) { mutableStateOf(PocReturnTarget.Calendar) }
     var quickAddOrigin by rememberSaveable(stateSaver = ReturnTargetSaver) { mutableStateOf(PocReturnTarget.Calendar) }
     var quickAddKind by rememberSaveable(stateSaver = QuickAddKindSaver) { mutableStateOf(QuickAddKind.Event) }
-    var quickAddSeed by rememberSaveable { mutableStateOf("") }
+    val quickAddInputs = viewModel { QuickAddInputs() }
+    var quickAddSeed by quickAddInputs.seed
+    LaunchedEffect(route) {
+        if (route != PockRoute.QuickAdd) quickAddInputs.clear()
+    }
     var quickAddStartMinute by rememberSaveable { mutableStateOf<Int?>(null) }
     // A multi-day range has no selected day to speak of, so its add pill opens
     // an editor anchored on the first day on screen rather than on whichever
@@ -1480,7 +1499,7 @@ private fun CalinoAppContent(pocViewModel: PocRepositoryViewModel) {
     var importCalendarId by remember { mutableStateOf<String?>(null) }
     var exportCalendarPicker by remember { mutableStateOf(false) }
     var pendingExportText by remember { mutableStateOf<String?>(null) }
-    var externalDraft by remember { mutableStateOf<EditorDraft?>(null) }
+    var externalDraft by quickAddInputs.external
     // The overflow menu can act on one occurrence of a series, so its delete
     // asks for a scope instead of defaulting to the whole series.
     var pendingEventDelete by remember { mutableStateOf<CalEvent?>(null) }
@@ -1507,8 +1526,8 @@ private fun CalinoAppContent(pocViewModel: PocRepositoryViewModel) {
     val aiClient = remember { AiVisionClient() }
     LaunchedEffect(Unit) { updateLauncherShortcuts(activity, aiSettingsStore.load().hasApiKey) }
     var aiCandidates by remember { mutableStateOf<List<AiEventCandidate>?>(null) }
-    var aiQueue by remember { mutableStateOf<List<AiEventCandidate>>(emptyList()) }
-    var aiDraft by remember { mutableStateOf<EditorDraft?>(null) }
+    var aiQueue by quickAddInputs.queue
+    var aiDraft by quickAddInputs.photo
     var aiBusy by remember { mutableStateOf(false) }
     var aiStage by remember { mutableStateOf(textContext.getString(R.string.host_ai_sending)) }
     var aiError by remember { mutableStateOf<String?>(null) }
@@ -2102,8 +2121,7 @@ private fun CalinoAppContent(pocViewModel: PocRepositoryViewModel) {
 
     fun dismissQuickAdd(closeDetailStack: Boolean = false) {
         editEventId = null
-        aiDraft = null
-        aiQueue = emptyList()
+        quickAddInputs.clear()
         quickAddParentTaskId = null
         quickAddStartMinute = null
         quickAddDateEpoch = null
@@ -3388,7 +3406,9 @@ private fun CalinoAppContent(pocViewModel: PocRepositoryViewModel) {
         }
 
         when (route) {
-            PockRoute.QuickAdd -> {
+            // Consecutive candidates of the same kind each need their own
+            // retained draft, even though the editor route stays mounted.
+            PockRoute.QuickAdd -> androidx.compose.runtime.key(aiQueue.size) {
                 val editing = editEventId?.let { id -> snapshot.events.firstOrNull { it.id == id } }
                 val quickAddDate = quickAddDateEpoch?.let(LocalDate::ofEpochDay) ?: selectedDate
                 val quickAddParent = quickAddParentTaskId?.let { id -> snapshot.tasks.firstOrNull { it.id == id } }

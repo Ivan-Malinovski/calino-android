@@ -61,7 +61,6 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
@@ -2663,8 +2662,9 @@ fun TaskDetailSurface(
  * it. Every value row shares this size, weight and spacing, so the card reads as
  * one list; only the small mono labels above a control are a different voice.
  */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun TaskRow(
+internal fun TaskRow(
     icon: CalinoIcon,
     text: String,
     set: Boolean,
@@ -2672,14 +2672,22 @@ private fun TaskRow(
     onClick: () -> Unit,
     onClear: (() -> Unit)? = null,
     clearDescription: String? = null,
-    trailing: @Composable RowScope.() -> Unit = {},
+    trailing: @Composable () -> Unit = {},
 ) {
     val context = LocalContext.current
     val clearLabel = clearDescription ?: context.getString(R.string.ed_clear)
-    Row(Modifier.fillMaxWidth().heightIn(min = 54.dp), verticalAlignment = Alignment.CenterVertically) {
+    // Give the value the icon gutter and enough room for a full date before
+    // trying to fit any actions beside it. The actions can wrap independently.
+    val minValueWidth = 38.dp + with(LocalDensity.current) { 108.sp.toDp() }
+    FlowRow(
+        Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.End,
+        itemVerticalAlignment = Alignment.CenterVertically,
+    ) {
         Row(
             Modifier
                 .weight(1f)
+                .widthIn(min = minValueWidth)
                 .heightIn(min = 54.dp)
                 .clickable(role = Role.Button, onClickLabel = description, onClick = onClick)
                 .semantics { contentDescription = description },
@@ -2699,19 +2707,22 @@ private fun TaskRow(
                 color = if (set) CalinoColors.Ink else CalinoColors.Ink3,
                 modifier = Modifier.weight(1f),
             )
-            trailing()
+            if (onClear == null) trailing()
         }
         if (onClear != null) {
-            Text(
-                clearLabel,
-                style = CalinoTypography.bodyMedium,
-                color = CalinoColors.Ink2,
-                modifier = Modifier
-                    .heightIn(min = 44.dp)
-                    .clickable(role = Role.Button, onClickLabel = clearDescription, onClick = onClear)
-                    .wrapContentHeight(Alignment.CenterVertically)
-                    .padding(horizontal = 12.dp),
-            )
+            FlowRow(horizontalArrangement = Arrangement.End) {
+                trailing()
+                Text(
+                    clearLabel,
+                    style = CalinoTypography.bodyMedium,
+                    color = CalinoColors.Ink2,
+                    modifier = Modifier
+                        .heightIn(min = 44.dp)
+                        .clickable(role = Role.Button, onClickLabel = clearDescription, onClick = onClear)
+                        .wrapContentHeight(Alignment.CenterVertically)
+                        .padding(horizontal = 12.dp),
+                )
+            }
         }
     }
 }

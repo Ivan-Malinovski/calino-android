@@ -60,6 +60,7 @@ internal fun TaskRangeFields(
      */
     folded: Boolean = false,
     onClearDue: (() -> Unit)? = null,
+    onClearDueTime: (() -> Unit)? = null,
 ) {
     val rangeDateFormat = localizedDateFormatter("EEE, d MMM")
     val addStart = stringResource(R.string.ed_task_add_start)
@@ -82,7 +83,7 @@ internal fun TaskRangeFields(
     val hint = rangeHint(start, due, recurring, repeatingHint, invalidHint, weekHint, shortHint)
     if (folded) {
         FoldedTaskRange(
-            start, due, recurring, onStart, onDue, onClearDue, onClearStart, onWeek, dueRow,
+            start, due, recurring, onStart, onDue, onClearDue, onClearDueTime, onClearStart, onWeek, dueRow,
             rangeDateFormat, addStart, chooseStart, startLabel, dueLabel, changeStart, changeDue,
             thisWeek, setThisWeek, clearStart, removeStart,
             stringResource(R.string.ed_task_hide_date_options), stringResource(R.string.ed_task_show_date_options),
@@ -148,7 +149,8 @@ private fun rangeHint(start: LocalDate?, due: LocalDate?, recurring: Boolean, re
 @Composable
 private fun FoldedTaskRange(
     start: LocalDate?, due: LocalDate?, recurring: Boolean,
-    onStart: () -> Unit, onDue: () -> Unit, onClearDue: (() -> Unit)?, onClearStart: () -> Unit, onWeek: () -> Unit,
+    onStart: () -> Unit, onDue: () -> Unit, onClearDue: (() -> Unit)?, onClearDueTime: (() -> Unit)?,
+    onClearStart: () -> Unit, onWeek: () -> Unit,
     dueRow: @Composable (startAction: @Composable () -> Unit) -> Unit,
     rangeDateFormat: DateTimeFormatter,
     addStart: String, chooseStart: String, startLabel: String, dueLabel: String, changeStart: String, changeDue: String,
@@ -184,6 +186,15 @@ private fun FoldedTaskRange(
         }
         EditorReveal(open) {
             FlowRow(Modifier.padding(start = 40.dp, bottom = 8.dp), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                EditorReveal(onClearDueTime != null) {
+                    CalinoChip(
+                        text = stringResource(R.string.ed_editor_due_time),
+                        selected = true,
+                        removable = true,
+                        description = stringResource(R.string.ed_remove_due_time),
+                        onClick = { onClearDueTime?.invoke() },
+                    )
+                }
                 if (!ranged && due != null) {
                     if (onClearDue != null) CalinoChip(
                         text = clearDue, selected = false, description = removeDue, onClick = onClearDue,
