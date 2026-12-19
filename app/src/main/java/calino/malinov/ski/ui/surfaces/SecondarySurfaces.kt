@@ -181,10 +181,6 @@ import calino.malinov.ski.data.model.NewEvent
 import calino.malinov.ski.data.model.EditorDraft
 import calino.malinov.ski.data.model.blankEditorDraft
 import calino.malinov.ski.data.model.RecurrenceEditScope
-import calino.malinov.ski.data.model.RecurrenceFreq
-import calino.malinov.ski.data.model.recurrenceDaysOf
-import calino.malinov.ski.data.model.recurrenceFreqOf
-import calino.malinov.ski.data.model.recurrenceRule
 import calino.malinov.ski.util.eventCountdown
 import calino.malinov.ski.util.formatEventCountdown
 import calino.malinov.ski.util.formatRecurrenceRule
@@ -2191,14 +2187,6 @@ fun TaskDetailSurface(
         dueTime = picked
     }
     val repeatAnchor = task.recurrenceDate ?: due ?: today
-    val pickRepeatEnd = rememberDatePicker({ repeatAnchor.plusMonths(3) }) { picked ->
-        recurrence = recurrenceRule(
-            recurrenceFreqOf(recurrence) ?: RecurrenceFreq.Weekly,
-            recurrenceDaysOf(recurrence),
-            picked,
-        )
-    }
-
     LaunchedEffect(shown, pendingSave) {
         if (!shown || pendingSave) {
             if (!pendingSave) delay(220)
@@ -2497,7 +2485,6 @@ fun TaskDetailSurface(
                                             if (picked != null && due == null) due = today
                                             recurrence = picked
                                         },
-                                        pickUntil = pickRepeatEnd,
                                         // An existing series ends with an end date or a
                                         // delete; only a one-off can go back to "Never".
                                         allowNever = task.recurrence == null,
@@ -2976,6 +2963,8 @@ fun TasksSurface(
         taskCategoryOptions(tasks, statusTasks(filter), locale)
     }
     val categoryLabels = remember(categoryOptions) { categoryOptions.associate { it.key to it.label } }
+    val noCategory = stringResource(R.string.ed_task_no_category)
+    fun categoryName(key: String) = (categoryLabels[key] ?: key).ifEmpty { noCategory }
     fun project(target: TaskView) = TaskListSections(
         statusTasks = statusTasks(target.status),
         categoryOptions = categoryOptions,
@@ -3081,6 +3070,21 @@ fun TasksSurface(
                     )
                 }
                 if (!wideColumn) SegmentedFilter(filter, Modifier.fillMaxWidth()) { next -> if (next != filter) changeView { filter = next } }
+                AnimatedContent(
+                    targetState = categoryFilter,
+                    transitionSpec = { fadeIn(tween(CalinoMotion.ContentEnterMillis)) togetherWith fadeOut(tween(CalinoMotion.FadeThroughMillis)) },
+                    label = "active category filter",
+                ) { key ->
+                    if (key != null) {
+                        CalinoChip(
+                            text = categoryName(key),
+                            selected = true,
+                            removable = true,
+                            description = stringResource(R.string.ed_task_clear_category),
+                            onClick = { changeView { categoryFilter = null } },
+                        )
+                    }
+                }
                 Spacer(Modifier.height(if (wideColumn) 6.dp else 4.dp))
                 Box(Modifier.weight(1f).fillMaxWidth()) {
                     AnimatedContent(
@@ -3115,7 +3119,7 @@ fun TasksSurface(
                             active.sections.forEach { section ->
                                 val done = section.isCompletedHistory || activeView.status == TaskFilter.Completed
                                 val name = when (val key = section.key) {
-                                    is TaskSectionKey.Category -> categoryLabels[key.key].orEmpty().ifEmpty { context.getString(R.string.ed_task_no_category) }
+                                    is TaskSectionKey.Category -> categoryName(key.key)
                                     is TaskSectionKey.Date -> context.getString(key.bucket.titleRes())
                                 }
                                 taskSection(
@@ -3160,7 +3164,7 @@ fun TasksSurface(
                             }
                             if (!active.hasMatches) {
                                 item(key = "tasks-empty") {
-                                    TaskEmptyState(activeView.status, if (activeView.category != null) ({ changeView { categoryFilter = null } }) else null)
+                                    TaskEmptyState(activeView.status, activeView.category?.let(::categoryName))
                                 }
                             }
                         }
@@ -3336,18 +3340,29 @@ private fun TaskViewMenuChoice(label: String, chosen: Boolean, onClick: () -> Un
 }
 
 @Composable
-private fun TaskEmptyState(filter: TaskFilter, onClearCategory: (() -> Unit)? = null) {
-    val context = LocalContext.current
-    Column(Modifier.fillMaxWidth().padding(vertical = 46.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-        Box(Modifier.size(44.dp).clip(CircleShape).background(CalinoColors.AccentSoft), contentAlignment = Alignment.Center) { Text("✓", color = CalinoColors.Accent, fontSize = 20.sp) }
-        Text(if (filter == TaskFilter.Completed) context.getString(R.string.ed_nothing_completed) else context.getString(R.string.ed_clear_slate), style = CalinoTypography.titleMedium, modifier = Modifier.padding(top = 12.dp))
-        val message = when {
-            onClearCategory != null -> R.string.ed_task_category_empty
-            filter == TaskFilter.Completed -> R.string.ed_finished_tasks_empty
-            else -> R.string.ed_new_work_empty
+private fun TaskEmptyState(filter: TaskFilter, category: String?) {
+    val title = if (category != null) {
+        val message = when (filter) {
+            TaskFilter.All -> R.string.ed_task_category_empty
+            TaskFilter.Active -> R.string.ed_task_category_empty_active
+            TaskFilter.Completed -> R.string.ed_task_category_empty_closed
         }
-        Text(context.getString(message), style = CalinoTypography.bodySmall, color = CalinoColors.Ink2, modifier = Modifier.padding(top = 3.dp))
-        if (onClearCategory != null) TextButton(onClick = onClearCategory) { Text(stringResource(R.string.ed_task_clear_category)) }
+        stringResource(message, category)
+    } else {
+        stringResource(if (filter == TaskFilter.Completed) R.string.ed_nothing_completed else R.string.ed_clear_slate)
+    }
+    Column(Modifier.fillMaxWidth().padding(vertical = 46.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+        Box(Modifier.size(44.dp).clip(CircleShape).background(CalinoColors.AccentSoft), contentAlignment = Alignment.Center) {
+            if (category != null) Icon(CalinoIcons.Filter, contentDescription = null, tint = CalinoColors.Accent)
+            else Text("✓", color = CalinoColors.Accent, fontSize = 20.sp)
+        }
+        Text(title, style = CalinoTypography.titleMedium, textAlign = TextAlign.Center,
+            modifier = Modifier.padding(top = 12.dp), maxLines = 3, overflow = TextOverflow.Ellipsis)
+        if (category == null) {
+            val message = if (filter == TaskFilter.Completed) R.string.ed_finished_tasks_empty else R.string.ed_new_work_empty
+            Text(stringResource(message), style = CalinoTypography.bodySmall, color = CalinoColors.Ink2,
+                textAlign = TextAlign.Center, modifier = Modifier.padding(top = 3.dp))
+        }
     }
 }
 
@@ -4397,6 +4412,7 @@ fun QuickAddSheet(
     onSave: suspend (EditorDraft) -> Boolean = { true },
     onSaved: (EditorDraft) -> Unit = {},
     onSaveStarted: (EditorDraft) -> Unit = {},
+    demoMode: Boolean = false,
 ) {
     var mounted by remember { mutableStateOf(state.visible) }
     LaunchedEffect(state.visible) {
@@ -4417,6 +4433,7 @@ fun QuickAddSheet(
             onSaved = onSaved,
             visible = state.visible,
             morphFromAddPill = state.morphFromAddPill,
+            demoMode = demoMode,
         )
     }
 }

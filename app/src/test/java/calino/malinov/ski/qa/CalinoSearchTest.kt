@@ -47,6 +47,18 @@ class CalinoSearchTest {
         )
     }
 
+    @Test fun `relative search uses the clock and undated drafts keep the selected day`() {
+        val selected = base.minusWeeks(1)
+        fun action(line: String) = searchCalino(snapshot, line, selected, today = base).actions.single()
+        assertEquals(CalinoSearchResult.NavigateDate(base), action("today"))
+        val tomorrow = action("Book club 10am tomorrow") as CalinoSearchResult.AddEvent
+        assertEquals(base.plusDays(1), tomorrow.parsed.date)
+        assertEquals(base, tomorrow.inputBaseDate)
+        val undated = action("Book club 10am") as CalinoSearchResult.AddEvent
+        assertEquals(selected, undated.parsed.date)
+        assertEquals(selected, undated.inputBaseDate)
+    }
+
     @Test fun `pure relative date is navigation rather than creation`() {
         val result = searchCalino(snapshot, "next Friday", base).actions.single()
         assertTrue(result is CalinoSearchResult.NavigateDate)

@@ -87,6 +87,7 @@ import calino.malinov.ski.state.calinoSurfaceModeFor
 import calino.malinov.ski.state.calinoWindowClassFor
 import calino.malinov.ski.state.LocalFoldPosture
 import calino.malinov.ski.state.calinoLayoutSpec
+import calino.malinov.ski.state.LocalCalinoNow
 import calino.malinov.ski.state.LocalCalinoPreferences
 import calino.malinov.ski.state.LocalTimeFormat
 import calino.malinov.ski.data.repository.SyncState
@@ -152,6 +153,7 @@ fun CalinoSearchSheet(
     var closeRequest by remember { mutableIntStateOf(0) }
     val focusRequester = remember { FocusRequester() }
     val keyboard = LocalSoftwareKeyboardController.current
+    val today = LocalCalinoNow.current.today
     val contactsEnabled = LocalCalinoPreferences.current.contactsEnabled
     var filtersVisible by remember { mutableStateOf(false) }
     // Owned here so the dismiss gesture can ask whether the list is at its top:
@@ -163,7 +165,7 @@ fun CalinoSearchSheet(
     var candidateRevision by remember { mutableLongStateOf(-1L) }
     var candidateIds by remember { mutableStateOf<Set<String>?>(null) }
     var candidateLoading by remember { mutableStateOf(false) }
-    LaunchedEffect(query, snapshot, baseDate, journalsEnabled, contactsEnabled, options) {
+    LaunchedEffect(query, snapshot, baseDate, today, journalsEnabled, contactsEnabled, options) {
         candidateLoading = true
         candidateQuery = query
         candidateSnapshot = snapshot
@@ -179,6 +181,7 @@ fun CalinoSearchSheet(
                     snapshot = snapshot,
                     query = query,
                     baseDate = baseDate,
+                    today = today,
                     contactsEnabled = contactsEnabled,
                     journalsEnabled = journalsEnabled,
                     options = options,
@@ -195,6 +198,7 @@ fun CalinoSearchSheet(
                         snapshot = snapshot,
                         query = query,
                         baseDate = baseDate,
+                        today = today,
                         contactsEnabled = contactsEnabled,
                         journalsEnabled = journalsEnabled,
                         options = options.copy(recordTypes = sparseTypes),
@@ -209,11 +213,12 @@ fun CalinoSearchSheet(
     }
     val candidatesReady = !candidateLoading && candidateQuery == query && candidateSnapshot == snapshot &&
         candidateRevision == snapshot.revision
-    val results = remember(query, snapshot, baseDate, contactsEnabled, journalsEnabled, options, candidateIds, candidatesReady) {
+    val results = remember(query, snapshot, baseDate, today, contactsEnabled, journalsEnabled, options, candidateIds, candidatesReady) {
         searchCalino(
             snapshot = snapshot,
             query = query,
             baseDate = baseDate,
+            today = today,
             contactsEnabled = contactsEnabled,
             journalsEnabled = journalsEnabled,
             options = options,
@@ -308,13 +313,16 @@ fun CalinoSearchSheet(
             layoutSpec.splitPanes,
         )
         val compact = mode == CalinoSurfaceMode.BottomSheet
-        val resultCount = groupsCount(results)
+        val shownCommands = remember(commands, query) {
+            if (query.isBlank()) commands.take(CommandReachAtRest) else matchingCommands(commands, query)
+        }
+        val resultCount = groupsCount(results) + shownCommands.size
         val filterHeight = if (filtersVisible) 234 else 0
         val expandedHeight = when {
             // Header 70 + jump chips 76, then the commands the sheet offers at
             // rest, then the recents (or, with none, the hint).
             query.isBlank() && !filtersVisible -> {
-                val commandHeight = 32 + CommandRowHeightDp * minOf(commands.size, CommandReachAtRest)
+                val commandHeight = 32 + CommandRowHeightDp * shownCommands.size
                 val recentsHeight = if (recentSearches.isEmpty()) 64 else 78 + 44 * recentSearches.size
                 (140 + commandHeight + recentsHeight).dp
             }
@@ -443,7 +451,7 @@ fun CalinoSearchSheet(
                             showInitial = !filtersVisible,
                             baseDate = baseDate,
                             recents = recentSearches,
-                            commands = commands,
+                            commands = shownCommands,
                             onQueryChange = onQueryChange,
                             onClearRecents = onClearRecentSearches,
                             onCommand = { id -> onCommand(id) },
@@ -551,7 +559,14 @@ private fun SearchField(
             Icon(CalinoIcons.Search, contentDescription = null, tint = CalinoColors.Ink3, modifier = Modifier.size(20.dp))
             Box(Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
                 if (query.isEmpty()) {
-                    Text(stringResource(R.string.cal_search_or_jump), style = CalinoTypography.bodyLarge, color = CalinoColors.Ink3, maxLines = 1, softWrap = false, overflow = TextOverflow.Clip)
+                    BoxWithConstraints(Modifier.fillMaxWidth()) {
+                        val compact = maxWidth < 220.dp * LocalDensity.current.fontScale
+                        Text(
+                            stringResource(if (compact) R.string.cal_search else R.string.cal_search_or_jump),
+                            style = CalinoTypography.bodyLarge, color = CalinoColors.Ink3,
+                            maxLines = 1, overflow = TextOverflow.Ellipsis,
+                        )
+                    }
                 }
                 BasicTextField(
                     value = query,
@@ -727,8 +742,6 @@ private fun SearchResults(
     val tasksHeading = stringResource(R.string.cal_search_group_tasks)
     val journalHeading = stringResource(R.string.cal_search_group_journal)
     val contactsHeading = stringResource(R.string.cal_search_group_contacts)
-    val commandsHeading = stringResource(R.string.cal_search_group_actions)
-    val namedCommands = remember(commands, query) { matchingCommands(commands, query) }
     LazyColumn(
         modifier = Modifier.fillMaxWidth().then(if (query.isBlank()) Modifier else Modifier.heightIn(min = 160.dp)).padding(top = 4.dp),
         state = state,
@@ -737,10 +750,9 @@ private fun SearchResults(
             // With filters open the groups above are the whole story.
             if (showInitial) {
                 item("jump") { SearchJumpTo(baseDate, onSelect) }
-                val atRest = commands.take(CommandReachAtRest)
-                if (atRest.isNotEmpty()) {
-                    item("commands-header") { SearchCommandHeading(commandsHeading) }
-                    items(atRest, key = { "command:${it.id}" }) { command ->
+                if (commands.isNotEmpty()) {
+                    item("commands-header") { SearchCommandHeading(actionsHeading) }
+                    items(commands, key = { "command:${it.id}" }) { command ->
                         SearchCommandRow(command) { onCommand(command.id) }
                     }
                 }
@@ -759,13 +771,13 @@ private fun SearchResults(
                 }
             }
         } else {
-            if (namedCommands.isNotEmpty()) {
-                item("commands-header") { SearchCommandHeading(commandsHeading) }
-                items(namedCommands, key = { "command:${it.id}" }) { command ->
+            if (commands.isNotEmpty() || groups.actions.isNotEmpty()) {
+                item("commands-header") { SearchCommandHeading(actionsHeading) }
+                items(commands, key = { "command:${it.id}" }) { command ->
                     SearchCommandRow(command) { onCommand(command.id) }
                 }
             }
-            resultGroup(actionsHeading, groups.actions, onSelect)
+            items(groups.actions, key = { it.stableId }) { SearchResultRow(it, onSelect) }
             if (!groups.hasRecordMatches) item { SearchMessage(stringResource(R.string.cal_no_matching_records, query.trim())) }
             resultGroup(eventsHeading, groups.events, onSelect)
             resultGroup(tasksHeading, groups.tasks, onSelect)
@@ -776,32 +788,35 @@ private fun SearchResults(
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun SearchJumpTo(baseDate: LocalDate, onSelect: (CalinoSearchResult) -> Unit) {
+    val today = LocalCalinoNow.current.today
     val pickDate = rememberDatePicker({ baseDate }) { picked -> onSelect(CalinoSearchResult.NavigateDate(picked)) }
     SectionLabel(stringResource(R.string.cal_search_jump_to), Modifier.padding(start = 20.dp, end = 20.dp, top = 6.dp))
-    // Each chip keeps a 44dp lane around its 40dp body; the row's padding is trimmed to match.
+    // Measure the picker first. The shortcuts can wrap without squeezing its touch target.
     Row(
         Modifier.fillMaxWidth().padding(start = 14.dp, end = 14.dp, top = 8.dp, bottom = 6.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        listOf(
-            stringResource(R.string.cal_today) to baseDate,
-            stringResource(R.string.cal_tomorrow) to baseDate.plusDays(1),
-            stringResource(R.string.cal_next_week) to baseDate.plusWeeks(1),
-        ).forEach { (label, date) ->
-            val jumpDescription = when (date) {
-                baseDate -> stringResource(R.string.cal_go_today)
-                baseDate.plusDays(1) -> stringResource(R.string.cal_go_tomorrow)
-                else -> stringResource(R.string.cal_go_next_week)
-            }
-            SearchJumpChip(Modifier, jumpDescription, { onSelect(CalinoSearchResult.NavigateDate(date)) }) {
-                Text(label, style = CalinoTypography.labelMedium, color = CalinoColors.Ink, maxLines = 1, softWrap = false, modifier = Modifier.padding(horizontal = 13.dp))
+        FlowRow(
+            modifier = Modifier.weight(1f),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+            listOf(
+                Triple(R.string.cal_jump_today, R.string.cal_go_today, today),
+                Triple(R.string.cal_tomorrow, R.string.cal_go_tomorrow, today.plusDays(1)),
+                Triple(R.string.cal_next_week, R.string.cal_go_next_week, today.plusWeeks(1)),
+            ).forEach { (label, description, date) ->
+                SearchJumpChip(Modifier, stringResource(description), { onSelect(CalinoSearchResult.NavigateDate(date)) }) {
+                    Text(stringResource(label), style = CalinoTypography.labelMedium, color = CalinoColors.Ink,
+                        modifier = Modifier.padding(horizontal = 13.dp), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
             }
         }
-        Spacer(Modifier.weight(1f))
-        SearchJumpChip(Modifier, stringResource(R.string.cal_choose_date), pickDate) {
+        SearchJumpChip(Modifier.width(44.dp), stringResource(R.string.cal_choose_date), pickDate) {
             Icon(CalinoIcons.Calendar, contentDescription = null, tint = CalinoColors.Ink, modifier = Modifier.size(18.dp))
         }
     }

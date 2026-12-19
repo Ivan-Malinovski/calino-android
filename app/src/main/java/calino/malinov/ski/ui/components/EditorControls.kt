@@ -29,6 +29,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.Icon
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
@@ -56,6 +57,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.VisualTransformation
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import calino.malinov.ski.design.CalinoColors
@@ -156,6 +158,7 @@ fun CalinoChip(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     semanticsRole: Role = Role.Button,
+    removable: Boolean = false,
 ) {
     val chipDescription = stringResource(R.string.cal_chip_description, text, description)
     val selectedState = stringResource(if (selected) R.string.cal_selected_state else R.string.cal_not_selected_state)
@@ -189,7 +192,15 @@ fun CalinoChip(
                 .padding(horizontal = 14.dp, vertical = 8.dp),
             contentAlignment = Alignment.Center,
         ) {
-            Text(text, fontSize = 13.sp, color = ink)
+            if (removable) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text(text, modifier = Modifier.weight(1f, fill = false), fontSize = 13.sp, color = ink,
+                        maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Icon(CalinoIcons.X, contentDescription = null, modifier = Modifier.size(16.dp), tint = ink)
+                }
+            } else {
+                Text(text, fontSize = 13.sp, color = ink)
+            }
         }
     }
 }

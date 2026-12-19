@@ -2,18 +2,24 @@ package calino.malinov.ski
 
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTextReplacement
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import calino.malinov.ski.CalinoTestActions.FixtureDate
 import calino.malinov.ski.CalinoTestActions.WeekPager
+import calino.malinov.ski.data.CalinoContainer
+import calino.malinov.ski.data.model.NewJournal
+import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -61,6 +67,39 @@ class SettingsRetentionTest : CalinoUiTest() {
         compose.onNodeWithContentDescription("Default reminder: None")
             .performScrollTo()
             .assertIsDisplayed()
+    }
+
+    @Test fun searchTakesFocusAndFindsTheTourLanguageAndSamples() {
+        compose.openRoute("Settings")
+        compose.onNodeWithContentDescription("Search settings").performClick()
+        val field = compose.onNodeWithTag("Search settings").assertIsFocused()
+        field.performTextInput("tour")
+        compose.onNodeWithContentDescription("Open Replay the tour in Advanced settings").assertIsDisplayed()
+        field.performTextReplacement("language")
+        val language = compose.onNodeWithContentDescription("Open Language in Display settings")
+        if (android.os.Build.VERSION.SDK_INT >= 33) language.assertIsDisplayed() else language.assertDoesNotExist()
+        field.performTextReplacement("demo")
+        compose.onNodeWithContentDescription("Open Sample events in Calendars & sync settings").performClick()
+        compose.onNodeWithContentDescription("Sample events toggle").assertIsDisplayed()
+    }
+
+    @Test fun sampleResetCanBeCancelledAndOnlyAsksWhenEdited() {
+        val samples = CalinoContainer.get(compose.activity.applicationContext).fixtureRepository
+        openSettingsSection("Calendars & sync")
+        val toggle = compose.onNodeWithContentDescription("Sample events toggle")
+        toggle.performScrollTo().assertIsOn().performClick()
+        toggle.assertIsOff()
+        compose.runOnIdle {
+            runBlocking { samples.addJournal(NewJournal(FixtureDate, "Keep this", "Demo entry")) }
+        }
+        toggle.performClick()
+        compose.onNodeWithText("Cancel").performClick()
+        toggle.assertIsOff()
+        assertTrue(samples.snapshot().journals.any { it.title == "Keep this" })
+        toggle.performClick()
+        compose.onNodeWithText("Reset demo").performClick()
+        toggle.assertIsOn()
+        assertFalse(samples.snapshot().journals.any { it.title == "Keep this" })
     }
 
     @Test fun aToggleHoldsAcrossNavigation() {

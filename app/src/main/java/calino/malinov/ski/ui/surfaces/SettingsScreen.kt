@@ -49,6 +49,7 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.selection.SelectionContainer
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
@@ -83,6 +84,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithCache
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
@@ -200,6 +203,7 @@ private data class SettingsSearchEntry(
 
 private val SettingsSearchEntries = listOf(
     SettingsSearchEntry(R.string.set_time_format, SettingsSection.Display, R.string.set_regional_defaults, "clock 12 24 hour", R.string.set_search_terms_time_format),
+    SettingsSearchEntry(R.string.set_language, SettingsSection.Display, R.string.set_regional_defaults, "language locale", R.string.set_search_terms_language),
     SettingsSearchEntry(R.string.set_journal, SettingsSection.Display, R.string.set_surfaces, "navigation", R.string.set_search_terms_journal),
     SettingsSearchEntry(R.string.set_contacts, SettingsSection.Display, R.string.set_surfaces, "navigation", R.string.set_search_terms_contacts),
     SettingsSearchEntry(R.string.set_theme, SettingsSection.Display, R.string.set_theme, "appearance light dark system", R.string.set_search_terms_theme),
@@ -234,6 +238,7 @@ private val SettingsSearchEntries = listOf(
     SettingsSearchEntry(R.string.set_reminders_and_channels, SettingsSection.Reminders, R.string.set_delivery, "notifications", R.string.set_search_terms_reminders),
     SettingsSearchEntry(R.string.set_android_notification_settings, SettingsSection.Reminders, R.string.set_delivery, "sounds", R.string.set_search_terms_notification_settings),
     SettingsSearchEntry(R.string.set_calendars_and_accounts, SettingsSection.CalendarsSync, R.string.set_connected_accounts, "CalDAV address books", R.string.set_search_terms_calendars_accounts),
+    SettingsSearchEntry(R.string.set_sample_events, SettingsSection.CalendarsSync, R.string.set_connected_accounts, "sample demo", R.string.set_search_terms_samples),
     SettingsSearchEntry(R.string.set_subscribed_calendars, SettingsSection.CalendarsSync, R.string.set_subscribed_calendars, "ics", R.string.set_search_terms_subscribed_calendars),
     SettingsSearchEntry(R.string.set_background_sync, SettingsSection.CalendarsSync, R.string.set_sync_settings, "refresh frequency", R.string.set_search_terms_background_sync),
     SettingsSearchEntry(R.string.set_event_sync_range, SettingsSection.CalendarsSync, R.string.set_sync_settings, "offline search", R.string.set_search_terms_event_sync_range),
@@ -244,6 +249,7 @@ private val SettingsSearchEntries = listOf(
     SettingsSearchEntry(R.string.set_let_assistants_use_calino, SettingsSection.DataAccess, R.string.set_search_assistants, "Gemini AppFunctions", R.string.set_search_terms_assistants),
     SettingsSearchEntry(R.string.set_ai_photo_import, SettingsSection.DataAccess, R.string.set_ai_photo_import, "provider API key model", R.string.set_search_terms_ai_photo_import),
     SettingsSearchEntry(R.string.set_grow_details_from_events, SettingsSection.Advanced, R.string.set_motion, "animation container transform", R.string.set_search_terms_advanced_motion),
+    SettingsSearchEntry(R.string.set_replay_tour, SettingsSection.Advanced, R.string.set_about, "tour onboarding", R.string.set_search_terms_tour),
     SettingsSearchEntry(R.string.set_releases, SettingsSection.Advanced, R.string.set_about, "github releases download update", R.string.set_search_terms_releases),
     SettingsSearchEntry(R.string.set_version, SettingsSection.Advanced, R.string.set_about, "about version build release", R.string.set_search_terms_version),
 )
@@ -260,6 +266,7 @@ fun SettingsSurface(
     onOpenRecentlyDeleted: () -> Unit = {},
     onOpenMenu: (() -> Unit)? = null,
     calDavAccounts: List<CalDavAccount> = emptyList(),
+    hasLiveData: Boolean,
     // A non-null id asks the calendars surface to scroll that account into
     // view; `startAdding` asks it to open the add sheet on arrival.
     onOpenAccounts: (startAdding: Boolean, focusAccountId: String?) -> Unit = { _, _ -> },
@@ -413,6 +420,7 @@ fun SettingsSurface(
                         onOpenNotifications,
                         onOpenRecentlyDeleted,
                         calDavAccounts,
+                        hasLiveData,
                         onOpenAccounts,
                         onImportCalendar,
                         onExportCalendar,
@@ -431,6 +439,13 @@ fun SettingsSurface(
             }
         }
         val searchField: @Composable () -> Unit = {
+            val searchFocus = remember { FocusRequester() }
+            LaunchedEffect(searchOpen) {
+                if (searchOpen) {
+                    searchFocus.requestFocus()
+                    keyboard?.show()
+                }
+            }
             CalinoSearchField(
                 query = searchQuery,
                 onQueryChanged = { searchQuery = it },
@@ -438,11 +453,11 @@ fun SettingsSurface(
                 contentDescription = t(R.string.set_search_settings_field),
                 modifier = Modifier.fillMaxWidth()
                     .padding(horizontal = if (sideRail) 12.dp else 20.dp, vertical = 4.dp),
-                inputModifier = Modifier.testTag("Search settings"),
+                inputModifier = Modifier.focusRequester(searchFocus).testTag("Search settings"),
             )
         }
         val results: @Composable () -> Unit = {
-            SettingsSearchResults(searchQuery) { entry, title, group ->
+            SettingsSearchResults(searchQuery, hasLiveData) { entry, title, group ->
                 searchRequest += 1
                 searchTarget = SettingsSearchTarget(title, group, searchRequest)
                 sectionName = entry.section.name
@@ -650,7 +665,7 @@ private fun SettingsNavChip(
 }
 
 @Composable
-private fun SettingsSearchResults(query: String, onSelect: (SettingsSearchEntry, String, String) -> Unit) {
+private fun SettingsSearchResults(query: String, hasLiveData: Boolean, onSelect: (SettingsSearchEntry, String, String) -> Unit) {
     val context = LocalContext.current
     val hasProjectedCalendars = remember { CalinoContainer.get(context).projectedCalendars().isNotEmpty() }
     val words = query.trim().split(Regex("\\s+")).filter(String::isNotBlank)
@@ -658,6 +673,8 @@ private fun SettingsSearchResults(query: String, onSelect: (SettingsSearchEntry,
         val localizedSearchTerms = entry.localizedSearchTermsRes?.let(context::getString).orEmpty()
         val searchable = "${context.getString(entry.titleRes)} ${context.getString(entry.section.titleRes)} ${context.getString(entry.groupRes)} $localizedSearchTerms ${entry.description}"
         (entry.titleRes != R.string.set_let_assistants_use_calino || android.os.Build.VERSION.SDK_INT >= 36) &&
+            (entry.titleRes != R.string.set_language || android.os.Build.VERSION.SDK_INT >= 33) &&
+            (entry.titleRes != R.string.set_sample_events || !hasLiveData) &&
             (entry.titleRes != R.string.set_let_another_app_remind_me || hasProjectedCalendars) &&
             words.all { searchable.contains(it, ignoreCase = true) }
     }
@@ -695,6 +712,7 @@ private fun SettingsSectionContent(
     onOpenNotifications: () -> Unit,
     onOpenRecentlyDeleted: () -> Unit,
     calDavAccounts: List<CalDavAccount>,
+    hasLiveData: Boolean,
     onOpenAccounts: (Boolean, String?) -> Unit,
     onImportCalendar: () -> Unit,
     onExportCalendar: () -> Unit,
@@ -724,6 +742,7 @@ private fun SettingsSectionContent(
         SettingsSection.CalendarsSync -> SettingsPage {
             SyncSettings(
                 calDavAccounts,
+                hasLiveData,
                 onOpenAccounts,
                 webcalSubscriptions,
                 onRemoveWebcal,
@@ -1428,8 +1447,46 @@ private fun NotificationSettings(onOpenPreview: () -> Unit) {
 }
 
 @Composable
+private fun SampleEventsSetting() {
+    val preferences = LocalCalinoPreferences.current
+    val samples = CalinoContainer.get(LocalContext.current.applicationContext).fixtureRepository
+    var pendingChoice by remember { mutableStateOf<Boolean?>(null) }
+
+    fun applyChoice(shown: Boolean) {
+        preferences.setSampleChoice(if (shown) SampleCalendarChoice.Show else SampleCalendarChoice.Skip)
+        samples.setSamplesShown(shown)
+    }
+
+    SettingToggleRow(
+        t(R.string.set_sample_events),
+        t(R.string.set_sample_events_detail),
+        preferences.sampleChoice != SampleCalendarChoice.Skip,
+    ) { shown ->
+        if (samples.hasSampleEdits) pendingChoice = shown else applyChoice(shown)
+    }
+    pendingChoice?.let { shown ->
+        AlertDialog(
+            onDismissRequest = { pendingChoice = null },
+            containerColor = CalinoColors.Panel,
+            title = { Text(t(R.string.set_demo_reset_title)) },
+            text = { Text(t(R.string.set_demo_reset_detail)) },
+            confirmButton = {
+                TextButton(onClick = {
+                    pendingChoice = null
+                    applyChoice(shown)
+                }) { Text(t(R.string.set_demo_reset_confirm), color = CalinoColors.Rose) }
+            },
+            dismissButton = {
+                TextButton(onClick = { pendingChoice = null }) { Text(t(R.string.set_cancel)) }
+            },
+        )
+    }
+}
+
+@Composable
 private fun SyncSettings(
     accounts: List<CalDavAccount>,
+    hasLiveData: Boolean,
     onOpenAccounts: (Boolean, String?) -> Unit,
     webcalSubscriptions: List<calino.malinov.ski.data.model.WebcalSubscription>,
     onRemoveWebcal: (String) -> Unit,
@@ -1461,7 +1518,9 @@ private fun SyncSettings(
                     }
                     Column(Modifier.weight(1f).padding(start = 13.dp)) {
                         Text(t(R.string.set_no_calendar_accounts), style = CalinoTypography.bodyLarge.copy(fontWeight = FontWeight.Medium))
-                        Text(t(R.string.set_local_records_only_nothing_connected), style = CalinoTypography.bodySmall, color = CalinoColors.Ink3)
+                        if (!hasLiveData) {
+                            Text(t(R.string.set_demo_mode_detail), style = CalinoTypography.bodySmall, color = CalinoColors.Ink3)
+                        }
                     }
                     Box(Modifier.size(8.dp).clip(CircleShape).background(CalinoColors.Amber))
                 }
@@ -1483,19 +1542,9 @@ private fun SyncSettings(
                     )
                 }
             }
-            if (accounts.isEmpty()) {
-                // Only while nothing is connected: connecting a calendar replaces
-                // the samples, so the switch would have nothing to act on.
-                val context = LocalContext.current
+            if (!hasLiveData) {
                 SettingDivider()
-                SettingToggleRow(
-                    t(R.string.set_sample_events),
-                    t(R.string.set_sample_events_detail),
-                    preferences.sampleChoice != SampleCalendarChoice.Skip,
-                ) { shown ->
-                    preferences.setSampleChoice(if (shown) SampleCalendarChoice.Show else SampleCalendarChoice.Skip)
-                    CalinoContainer.get(context.applicationContext).fixtureRepository.setSamplesShown(shown)
-                }
+                SampleEventsSetting()
                 // The three sample calendars can be turned off one by one. This
                 // only hides them (their events are kept), and it is remembered.
                 calino.malinov.ski.data.repository.FixtureCalendars.forEach { calendar ->

@@ -69,6 +69,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.width
@@ -2769,6 +2770,7 @@ private fun CalinoAppContent(pocViewModel: PocRepositoryViewModel) {
                         onOpenRecentlyDeleted = { route = PockRoute.RecentlyDeleted },
                         onOpenMenu = { sidebarVisible = true },
                         calDavAccounts = calDavAccounts,
+                        hasLiveData = pocViewModel.hasLiveData,
                         onOpenAccounts = { startAdding, focusAccountId ->
                             accountsOrigin = PocReturnTarget.Settings
                             accountsAutoAdd = startAdding
@@ -3391,6 +3393,7 @@ private fun CalinoAppContent(pocViewModel: PocRepositoryViewModel) {
                 val quickAddDate = quickAddDateEpoch?.let(LocalDate::ofEpochDay) ?: selectedDate
                 val quickAddParent = quickAddParentTaskId?.let { id -> snapshot.tasks.firstOrNull { it.id == id } }
                 QuickAddSheet(
+                    demoMode = !pocViewModel.hasLiveData,
                     state = QuickAddSheetState(
                         visible = true,
                         kind = quickAddKind,
@@ -3408,17 +3411,17 @@ private fun CalinoAppContent(pocViewModel: PocRepositoryViewModel) {
                                     title = quickAddSeed,
                                     defaultDurationMinutes = defaults.defaultDuration.minutes,
                                     defaultReminderMinutes = defaults.defaultReminder.minutesBefore,
-                                ).copy(
-                                    startTime = quickAddStartMinute?.let {
-                                        java.time.LocalTime.MIDNIGHT.plusMinutes(it.toLong())
-                                    },
-                                    parentTaskId = quickAddParentTaskId,
-                                    touched = if (quickAddStartMinute != null) {
-                                        setOf(calino.malinov.ski.data.model.EditorField.Time)
-                                    } else {
-                                        emptySet()
-                                    },
                                 ).let { draft ->
+                                    // Only a grid slot overrides the time parsed from Search or shared text.
+                                    val minute = quickAddStartMinute
+                                    draft.copy(
+                                        startTime = minute?.let { java.time.LocalTime.MIDNIGHT.plusMinutes(it.toLong()) }
+                                            ?: draft.startTime,
+                                        parentTaskId = quickAddParentTaskId,
+                                        touched = if (minute == null) draft.touched
+                                            else draft.touched + calino.malinov.ski.data.model.EditorField.Time,
+                                    )
+                                }.let { draft ->
                                     // A subtask starts in its parent's list, categories and colour.
                                     quickAddParent?.let {
                                         draft.copy(calendarId = it.calendarId, categories = listOfNotNull(it.category), color = it.color)
@@ -3504,12 +3507,17 @@ private fun CalinoAppContent(pocViewModel: PocRepositoryViewModel) {
             else -> Unit
         }
 
+        val pillLane = LocalCalinoPillLane.current
+        val pillHeight = pillLane.addPillBounds?.let { with(toastLaneDensity) { it.height.toDp() } }
+            ?.coerceAtLeast(CalinoSpacing.ActionPillHeight) ?: CalinoSpacing.ActionPillHeight
+        val pillBottom = 20.dp + pillLane.bottomLift
         // Keep feedback in one compact lane above the add pill. The old
         // full-width banners made ordinary list content feel blocked, and the
         // error variant had no automatic expiry.
         Column(
             Modifier
                 .align(Alignment.BottomCenter)
+                .imePadding()
                 // The calendar keeps its detailed month endpoint above this
                 // lane: the zoom handle travels to the bottom of the surface,
                 // and a toast sitting on top of it made the wrap back a level
@@ -3517,19 +3525,19 @@ private fun CalinoAppContent(pocViewModel: PocRepositoryViewModel) {
                 // handle moves up exactly as far as the lane actually is.
                 .onGloballyPositioned { coordinates ->
                     val measured = with(toastLaneDensity) { coordinates.size.height.toDp() }
-                    toastLaneHeight = (measured - CalinoSpacing.PillClearance - 8.dp).coerceAtLeast(0.dp)
+                    toastLaneHeight = (measured - CalinoSpacing.PillClearance).coerceAtLeast(0.dp)
                 }
+                .navigationBarsPadding()
                 .padding(
                     start = 16.dp,
                     end = 16.dp,
-                    bottom = CalinoSpacing.PillClearance + 8.dp,
+                    bottom = pillBottom + pillHeight + 10.dp,
                 ),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             AnimatedVisibility(
                 visible = !pocViewModel.hasLiveData && !sampleNoticeDismissed && writeError == null &&
-                    preferences.sampleChoice != calino.malinov.ski.state.SampleCalendarChoice.Skip &&
                     !calino.malinov.ski.state.sampleChoicePending(preferences.sampleChoice, pocViewModel.hasLiveData, SampleClock.frozen) &&
                     route == currentRootRoute && !showDayModal && !journalReviewVisible &&
                     currentRootRoute in listOf(PockRoute.Day, PockRoute.Year, PockRoute.Range, PockRoute.Agenda),
@@ -3541,6 +3549,19 @@ private fun CalinoAppContent(pocViewModel: PocRepositoryViewModel) {
                 CalinoToast(
                     message = textContext.getString(R.string.host_sample_notice),
                     icon = CalinoIcon.Calendar,
+                    actionLabel = textContext.getString(R.string.host_add_calendar),
+                    onAction = {
+                        accountsOrigin = when (currentRootRoute) {
+                            PockRoute.Year -> PocReturnTarget.Year
+                            PockRoute.Range -> PocReturnTarget.Range
+                            PockRoute.Agenda -> PocReturnTarget.Agenda
+                            else -> PocReturnTarget.Calendar
+                        }
+                        accountsAutoAdd = true
+                        accountsFocusId = null
+                        accountsFocusSyncIssues = false
+                        route = PockRoute.Accounts
+                    },
                     onDismiss = { sampleNoticeDismissed = true },
                     dismissDescription = textContext.getString(R.string.host_sample_dismiss),
                 )
@@ -3600,7 +3621,6 @@ private fun CalinoAppContent(pocViewModel: PocRepositoryViewModel) {
 
         // The add affordance floats over the surfaces instead of taking
         // layout space; every scrollable root reserves PillClearance for it.
-        val pillLane = LocalCalinoPillLane.current
         // Keep the root glass source in the lane before any modal exists. A
         // modal can then draw its first collapsed frame from the same source;
         // its own recorded card backdrop replaces this on the next effect.
@@ -3730,7 +3750,7 @@ private fun CalinoAppContent(pocViewModel: PocRepositoryViewModel) {
             modifier = Modifier
                 .align(Alignment.BottomEnd)
                 .navigationBarsPadding()
-                .padding(bottom = 20.dp + pillLane.bottomLift)
+                .padding(bottom = pillBottom)
                 .graphicsLayer { alpha = predictiveBackPillAlpha },
             label = "add pill visibility",
         ) {
@@ -4242,13 +4262,10 @@ private fun CalinoAppContent(pocViewModel: PocRepositoryViewModel) {
                         searchQuery = ""
                     }
                     is CalinoSearchResult.AddEvent -> {
-                        selectedDate = result.parsed.date
+                        // The editor parses the line against the same anchor as its preview.
+                        // Using the result date here would advance “tomorrow” twice.
+                        openQuickAdd(QuickAddKind.Event, PocReturnTarget.Search, date = result.inputBaseDate)
                         quickAddSeed = result.raw
-                        quickAddKind = QuickAddKind.Event
-                        quickAddMorphFromAddPill = false
-                        quickAddOrigin = PocReturnTarget.Search
-                        editEventId = null
-                        route = PockRoute.QuickAdd
                     }
                     is CalinoSearchResult.Event -> {
                         selectedEventId = result.event.id

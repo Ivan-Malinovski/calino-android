@@ -3,6 +3,7 @@
     <string name="cal_show_day_pane">Tagesbereich anzeigen</string>
     <string name="cal_hide_day_pane">Tagesbereich ausblenden</string>
     <string name="cal_selected">ausgewählt</string>
+    <string name="cal_jump_today">Heute</string>
     <string name="cal_today">heute</string>
     <string name="cal_collapse_tasks_due">Aufgaben mit Fälligkeit am %1$s einklappen</string>
     <string name="cal_expand_tasks_due">Aufgaben mit Fälligkeit am %1$s ausklappen</string>
@@ -64,7 +65,6 @@
     <string name="cal_more_events">Mehr Ereignisse</string>
     <string name="cal_open_invitation">Einladung %1$s öffnen</string>
     <string name="cal_selected_day">Ausgewählter Tag</string>
-    <string name="cal_repeats_weekly">Wiederholt sich wöchentlich</string>
     <string name="cal_day_sidebar">Tages-Seitenleiste</string>
     <string name="cal_day_sidebar_page">Tages-Seitenleistenseite %1$s</string>
     <string name="cal_add_on_date">Am %1$s hinzufügen</string>

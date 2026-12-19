@@ -733,18 +733,10 @@ class FixtureRepository(
         current.copy(tasks = current.tasks.map { if (it.id == task.id) task else it })
     }
 
-    /**
-     * Restore the sample dataset around the repository's anchor.
-     *
-     * The container is process-scoped and instrumented tests share one process,
-     * so a test that completes a task or files an event would otherwise be
-     * visible to every test that runs after it. This is the seam the device
-     * harness resets through; nothing in the app calls it.
-     *
-     * The revision keeps climbing rather than returning to zero: observers key
-     * off it, and handing them a number they have already seen would let a
-     * stale snapshot look current.
-     */
+    /** Both settings choices replace the whole demo, including any edits and trash. */
+    var hasSampleEdits = false
+        private set
+
     /**
      * Settings' "Sample events" switch. On puts the sample records back (and
      * drops local edits, which sample mode never persisted anyway); off leaves an
@@ -757,7 +749,7 @@ class FixtureRepository(
         nextTaskId = 1
         nextJournalId = 1
         nextContactId = 1
-        update {
+        update(reset = true) {
             CalinoSnapshot(
                 events = emptyList(),
                 tasks = emptyList(),
@@ -768,13 +760,25 @@ class FixtureRepository(
         }
     }
 
+    /**
+     * Restore the sample dataset around the repository's anchor.
+     *
+     * The container is process-scoped and instrumented tests share one process,
+     * so a test that completes a task or files an event would otherwise be
+     * visible to every test that runs after it. This is the seam the device
+     * harness resets through, also used to enable sample events.
+     *
+     * The revision keeps climbing rather than returning to zero: observers key
+     * off it, and handing them a number they have already seen would let a
+     * stale snapshot look current.
+     */
     fun resetToFixtures() {
         trash.clear()
         nextEventId = 1
         nextTaskId = 1
         nextJournalId = 1
         nextContactId = 1
-        update {
+        update(reset = true) {
             CalinoSnapshot(
                 events = fixtureEvents(anchor),
                 tasks = sampleTasks(),
@@ -788,9 +792,10 @@ class FixtureRepository(
 
     private fun sampleTasks() = fixtureTasks(anchor) + if (includePreviewSamples) previewCategoryTasks(anchor) else emptyList()
 
-    private fun update(transform: (CalinoSnapshot) -> CalinoSnapshot) {
+    private fun update(reset: Boolean = false, transform: (CalinoSnapshot) -> CalinoSnapshot) {
         val current = snapshot()
         val next = transform(current).copy(revision = current.revision + 1)
+        hasSampleEdits = !reset
         state.value = next
         listeners.forEach { it(next) }
     }

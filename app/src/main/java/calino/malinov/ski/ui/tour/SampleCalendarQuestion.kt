@@ -7,6 +7,8 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
 import androidx.compose.foundation.background
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
@@ -29,7 +31,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.shadow
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -69,21 +70,20 @@ fun SampleCalendarQuestion(
         exit = fadeOut(tween(CalinoMotion.ContentExitMillis)),
     ) {
         Box(
-            Modifier
-                .fillMaxSize()
-                .background(Color.Black.copy(alpha = .26f))
-                // Swallows every touch the card's own buttons do not take, so
-                // nothing underneath answers a stray tap. The card's children
-                // see the event first (main pass, children before parents).
-                .pointerInput(Unit) {
+            Modifier.fillMaxSize().background(CalinoColors.scrim(.26f)),
+            contentAlignment = Alignment.Center,
+        ) {
+            // Intercept outside taps behind the card. A parent consuming each
+            // pointer change would also cancel slow scrolls inside the card.
+            Box(
+                Modifier.matchParentSize().pointerInput(Unit) {
                     awaitPointerEventScope {
                         while (true) awaitPointerEvent().changes.forEach { it.consume() }
                     }
-                }
-                .padding(horizontal = 24.dp),
-            contentAlignment = Alignment.Center,
-        ) {
+                },
+            )
             AnimatedVisibility(
+                modifier = Modifier.padding(horizontal = 24.dp),
                 visible = visible,
                 enter = fadeIn(tween(CalinoMotion.ContentEnterMillis, delayMillis = 60)) +
                     scaleIn(tween(CalinoMotion.ContentEnterMillis, delayMillis = 60), initialScale = .96f),
@@ -105,7 +105,8 @@ fun SampleCalendarQuestion(
                     contentColor = CalinoColors.Ink,
                 ) {
                     Column(
-                        Modifier.padding(start = 24.dp, top = 28.dp, end = 24.dp, bottom = 14.dp),
+                        Modifier.verticalScroll(rememberScrollState())
+                            .padding(start = 24.dp, top = 28.dp, end = 24.dp, bottom = 14.dp),
                         horizontalAlignment = Alignment.CenterHorizontally,
                     ) {
                         Box(

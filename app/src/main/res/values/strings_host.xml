@@ -1,6 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="host_sample_notice">Sample calendar\nAdd a calendar for your dates</string>
+    <string name="host_sample_notice">Demo calendar</string>
+    <string name="host_add_calendar">Add calendar</string>
+    <string name="host_demo_warning">Demo changes disappear when Calino restarts.</string>
     <string name="host_sample_dismiss">Dismiss sample calendar notice</string>
     <string name="host_export_write_error">The calendar export could not be written.</string>
     <string name="host_import_read_error">That calendar file could not be read.</string>

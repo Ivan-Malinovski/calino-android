@@ -13,6 +13,8 @@ import androidx.compose.ui.test.swipe
 import androidx.compose.ui.geometry.Offset
 import calino.malinov.ski.ui.components.SwipeDownDismissTag
 import androidx.test.espresso.Espresso
+import calino.malinov.ski.data.CalinoContainer
+import java.time.LocalDateTime
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import org.junit.Test
 import org.junit.Assert.assertFalse
@@ -62,6 +64,39 @@ class SearchQualityTest : CalinoUiTest() {
         openSearch()
         compose.onNodeWithContentDescription("Tomorrow, go to tomorrow").performClick()
         compose.waitUntil(3_000) { !compose.hasDescribedNode("Search Calino") }
+    }
+
+    @Test fun demoActionsAreClearOfThePillAndTheEditorExplainsTemporarySaves() {
+        val notice = compose.onNodeWithContentDescription("Dismiss sample calendar notice")
+        val pill = compose.onNodeWithContentDescription("Add on Mon, 18 May. Swipe up for views")
+        assertTrue(notice.fetchSemanticsNode().boundsInRoot.bottom < pill.fetchSemanticsNode().boundsInRoot.top)
+        compose.onNodeWithContentDescription("Add calendar").assertIsDisplayed()
+        pill.performClick()
+        compose.onNodeWithText("Demo changes disappear when Calino restarts.").assertIsDisplayed()
+    }
+
+    @Test fun todayAfterTomorrowReturnsToTheClockDate() {
+        openSearch()
+        compose.onNodeWithContentDescription("Tomorrow, go to tomorrow").performClick()
+        awaitDescribed("Add on Tue, 19 May. Swipe up for views")
+        openSearch()
+        compose.onNodeWithContentDescription("Today, go to today").performClick()
+        awaitDescribed("Add on Mon, 18 May. Swipe up for views")
+    }
+
+    @Test fun searchPreservesThePreviewedTimeAndAppliesTomorrowOnce() {
+        val repository = CalinoContainer.get(compose.activity).fixtureRepository
+        openSearch()
+        val line = "Book club 10am tomorrow"
+        compose.onNodeWithContentDescription("Search Calino").performTextInput(line)
+        compose.onNodeWithTag("add:$line").performClick()
+        awaitDescribed("Start date, Tue, 19 May")
+        compose.onNodeWithContentDescription("Save editor").performClick()
+        compose.waitUntil(5_000) {
+            repository.snapshot().events.any {
+                it.title == "Book club" && !it.allDay && it.start == LocalDateTime.of(2026, 5, 19, 10, 0)
+            }
+        }
     }
 
     @Test fun draggingDownOverScrolledResultsScrollsBackInsteadOfClosing() {

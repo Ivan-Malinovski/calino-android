@@ -144,9 +144,18 @@ data class EditorDraft(
         ).withEnd(endDay, endAt)
     }
 
+    val taskDue: LocalDate? get() = date.takeUnless { taskDueAbsent && !taskDueChanged }
+
+    /** Give a new series the day shown in the editor, just as task detail does. */
+    fun withRecurrence(rule: String?): EditorDraft = copy(
+        recurrence = rule,
+        recurrenceChanged = true,
+        taskDueChanged = taskDueChanged || (kind == PocQuickAddKind.Task && rule != null && taskDue == null),
+    )
+
     fun canSave(): Boolean = title.isNotBlank() &&
         (kind != PocQuickAddKind.Event || allDay || startTime == null || (durationMinutes ?: DefaultDurationMinutes) > 0) &&
-        !(kind == PocQuickAddKind.Task && recurrence != null && parentTaskId != null) &&
+        !(kind == PocQuickAddKind.Task && recurrence != null && (parentTaskId != null || taskDue == null)) &&
         !(kind == PocQuickAddKind.Task && recurrenceScope == RecurrenceEditScope.Future &&
             (recurrence != null || recurrenceId != null || recurrenceDate != null))
 
@@ -228,7 +237,7 @@ data class EditorDraft(
 
     fun toNewTask(): NewTask = NewTask(
         title = title.trim(),
-        due = date.takeUnless { taskDueAbsent && !taskDueChanged },
+        due = taskDue,
         color = color,
         category = categories.firstOrNull(),
         dueTime = startTime,
@@ -294,11 +303,10 @@ fun EditorDraft.applyInput(
         rawInput = input,
         title = if (input.isBlank()) "" else parsed.title,
         date = if (EditorField.Date in touched) date else parsed.date,
-        // A new task has no due date until the person gives one, by picking it
-        // or by writing "friday" or "at 5pm". The seeded day is only where the
-        // picker opens. Saved tasks and hand-set dates keep what they have.
+        // A typed repeat needs a day to start from even without an explicit date.
+        // Leave ordinary new tasks undated and respect hand-set or cleared dates.
         taskDueAbsent = if (isEditing || taskDueChanged || EditorField.Date in touched) taskDueAbsent
-        else !(parsed.dateStated || parsed.time != null),
+        else !(parsed.dateStated || parsed.time != null || parsed.recurrence != null || recurrence != null),
         startTime = when {
             EditorField.Time in touched -> startTime
             kind == PocQuickAddKind.Event || kind == PocQuickAddKind.Task -> parsed.time

@@ -181,6 +181,7 @@ fun EditorSurface(
     onSaveStarted: (EditorDraft) -> Unit = {},
     visible: Boolean = true,
     morphFromAddPill: Boolean = false,
+    demoMode: Boolean = false,
 ) {
     val context = LocalContext.current
     // The length a line with no stated end falls back to, which the parser
@@ -277,14 +278,6 @@ fun EditorSurface(
     val pickEndTime = rememberTimePicker({ draft.endTime }, title = stringResource(R.string.ed_editor_ends)) { picked ->
         draft = draft.withEnd(draft.endDate, picked)
     }
-    val pickUntil = rememberDatePicker({ draft.date.plusMonths(3) }) { picked ->
-        val freq = recurrenceFreqOf(draft.recurrence) ?: RecurrenceFreq.Weekly
-        draft = draft.copy(
-            recurrence = recurrenceRule(freq, recurrenceDaysOf(draft.recurrence), picked),
-            recurrenceChanged = true,
-        )
-    }
-
     // A form with little in it should not open a sheet the height of a full
     // one: the header and the form report how tall they are, and the sheet
     // asks for that plus its own handle and divider. The host caps it at the
@@ -380,6 +373,14 @@ fun EditorSurface(
                         .onSizeChanged { formHeightPx = it.height }
                         .padding(horizontal = 20.dp),
                 ) {
+                    if (demoMode) {
+                        Text(
+                            stringResource(R.string.host_demo_warning),
+                            style = CalinoTypography.bodySmall,
+                            color = CalinoColors.Ink2,
+                            modifier = Modifier.padding(vertical = 10.dp),
+                        )
+                    }
                     if (!draft.isEditing) {
                         KindSelector(draft.kind) { entry ->
                             draft = draft.copy(kind = entry).applyInput(draft.rawInput, baseDate, defaultDurationMinutes)
@@ -429,7 +430,6 @@ fun EditorSurface(
                             pickStartTime = pickStartTime,
                             pickEndDate = pickEndDate,
                             pickEndTime = pickEndTime,
-                            pickUntil = pickUntil,
                         )
                         kind == PocQuickAddKind.Task -> TaskEditorFields(
                             draft = draft,
@@ -445,7 +445,6 @@ fun EditorSurface(
                             onDraft = { draft = it },
                             pickStartDate = pickStartDate,
                             pickStartTime = pickStartTime,
-                            pickUntil = pickUntil,
                         )
                         else -> JournalEditorFields(
                             draft = draft,
@@ -618,7 +617,6 @@ private fun EventEditorFields(
     pickStartTime: () -> Unit,
     pickEndDate: () -> Unit,
     pickEndTime: () -> Unit,
-    pickUntil: () -> Unit,
 ) {
     val context = LocalContext.current
     val allDay = stringResource(R.string.ed_editor_all_day)
@@ -690,7 +688,7 @@ private fun EventEditorFields(
             onClick = onRecurrenceOpen,
         )
         EditorReveal(recurrenceOpen) {
-            EditorChoiceBlock { RecurrenceEditor(draft, onDraft, pickUntil) }
+            EditorChoiceBlock { RecurrenceEditor(draft, onDraft) }
         }
     }
     // Turning repeat on while editing conjures this whole block. It is the
@@ -735,7 +733,6 @@ private fun TaskEditorFields(
     onDraft: (EditorDraft) -> Unit,
     pickStartDate: () -> Unit,
     pickStartTime: () -> Unit,
-    pickUntil: () -> Unit,
 ) {
     val context = LocalContext.current
     val editorDateFormat = localizedDateFormatter("EEE, d MMM")
@@ -748,7 +745,7 @@ private fun TaskEditorFields(
     val pickTaskStart = rememberDatePicker({ draft.taskStartDate ?: draft.date.minusDays(1) }) {
         onDraft(draft.copy(taskStartDate = it, taskStartTime = null))
     }
-    val due = draft.date.takeUnless { draft.taskDueAbsent && !draft.taskDueChanged }
+    val due = draft.taskDue
     TaskRangeFields(
         start = draft.taskStartDate,
         due = due,
@@ -765,6 +762,7 @@ private fun TaskEditorFields(
         folded = true,
         onClearDue = {
             onDraft(draft.copy(taskDueAbsent = true, taskDueChanged = false,
+                touched = draft.touched + EditorField.Date + EditorField.Time,
                 startTime = null, taskStartDate = null, taskStartTime = null))
         },
         // Clear, Add start and This week sit behind the chevron the block draws.
@@ -820,7 +818,7 @@ private fun TaskEditorFields(
     if (draft.parentTaskId == null) {
         EditorValueRow(CalinoIcon.Repeat, stringResource(R.string.ed_editor_repeat),
             draft.recurrence?.let { formatRecurrenceRule(context, it, draft.date) } ?: stringResource(R.string.ed_editor_dont_repeat), onRecurrenceOpen)
-        EditorReveal(recurrenceOpen) { RecurrenceEditor(draft, onDraft, pickUntil) }
+        EditorReveal(recurrenceOpen) { RecurrenceEditor(draft, onDraft) }
     } else {
         Text(
             stringResource(R.string.ed_editor_subtasks_no_repeat),
@@ -1376,12 +1374,11 @@ private fun DescriptionSection(
 }
 
 @Composable
-private fun RecurrenceEditor(draft: EditorDraft, onDraft: (EditorDraft) -> Unit, pickUntil: () -> Unit) {
+private fun RecurrenceEditor(draft: EditorDraft, onDraft: (EditorDraft) -> Unit) {
     RecurrenceRuleEditor(
         rule = draft.recurrence,
         anchor = draft.date,
-        onRule = { onDraft(draft.copy(recurrence = it, recurrenceChanged = true)) },
-        pickUntil = pickUntil,
+        onRule = { onDraft(draft.withRecurrence(it)) },
     )
 }
 
@@ -1397,7 +1394,6 @@ internal fun RecurrenceRuleEditor(
     rule: String?,
     anchor: LocalDate,
     onRule: (String?) -> Unit,
-    pickUntil: () -> Unit,
     allowNever: Boolean = true,
     showLabel: Boolean = true,
 ) {
@@ -1408,6 +1404,9 @@ internal fun RecurrenceRuleEditor(
     // as chosen so removing it is possible and adding another keeps it.
     val days = recurrenceDaysOf(rule).ifEmpty { if (freq == RecurrenceFreq.Weekly) setOf(anchor.dayOfWeek) else emptySet() }
     val until = untilOf(rule)
+    val pickUntil = rememberDatePicker({ until ?: anchor.plusMonths(3) }) { picked ->
+        if (picked != until) onRule(recurrenceRule(freq, recurrenceDaysOf(rule), picked))
+    }
     val count = recurrenceCountOf(rule)
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         if (showLabel) EditorLabel(stringResource(R.string.ed_editor_repeat))
@@ -1431,7 +1430,7 @@ internal fun RecurrenceRuleEditor(
                 )
             }
         }
-        EditorReveal(freq == RecurrenceFreq.Weekly) {
+        EditorReveal(rule != null && freq == RecurrenceFreq.Weekly) {
             FlowRow(horizontalArrangement = Arrangement.spacedBy(7.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
                 DayOfWeek.entries.forEach { day ->
                     val on = day in days

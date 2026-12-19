@@ -73,7 +73,9 @@ internal fun TaskRangeFields(
     val setThisWeek = stringResource(R.string.ed_task_set_this_week)
     val clearStart = stringResource(R.string.ed_task_clear_start)
     val removeStart = stringResource(R.string.ed_task_remove_start)
-    val repeatingHint = stringResource(R.string.ed_task_repeat_range_hint)
+    val repeatingHint = stringResource(
+        if (due == null) R.string.err_repeating_task_needs_due_date else R.string.ed_task_repeat_range_hint,
+    )
     val invalidHint = stringResource(R.string.ed_task_start_before_due)
     val weekHint = stringResource(R.string.ed_task_week_range_hint)
     val shortHint = stringResource(R.string.ed_task_short_range_hint)

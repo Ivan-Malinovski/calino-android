@@ -2,6 +2,7 @@ package calino.malinov.ski
 
 import androidx.activity.ComponentActivity
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
@@ -137,6 +138,7 @@ class TaskRepeatEditTest {
         compose.onNodeWithContentDescription("Change task repeat").performScrollTo().performClick()
         // Nothing to end until it repeats.
         compose.onNodeWithText("Ends").assertDoesNotExist()
+        compose.onNodeWithContentDescription("Tue, Repeat on Tuesday").assertDoesNotExist()
         compose.onNodeWithContentDescription("Weekly, Repeat weekly").performScrollTo().performClick()
         compose.onNodeWithText("Ends", ignoreCase = true).performScrollTo().assertIsDisplayed()
         lift()
@@ -151,6 +153,17 @@ class TaskRepeatEditTest {
         compose.waitUntil(5_000L) { saved.get() != null }
 
         assertEquals("FREQ=WEEKLY;BYDAY=TU;COUNT=11", saved.get()?.recurrence)
+    }
+
+    @Test fun repeatEndPickerOpensOnTheDisplayedDate() {
+        val saved = AtomicReference<NewTask?>()
+        show(occurrence.copy(recurrence = "FREQ=WEEKLY;BYDAY=TU;UNTIL=20260519"), saved)
+        compose.onNodeWithContentDescription("Change task repeat").performScrollTo().performClick()
+        val endDate = compose.onNodeWithContentDescription("Ends: Tue, 19 May")
+        endDate.performScrollTo()
+        lift()
+        endDate.performClick()
+        compose.onNodeWithContentDescription("Tuesday, May 19, 2026").assertIsSelected()
     }
 
     @Test fun anEndDateReplacesTheCount() {

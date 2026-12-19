@@ -38,6 +38,7 @@ class SearchCommandsUiTest : CalinoUiTest() {
 
         compose.onNodeWithContentDescription("Search Calino").performTextInput("new task")
         compose.waitForIdle()
+        compose.onNodeWithText("ACTIONS").assertIsDisplayed()
         compose.onNodeWithContentDescription("New task").performClick()
 
         // The editor is open on the task it says it would make.
