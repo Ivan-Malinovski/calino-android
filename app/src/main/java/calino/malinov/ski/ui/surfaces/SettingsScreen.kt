@@ -161,6 +161,7 @@ import calino.malinov.ski.util.CalinoWeekStart
 import calino.malinov.ski.util.LocalCalinoLocale
 import calino.malinov.ski.util.WidgetEarlierToday
 import calino.malinov.ski.util.WidgetLookAhead
+import calino.malinov.ski.widget.isOneUiHome
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -220,6 +221,7 @@ private val SettingsSearchEntries = listOf(
     SettingsSearchEntry(R.string.set_hide_completed_tasks, SettingsSection.EventsTasks, R.string.set_tasks_in_calendar, "Hide completed tasks"),
     SettingsSearchEntry(R.string.set_widget_look_ahead, SettingsSection.EventsTasks, R.string.set_widgets, "home screen widget agenda days ahead scroll"),
     SettingsSearchEntry(R.string.set_widget_background_opacity, SettingsSection.EventsTasks, R.string.set_widgets, "agenda widget transparency wallpaper alpha"),
+    SettingsSearchEntry(R.string.set_widget_wallpaper_blur, SettingsSection.EventsTasks, R.string.set_widgets, "agenda widget wallpaper blur Samsung One UI Home"),
     SettingsSearchEntry(R.string.set_widget_outline, SettingsSection.EventsTasks, R.string.set_widgets, "agenda widget border hairline outline"),
     SettingsSearchEntry(R.string.set_widget_earlier_today, SettingsSection.EventsTasks, R.string.set_widgets, "home screen widget finished past events dim hide"),
     SettingsSearchEntry(R.string.set_default_duration, SettingsSection.EventsTasks, R.string.set_new_event_defaults, "Default duration"),
@@ -668,6 +670,7 @@ private fun SettingsNavChip(
 private fun SettingsSearchResults(query: String, hasLiveData: Boolean, onSelect: (SettingsSearchEntry, String, String) -> Unit) {
     val context = LocalContext.current
     val hasProjectedCalendars = remember { CalinoContainer.get(context).projectedCalendars().isNotEmpty() }
+    val oneUiHome = isOneUiHome(context)
     val words = query.trim().split(Regex("\\s+")).filter(String::isNotBlank)
     val matches = SettingsSearchEntries.filter { entry ->
         val localizedSearchTerms = entry.localizedSearchTermsRes?.let(context::getString).orEmpty()
@@ -676,6 +679,7 @@ private fun SettingsSearchResults(query: String, hasLiveData: Boolean, onSelect:
             (entry.titleRes != R.string.set_language || android.os.Build.VERSION.SDK_INT >= 33) &&
             (entry.titleRes != R.string.set_sample_events || !hasLiveData) &&
             (entry.titleRes != R.string.set_let_another_app_remind_me || hasProjectedCalendars) &&
+            (entry.titleRes != R.string.set_widget_wallpaper_blur || oneUiHome) &&
             words.all { searchable.contains(it, ignoreCase = true) }
     }
     LazyColumn(
@@ -1118,6 +1122,14 @@ private fun EventSettings() {
                 percent = preferences.widgetBackgroundOpacity,
                 onPercentChange = preferences.setWidgetBackgroundOpacity,
             )
+            if (isOneUiHome(LocalContext.current)) {
+                SettingToggleRow(
+                    t(R.string.set_widget_wallpaper_blur),
+                    t(R.string.set_widget_wallpaper_blur_description),
+                    preferences.widgetWallpaperBlur,
+                    preferences.setWidgetWallpaperBlur,
+                )
+            }
             SettingToggleRow(
                 t(R.string.set_widget_outline),
                 t(R.string.set_widget_outline_description),

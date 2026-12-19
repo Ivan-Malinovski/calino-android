@@ -169,6 +169,8 @@ data class CalinoPreferences(
     val setWidgetEarlierToday: (WidgetEarlierToday) -> Unit = {},
     val widgetBackgroundOpacity: Int = DEFAULT_WIDGET_BACKGROUND_OPACITY,
     val setWidgetBackgroundOpacity: (Int) -> Unit = {},
+    val widgetWallpaperBlur: Boolean = false,
+    val setWidgetWallpaperBlur: (Boolean) -> Unit = {},
     val widgetOutline: Boolean = false,
     val setWidgetOutline: (Boolean) -> Unit = {},
     val showEndTimes: Boolean = true,
@@ -310,6 +312,8 @@ interface CalinoPreferenceStore {
     fun saveWidgetEarlierToday(earlier: WidgetEarlierToday)
     fun loadWidgetBackgroundOpacity(): Int
     fun saveWidgetBackgroundOpacity(percent: Int)
+    fun loadWidgetWallpaperBlur(): Boolean
+    fun saveWidgetWallpaperBlur(enabled: Boolean)
     fun loadWidgetOutline(): Boolean
     fun saveWidgetOutline(show: Boolean)
     fun loadShowEndTimes(): Boolean
@@ -423,6 +427,7 @@ interface CalinoPreferenceStore {
         private var widgetLookAhead = WidgetLookAhead.Default
         private var widgetEarlierToday = WidgetEarlierToday.Default
         private var widgetBackgroundOpacity = DEFAULT_WIDGET_BACKGROUND_OPACITY
+        private var widgetWallpaperBlur = false
         private var widgetOutline = false
         private var endTimes = true
         private var rangeMultiDayEventsInHeader = true
@@ -491,6 +496,8 @@ interface CalinoPreferenceStore {
         override fun saveWidgetEarlierToday(earlier: WidgetEarlierToday) { widgetEarlierToday = earlier }
         override fun loadWidgetBackgroundOpacity() = widgetBackgroundOpacity
         override fun saveWidgetBackgroundOpacity(percent: Int) { widgetBackgroundOpacity = percent.coerceIn(0, 100) }
+        override fun loadWidgetWallpaperBlur() = widgetWallpaperBlur
+        override fun saveWidgetWallpaperBlur(enabled: Boolean) { widgetWallpaperBlur = enabled }
         override fun loadWidgetOutline() = widgetOutline
         override fun saveWidgetOutline(show: Boolean) { widgetOutline = show }
         override fun loadShowEndTimes() = endTimes
@@ -689,6 +696,9 @@ class SharedPreferencesPreferenceStore(context: Context) : CalinoPreferenceStore
     override fun saveWidgetBackgroundOpacity(percent: Int) =
         prefs.edit().putInt(WidgetBackgroundOpacityKey, percent.coerceIn(0, 100)).apply()
 
+    override fun loadWidgetWallpaperBlur(): Boolean = prefs.getBoolean(WidgetWallpaperBlurKey, false)
+    override fun saveWidgetWallpaperBlur(enabled: Boolean) = putBoolean(WidgetWallpaperBlurKey, enabled)
+
     override fun loadWidgetOutline(): Boolean = prefs.getBoolean(WidgetOutlineKey, false)
     override fun saveWidgetOutline(show: Boolean) = putBoolean(WidgetOutlineKey, show)
 
@@ -802,6 +812,7 @@ class SharedPreferencesPreferenceStore(context: Context) : CalinoPreferenceStore
         const val WidgetLookAheadKey = "widget_look_ahead"
         const val WidgetEarlierTodayKey = "widget_earlier_today"
         const val WidgetBackgroundOpacityKey = "widget_background_opacity"
+        const val WidgetWallpaperBlurKey = "widget_wallpaper_blur"
         const val WidgetOutlineKey = "widget_outline"
         const val ShowEndTimesKey = "show_end_times"
         const val RangeMultiDayEventsInHeaderKey = "range_multi_day_events_in_header"
@@ -879,6 +890,7 @@ fun rememberCalinoPreferences(
     var widgetLookAhead by remember(store) { mutableStateOf(store.loadWidgetLookAhead()) }
     var widgetEarlierToday by remember(store) { mutableStateOf(store.loadWidgetEarlierToday()) }
     var widgetBackgroundOpacity by remember(store) { mutableIntStateOf(store.loadWidgetBackgroundOpacity()) }
+    var widgetWallpaperBlur by remember(store) { mutableStateOf(store.loadWidgetWallpaperBlur()) }
     var widgetOutline by remember(store) { mutableStateOf(store.loadWidgetOutline()) }
     // A widget setting has to reach widgets that are already on the home screen.
     // They hold a Glance session open and do not re-read preferences on their own,
@@ -989,6 +1001,14 @@ fun rememberCalinoPreferences(
             if (percent != widgetBackgroundOpacity) {
                 widgetBackgroundOpacity = percent
                 store.saveWidgetBackgroundOpacity(percent)
+                widgetScope.launch { calino.malinov.ski.widget.CalinoWidgets.update(appContext) }
+            }
+        },
+        widgetWallpaperBlur = widgetWallpaperBlur,
+        setWidgetWallpaperBlur = { enabled ->
+            if (enabled != widgetWallpaperBlur) {
+                widgetWallpaperBlur = enabled
+                store.saveWidgetWallpaperBlur(enabled)
                 widgetScope.launch { calino.malinov.ski.widget.CalinoWidgets.update(appContext) }
             }
         },

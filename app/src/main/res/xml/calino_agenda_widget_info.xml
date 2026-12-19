@@ -6,6 +6,7 @@
     mostly rendered an unchanged list.
 -->
 <appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
     android:minWidth="180dp"
     android:minHeight="110dp"
     android:minResizeWidth="180dp"
@@ -17,4 +18,6 @@
     android:previewLayout="@layout/calino_widget_preview"
     android:description="@string/calino_widget_description"
     android:resizeMode="horizontal|vertical"
-    android:widgetCategory="home_screen" />
+    android:widgetCategory="home_screen"
+    app:widgetStyle="colorful"
+    app:widgetSize="medium|large|extraLarge|extraLargeLong" />

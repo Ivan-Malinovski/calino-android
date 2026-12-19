@@ -51,6 +51,7 @@ write failures in the pill lane and Settings → Calendars & sync).
 ## Native extras the web cannot have
 
 - Home-screen widgets (`widget/`): scrolling agenda, size-aware, themed. Both agenda styles can use a translucent background without fading text or cards, plus an optional outline.
+- Both agenda widgets have an experimental, off-by-default wallpaper blur option for Samsung One UI Home at 1–99% background opacity. The launcher owns the effect. The provider declarations are static and may affect Samsung’s widget picker or size choices even with blur off. Verify whether One UI Home honors the background ID inside Glance’s hierarchy and whether existing widgets pick up the provider metadata without being re-added. [One UI blur proof of concept](https://github.com/thatjoshguy67/blur-widget-demo/wiki/One-UI-Blur-Integration)
 - Wear OS companion (`wear/`): the phone stays authoritative; local Data Layer only.
 - Android Calendar Provider: outbound projection (`platform/CalendarProjection*`)
   and device-calendar import/write-back (`docs/calendar-provider.md`).

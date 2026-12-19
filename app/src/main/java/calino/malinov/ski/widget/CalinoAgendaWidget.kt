@@ -28,6 +28,7 @@ import androidx.glance.appwidget.GlanceAppWidget
 import androidx.glance.appwidget.LocalAppWidgetOptions
 import androidx.glance.appwidget.SizeMode
 import androidx.glance.appwidget.action.actionStartActivity
+import androidx.glance.appwidget.appWidgetBackground
 import androidx.glance.appwidget.cornerRadius
 import androidx.glance.appwidget.lazy.LazyColumn
 import androidx.glance.appwidget.lazy.items
@@ -189,13 +190,15 @@ abstract class CalinoAgendaWidget internal constructor(
         val opacity = if (isAgenda) WidgetSettings.backgroundOpacity else DEFAULT_WIDGET_BACKGROUND_OPACITY
         val outline = if (isAgenda && WidgetSettings.showOutline) WidgetOutlineShape.forScale(LocalWidgetScale.current) else null
 
-        Box(
-            modifier = GlanceModifier
-                .fillMaxSize()
-                .background(CalinoWidgetColors.canvas(opacity))
-                .cornerRadius(outline?.radius?.dp ?: 20.wdp)
-                .clickable(openAgenda(today)),
-        ) {
+        val canvas = GlanceModifier
+            .fillMaxSize()
+            .background(CalinoWidgetColors.canvas(opacity))
+            .cornerRadius(outline?.radius?.dp ?: 20.wdp)
+            .clickable(openAgenda(today))
+        val blur = shouldUseWidgetWallpaperBlur(content, WidgetSettings.wallpaperBlurEnabled, opacity) {
+            isOneUiHome(context)
+        }
+        Box(modifier = if (blur) canvas.appWidgetBackground() else canvas) {
             if (outline != null) WidgetOutline(outline, opacity)
             when {
                 agenda == null -> Notice(context.getString(R.string.sys_widget_connect), context.getString(R.string.sys_widget_setup))
