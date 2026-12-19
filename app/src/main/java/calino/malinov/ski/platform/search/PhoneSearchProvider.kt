@@ -67,7 +67,7 @@ class PhoneSearchProvider : ContentProvider() {
                 cursor.addRow(
                     arrayOf<Any>(
                         index.toLong(),
-                        item.title,
+                        if (item.cancelled) context.getString(R.string.task_cancelled) + " · " + item.title else item.title,
                         item.subtitle(clock24, context.resources.configuration.locales[0], context.getString(R.string.sys_all_day)),
                         item.itemId,
                         if (item.kind == "task") R.drawable.ic_search_task else R.drawable.ic_search_event,

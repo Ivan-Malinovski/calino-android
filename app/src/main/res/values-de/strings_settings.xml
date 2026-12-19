@@ -39,7 +39,7 @@
     <string name="set_how_much_of_a_busy_day_a_month_cell_shows">Wie viel eines vollen Tages eine Monatszelle anzeigt</string>
     <string name="set_sometime_this_week">Irgendwann diese Woche</string>
     <string name="set_week_tasks_range_badge_sheet_shelf">week tasks range badge sheet shelf</string>
-    <string name="set_hide_completed_tasks">Erledigte Aufgaben ausblenden</string>
+    <string name="set_hide_completed_tasks">Erledigte oder abgebrochene Aufgaben ausblenden</string>
     <string name="set_tasks_in_calendar">Aufgaben im Kalender</string>
     <string name="set_keep_finished_work_out_of_the_calendar">Erledigte Aufgaben aus dem Kalender ausblenden</string>
     <string name="set_default_duration">Standarddauer</string>

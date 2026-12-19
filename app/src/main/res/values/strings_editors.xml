@@ -480,9 +480,9 @@
     <string name="ed_later">Later</string>
     <string name="ed_no_date">No date</string>
     <string name="ed_completed">Completed</string>
-    <string name="ed_nothing_completed">Nothing completed yet</string>
+    <string name="ed_nothing_completed">No closed tasks yet</string>
     <string name="ed_clear_slate">A clear slate</string>
-    <string name="ed_finished_tasks_empty">Finished tasks will settle here.</string>
+    <string name="ed_finished_tasks_empty">Completed and cancelled tasks appear here.</string>
     <string name="ed_new_work_empty">New work can land here when you are ready.</string>
     <string name="ed_task_filter">Task filter</string>
     <string name="ed_bucket_title">%1$s · %2$d</string>
@@ -557,7 +557,7 @@
     <plurals name="ed_more_occurrences_count"><item quantity="one">%1$d more occurrences</item><item quantity="other">%1$d more occurrences</item></plurals>
     <string name="ed_task_filter_all">All</string>
     <string name="ed_task_filter_active">Active</string>
-    <string name="ed_task_filter_completed">Completed</string>
+    <string name="ed_task_filter_completed">Closed</string>
     <string name="ed_task_view_options">Task view options</string>
     <string name="ed_task_group_by">Group by</string>
     <string name="ed_task_group_current">Group: %1$s</string>
@@ -568,7 +568,7 @@
     <string name="ed_task_search_categories">Find a category</string>
     <string name="ed_task_category_empty">No tasks in %1$s</string>
     <string name="ed_task_category_empty_active">No active tasks in %1$s</string>
-    <string name="ed_task_category_empty_closed">No completed tasks in %1$s</string>
+    <string name="ed_task_category_empty_closed">No closed tasks in %1$s</string>
     <string name="ed_task_clear_category">Clear category</string>
     <string name="ed_task_edit_named">Edit %1$s</string>
     <string name="ed_task_subtasks_count">Subtasks · %1$d of %2$d</string>
@@ -609,4 +609,10 @@
         <item quantity="one">%1$d year old</item>
         <item quantity="other">%1$d years old</item>
     </plurals>
+    <string name="task_status">Status</string>
+    <string name="task_progress">In progress</string>
+    <string name="task_cancelled">Cancelled</string>
+    <string name="task_cancel">Cancel task</string>
+    <string name="task_cancel_one">Cancel this occurrence</string>
+    <string name="task_cancel_series">Cancel entire series</string>
 </resources>

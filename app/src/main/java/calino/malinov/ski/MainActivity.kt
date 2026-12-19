@@ -170,6 +170,7 @@ import calino.malinov.ski.data.model.NewEvent
 import calino.malinov.ski.data.model.NewJournal
 import calino.malinov.ski.state.defaultEventCalendarId
 import calino.malinov.ski.state.eventDestinationCalendars
+import calino.malinov.ski.data.repository.setCancelled
 import calino.malinov.ski.state.isRecurringTask
 import calino.malinov.ski.state.weekTask
 import calino.malinov.ski.state.scheduledTask
@@ -1934,7 +1935,7 @@ private fun CalinoAppContent(pocViewModel: PocRepositoryViewModel) {
         while (pending.isNotEmpty()) {
             val parentId = pending.removeFirst()
             tasks.filter { it.parentTaskId == parentId && visited.add(it.id) }.forEach { child ->
-                if (!child.done) open += child
+                if (!child.closed) open += child
                 pending += child.id
             }
         }
@@ -1947,6 +1948,10 @@ private fun CalinoAppContent(pocViewModel: PocRepositoryViewModel) {
      * either way; surfaces such as the task list commit it at release.
      */
     fun setTaskDone(task: CalTask, done: Boolean, undoable: Boolean = true) {
+        if (task.cancelled) {
+            launchWrite({ repository.setCancelled(task, false) })
+            return
+        }
         val open = if (done) openSubtasksOf(task) else emptyList()
         if (open.isNotEmpty()) {
             // The parent's undo waits for the answer: offered on the pill
@@ -1993,7 +1998,9 @@ private fun CalinoAppContent(pocViewModel: PocRepositoryViewModel) {
             TaskMenuAction.Today -> launchWrite({ repository.rescheduleTask(task.id, now.today) }) { showUndo(it) }
             TaskMenuAction.Tomorrow -> launchWrite({ repository.rescheduleTask(task.id, now.today.plusDays(1)) }) { showUndo(it) }
             TaskMenuAction.NextWeek -> launchWrite({ repository.rescheduleTask(task.id, now.today.plusDays(7)) }) { showUndo(it) }
-            TaskMenuAction.ToggleDone -> setTaskDone(task, !task.done)
+            TaskMenuAction.Cancel -> launchWrite({ repository.setCancelled(task, true, RecurrenceEditScope.This) })
+            TaskMenuAction.CancelSeries -> launchWrite({ repository.setCancelled(task, true, RecurrenceEditScope.All) })
+            TaskMenuAction.ToggleDone -> setTaskDone(task, !task.closed)
             TaskMenuAction.Duplicate -> launchWrite({ repository.duplicateTask(task, textContext.getString(R.string.host_copy_suffix)) })
             TaskMenuAction.ConvertToEvent -> launchWrite({ repository.convertTaskToEvent(task) })
             TaskMenuAction.Delete -> if (task.isRecurringTask()) taskDeleteSheetTarget = task else pendingTaskDelete = task
@@ -2116,6 +2123,16 @@ private fun CalinoAppContent(pocViewModel: PocRepositoryViewModel) {
             PocReturnTarget.Agenda -> PockRoute.Agenda
             PocReturnTarget.Search -> searchOriginRoute.also { searchVisible = true }
             else -> PockRoute.Day
+        }
+    }
+
+    // Cancelling a series replaces the edited occurrence with its master.
+    // The disappearing detail can no longer run its delayed onSaved callback.
+    // Clear the route now so reopening cannot resurrect that editor.
+    LaunchedEffect(route, selectedTaskId, selectedTask == null) {
+        if (route == PockRoute.TaskDetail && selectedTaskId != null && selectedTask == null) {
+            selectedTaskId = null
+            restoreTaskDetailOrigin()
         }
     }
 
@@ -2424,7 +2441,7 @@ private fun CalinoAppContent(pocViewModel: PocRepositoryViewModel) {
         val sharedLaneWidthPx = with(LocalDensity.current) { sharedLaneWidth.toPx() }
         val sharedEventIndex = remember(calendarEvents) { EventDateIndex.build(calendarEvents) }
         val sharedTasksByDueDate = remember(calendarTasks, preferences.hideCompletedTasks) {
-            calendarTasks.filter { it.due != null && !(preferences.hideCompletedTasks && it.done) }
+            calendarTasks.filter { it.due != null && !(preferences.hideCompletedTasks && it.closed) }
                 .groupBy { it.due!! }
                 .mapValues { (date, tasks) -> tasksDueOn(tasks, date) }
         }
@@ -3370,7 +3387,7 @@ private fun CalinoAppContent(pocViewModel: PocRepositoryViewModel) {
                     // Same route, same origin: back still returns to where the
                     // parent was opened from.
                     onOpenSubtask = { child -> openTaskDetail(child, taskDetailOrigin) },
-                    onToggleSubtask = { child -> setTaskDone(child, !child.done) },
+                    onToggleSubtask = { child -> setTaskDone(child, !child.closed) },
                 )
             }
             else -> Unit
@@ -3471,7 +3488,7 @@ private fun CalinoAppContent(pocViewModel: PocRepositoryViewModel) {
                         }
                     },
                     relatedCandidates = remember(snapshot.tasks) {
-                        snapshot.tasks.filterNot { it.done }.map { it.id to it.title }
+                        snapshot.tasks.filterNot { it.closed }.map { it.id to it.title }
                     },
                     onPhoto = if (quickAddKind == QuickAddKind.Event && aiSettingsStore.load().hasApiKey) ::requestPhotoImport else null,
                     // Opening the full editor replaces the compact event

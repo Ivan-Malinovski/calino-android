@@ -39,7 +39,7 @@
     <string name="set_how_much_of_a_busy_day_a_month_cell_shows">How much of a busy day a month cell shows</string>
     <string name="set_sometime_this_week">Sometime this week</string>
     <string name="set_week_tasks_range_badge_sheet_shelf">week tasks range badge sheet shelf</string>
-    <string name="set_hide_completed_tasks">Hide completed tasks</string>
+    <string name="set_hide_completed_tasks">Hide completed or cancelled tasks</string>
     <string name="set_tasks_in_calendar">Tasks in calendar</string>
     <string name="set_keep_finished_work_out_of_the_calendar">Keep finished work out of the calendar</string>
     <string name="set_default_duration">Default duration</string>

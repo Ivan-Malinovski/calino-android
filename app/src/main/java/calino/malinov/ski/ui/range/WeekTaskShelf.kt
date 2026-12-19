@@ -605,15 +605,15 @@ private fun WeekTaskChip(
     ) {
         // Completion keeps its own lane, like the list rows.
         Box(
-            Modifier.fillMaxHeight().width(WeekChipCompletionLane).calinoPressable(role = Role.Checkbox) { onDone(task, !task.done) }
+            Modifier.fillMaxHeight().width(WeekChipCompletionLane).calinoPressable(role = Role.Checkbox) { onDone(task, !task.closed) }
                 .semantics { contentDescription = checkboxDescription; stateDescription = checkedState },
             contentAlignment = Alignment.CenterEnd,
-        ) { TaskCheckbox(task.done, color, Modifier.size(14.dp), circular = true) }
+        ) { if (task.cancelled) androidx.compose.material3.Icon(CalinoIcons.Cancelled, stringResource(R.string.task_cancelled), Modifier.size(14.dp), tint = CalinoColors.Ink3) else TaskCheckbox(task.done, color, Modifier.size(14.dp), circular = true) }
         Text(
             task.title, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis,
             modifier = Modifier.padding(start = 6.dp, end = 12.dp).widthIn(max = 220.dp),
-            color = if (task.done) CalinoColors.Ink3 else CalinoColors.Ink,
-            textDecoration = if (task.done) TextDecoration.LineThrough else null,
+            color = if (task.closed) CalinoColors.Ink3 else CalinoColors.Ink,
+            textDecoration = if (task.closed) TextDecoration.LineThrough else null,
             fontSize = 12.5.sp,
         )
     }

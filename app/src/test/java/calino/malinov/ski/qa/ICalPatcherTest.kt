@@ -32,6 +32,32 @@ class ICalPatcherTest {
 
     private fun ics(vararg lines: String) = lines.joinToString("\r\n") + "\r\n"
 
+    @Test fun cancellationRoundTripsWithoutCompletingOrMovingTheSeries() {
+        val original = ics("BEGIN:VCALENDAR", "VERSION:2.0", "BEGIN:VTODO", "UID:water", "SUMMARY:Plants",
+            "DTSTART;VALUE=DATE:20260601", "DUE;VALUE=DATE:20260601", "RRULE:FREQ=DAILY;COUNT=3",
+            "X-FOREIGN:keep", "END:VTODO", "END:VCALENDAR")
+        fun rows(body: String) = mapper.parse(body, "personal", 0L, "water.ics").tasks.sortedBy { it.due }
+        val second = rows(original)[1]
+        val cancelled = patcher.patchTask(original, second.copy(status = "CANCELLED"), now)!!
+        assertEquals(listOf(false, true, false), rows(cancelled).map { it.cancelled })
+        assertTrue(rows(cancelled).none { it.done })
+        val series = patcher.patchTask(cancelled, rows(cancelled).last().copy(
+            status = "CANCELLED", recurrenceScope = RecurrenceEditScope.All), now)!!
+        val master = rows(series).single()
+        assertTrue(master.cancelled)
+        assertEquals(LocalDate.of(2026, 6, 1), master.due)
+        val restored = patcher.patchTask(series, master.copy(status = "NEEDS-ACTION"), now)!!
+        assertTrue(restored.contains("X-FOREIGN:keep"))
+        assertEquals(listOf(false, true, false), rows(restored).map { it.cancelled })
+        val reopened = patcher.patchTask(restored, rows(restored)[1].copy(status = "NEEDS-ACTION"), now)!!
+        assertTrue(rows(reopened).none { it.closed })
+        assertFalse(reopened.contains("COMPLETED:"))
+        assertFalse(reopened.contains("RECURRENCE-ID"))
+        val edited = patcher.patchTask(restored, rows(restored)[1].copy(status = "NEEDS-ACTION", title = "Garden"), now)!!
+        assertEquals("Garden", rows(edited)[1].title)
+        assertTrue(edited.contains("RECURRENCE-ID"))
+    }
+
     /** A resource as a foreign client would leave it: full of things we do not model. */
     private val foreignResource = ics(
         "BEGIN:VCALENDAR",

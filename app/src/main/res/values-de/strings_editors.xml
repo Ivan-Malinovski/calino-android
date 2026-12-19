@@ -318,9 +318,9 @@
     <string name="ed_later">Später</string>
     <string name="ed_no_date">Kein Datum</string>
     <string name="ed_completed">Abgeschlossen</string>
-    <string name="ed_nothing_completed">Noch nichts abgeschlossen</string>
+    <string name="ed_nothing_completed">Noch keine geschlossenen Aufgaben</string>
     <string name="ed_clear_slate">Ein unbeschriebenes Blatt</string>
-    <string name="ed_finished_tasks_empty">Erledigte Aufgaben erscheinen hier.</string>
+    <string name="ed_finished_tasks_empty">Erledigte und abgebrochene Aufgaben erscheinen hier.</string>
     <string name="ed_new_work_empty">Neue Aufgaben können hier warten, bis du bereit bist.</string>
     <string name="ed_task_filter">Aufgabenfilter</string>
     <string name="ed_bucket_title">%1$s · %2$d</string>
@@ -395,7 +395,7 @@
     <plurals name="ed_more_occurrences_count"><item quantity="one">%1$d weitere Vorkommen</item><item quantity="other">%1$d weitere Vorkommen</item></plurals>
     <string name="ed_task_filter_all">Alle</string>
     <string name="ed_task_filter_active">Aktiv</string>
-    <string name="ed_task_filter_completed">Abgeschlossen</string>
+    <string name="ed_task_filter_completed">Geschlossen</string>
     <string name="ed_task_view_options">Ansichtsoptionen für Aufgaben</string>
     <string name="ed_task_group_by">Gruppieren nach</string>
     <string name="ed_task_group_current">Gruppe: %1$s</string>
@@ -406,7 +406,7 @@
     <string name="ed_task_search_categories">Kategorie suchen</string>
     <string name="ed_task_category_empty">Keine Aufgaben in %1$s</string>
     <string name="ed_task_category_empty_active">Keine aktiven Aufgaben in %1$s</string>
-    <string name="ed_task_category_empty_closed">Keine erledigten Aufgaben in %1$s</string>
+    <string name="ed_task_category_empty_closed">Keine geschlossenen Aufgaben in %1$s</string>
     <string name="ed_task_clear_category">Kategoriefilter zurücksetzen</string>
     <string name="ed_task_edit_named">%1$s bearbeiten</string>
     <string name="ed_task_subtasks_count">Unteraufgaben · %1$d von %2$d</string>
@@ -585,4 +585,10 @@
         <item quantity="one">%1$d Jahr alt</item>
         <item quantity="other">%1$d Jahre alt</item>
     </plurals>
+    <string name="task_status">Status</string>
+    <string name="task_progress">In Bearbeitung</string>
+    <string name="task_cancelled">Abgebrochen</string>
+    <string name="task_cancel">Aufgabe abbrechen</string>
+    <string name="task_cancel_one">Dieses Vorkommen abbrechen</string>
+    <string name="task_cancel_series">Ganze Serie abbrechen</string>
 </resources>

@@ -318,9 +318,9 @@
     <string name="ed_later">Senere</string>
     <string name="ed_no_date">Ingen dato</string>
     <string name="ed_completed">Afsluttet</string>
-    <string name="ed_nothing_completed">Intet afsluttet endnu</string>
+    <string name="ed_nothing_completed">Ingen lukkede opgaver endnu</string>
     <string name="ed_clear_slate">En frisk start</string>
-    <string name="ed_finished_tasks_empty">Afsluttede opgaver vises her.</string>
+    <string name="ed_finished_tasks_empty">Afsluttede og annullerede opgaver vises her.</string>
     <string name="ed_new_work_empty">Nye opgaver kan vente her, til du er klar.</string>
     <string name="ed_task_filter">Opgavefilter</string>
     <string name="ed_bucket_title">%1$s · %2$d</string>
@@ -395,7 +395,7 @@
     <plurals name="ed_more_occurrences_count"><item quantity="one">%1$d flere forekomster</item><item quantity="other">%1$d flere forekomster</item></plurals>
     <string name="ed_task_filter_all">Alle</string>
     <string name="ed_task_filter_active">Aktive</string>
-    <string name="ed_task_filter_completed">Afsluttet</string>
+    <string name="ed_task_filter_completed">Lukkede</string>
     <string name="ed_task_view_options">Visningsindstillinger for opgaver</string>
     <string name="ed_task_group_by">Gruppér efter</string>
     <string name="ed_task_group_current">Gruppe: %1$s</string>
@@ -406,7 +406,7 @@
     <string name="ed_task_search_categories">Find en kategori</string>
     <string name="ed_task_category_empty">Ingen opgaver i %1$s</string>
     <string name="ed_task_category_empty_active">Ingen aktive opgaver i %1$s</string>
-    <string name="ed_task_category_empty_closed">Ingen afsluttede opgaver i %1$s</string>
+    <string name="ed_task_category_empty_closed">Ingen lukkede opgaver i %1$s</string>
     <string name="ed_task_clear_category">Nulstil kategorifilter</string>
     <string name="ed_task_edit_named">Rediger %1$s</string>
     <string name="ed_task_subtasks_count">Delopgaver · %1$d af %2$d</string>
@@ -585,4 +585,10 @@
         <item quantity="one">%1$d år</item>
         <item quantity="other">%1$d år</item>
     </plurals>
+    <string name="task_status">Status</string>
+    <string name="task_progress">I gang</string>
+    <string name="task_cancelled">Annulleret</string>
+    <string name="task_cancel">Annuller opgave</string>
+    <string name="task_cancel_one">Annuller denne forekomst</string>
+    <string name="task_cancel_series">Annuller hele serien</string>
 </resources>

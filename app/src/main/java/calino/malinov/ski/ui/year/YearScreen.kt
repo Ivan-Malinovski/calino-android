@@ -159,7 +159,7 @@ fun YearScreen(
     val eventIndex = remember(events) { EventDateIndex.build(events) }
     val hideCompleted = preferences.hideCompletedTasks
     val tasksByDueDate = remember(tasks, hideCompleted) {
-        tasks.filter { it.due != null && !(hideCompleted && it.done) }
+        tasks.filter { it.due != null && !(hideCompleted && it.closed) }
             .groupBy { it.due!! }
             .mapValues { (date, dueTasks) -> tasksDueOn(dueTasks, date) }
     }

@@ -389,6 +389,9 @@ fun EditorSurface(
             Box(Modifier.onSizeChanged { headerHeightPx = it.height }) {
                 EditorHeader(
                     draft = draft,
+                    onStatus = { next ->
+                        draft = draft.copy(taskStatus = next, percentComplete = progressForStatus(next, draft.percentComplete))
+                    },
                     onInput = { input ->
                         draft = draft.applyInput(input, baseDate, defaultDurationMinutes).rematchedFrom(draft, autoCategoryRules)
                     },
@@ -523,6 +526,7 @@ private fun addLabelFor(draft: EditorDraft, context: android.content.Context, da
 @Composable
 private fun EditorHeader(
     draft: EditorDraft,
+    onStatus: (String) -> Unit,
     onInput: (String) -> Unit,
     onDismiss: () -> Unit,
     onPhoto: (() -> Unit)?,
@@ -533,6 +537,9 @@ private fun EditorHeader(
         Modifier.fillMaxWidth().padding(start = 20.dp, end = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
+        if (draft.kind == PocQuickAddKind.Task) {
+            TaskStatusPicker(draft.taskStatus ?: statusForProgress(draft.percentComplete), onChange = onStatus)
+        }
         EditorTitleField(draft, onInput, Modifier.weight(1f))
         if (onPhoto != null && !draft.isEditing && draft.kind == PocQuickAddKind.Event) {
             Box(
@@ -863,7 +870,7 @@ private fun TaskEditorFields(
         EditorLabel(stringResource(R.string.ed_editor_progress, draft.percentComplete))
         calino.malinov.ski.ui.components.CalinoProgressSlider(
             percent = draft.percentComplete,
-            onPercentChange = { onDraft(draft.copy(percentComplete = it, taskStatus = if (it > 0) "IN-PROCESS" else "NEEDS-ACTION")) },
+            onPercentChange = { onDraft(draft.copy(percentComplete = it, taskStatus = statusForProgress(it))) },
             modifier = Modifier.fillMaxWidth(),
         )
     }

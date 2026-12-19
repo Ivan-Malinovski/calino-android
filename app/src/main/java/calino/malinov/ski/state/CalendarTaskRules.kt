@@ -13,7 +13,7 @@ fun tasksDueOn(tasks: List<CalTask>, date: LocalDate): List<CalTask> =
     tasks.asSequence()
         .filter { it.due == date }
         .sortedWith(
-            compareBy<CalTask> { it.done }
+            compareBy<CalTask> { it.closed }
                 .thenBy { it.dueTime ?: LocalTime.MIN }
                 .then(TaskManualOrder)
                 .thenBy { it.title.lowercase(Locale.US) }

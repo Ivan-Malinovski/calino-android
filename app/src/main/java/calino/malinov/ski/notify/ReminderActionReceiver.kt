@@ -90,6 +90,7 @@ class ReminderActionReceiver : BroadcastReceiver() {
         firing: ReminderFiring,
     ): WriteResult<*>? {
         val repository = awaitTask(container, firing.recordId) ?: return null
+        if (repository.tasks().any { it.id == firing.recordId && it.cancelled }) return null
         return when (action) {
             ReminderActions.MarkDone -> repository.setTaskDone(firing.recordId, true)
             ReminderActions.Tomorrow -> repository.rescheduleTask(

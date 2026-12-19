@@ -70,7 +70,7 @@ class PhoneWearCommandCoordinator private constructor(context: Context) {
             loading = snapshot.sync is SyncState.Loading,
             sourceEpoch = bridge.sourceEpoch,
             sourceSequence = bridge.sourceSequence,
-            tasks = snapshot.tasks.map {
+            tasks = snapshot.tasks.filterNot { it.cancelled }.map {
                 CommandTaskState(
                     occurrenceId = WearProjection.occurrenceIdentity(
                         it.id,

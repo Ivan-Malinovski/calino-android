@@ -57,6 +57,7 @@ data class WidgetAgendaRow(
     val color: Long,
     val allDay: Boolean = false,
     val done: Boolean = false,
+    val cancelled: Boolean = false,
     /**
      * The next thing today that has not started yet, and the only row a layout
      * is allowed to emphasise. False on every row when the caller passes no
@@ -165,7 +166,7 @@ object WidgetAgendaBuilder {
         val index = EventDateIndex.build(snapshot.events.filter { it.calendarId in eventIds })
         val tasks = snapshot.tasks
             .filter { it.calendarId in taskIds }
-            .filterNot { options.hideCompletedTasks && it.done }
+            .filterNot { options.hideCompletedTasks && it.closed }
 
         var budget = options.maxRows
         val days = mutableListOf<WidgetAgendaDay>()
@@ -292,7 +293,7 @@ object WidgetAgendaBuilder {
         if (options.content != WidgetContent.Tasks) return emptyList()
         val earliest = today.minusDays(options.overdueDays)
         return tasks
-            .filterNot { it.done }
+            .filterNot { it.closed }
             .filter { it.due != null && it.due < today && it.due >= earliest }
             .sortedWith(
                 compareBy<CalTask> { it.due }.then(TaskManualOrder)
@@ -349,6 +350,7 @@ object WidgetAgendaBuilder {
         startTime = dueTime,
         location = null,
         color = color,
-        done = done,
+        done = closed,
+        cancelled = cancelled,
     )
 }

@@ -47,8 +47,8 @@ class TaskCategoryViewTest : CalinoUiTest() {
         compose.onNodeWithText("Filter by category").performClick()
         compose.onNodeWithText("Admin ·", substring = true).performClick()
         compose.onNodeWithContentDescription("Admin, Clear category").assertIsDisplayed()
-        compose.onNodeWithContentDescription("Task filter: Completed").performClick()
-        compose.onNodeWithText("No completed tasks in Admin").assertIsDisplayed()
+        compose.onNodeWithContentDescription("Task filter: Closed").performClick()
+        compose.onNodeWithText("No closed tasks in Admin").assertIsDisplayed()
         compose.onNodeWithContentDescription("Admin, Clear category").performClick()
         compose.onNodeWithText("COMPLETED ·", substring = true).assertIsDisplayed()
     }

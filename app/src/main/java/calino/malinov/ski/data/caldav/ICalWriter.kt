@@ -70,7 +70,7 @@ import biweekly.property.Attendee as ICalAttendee
  * [now] is threaded through rather than read per-property so `DTSTAMP` and
  * `LAST-MODIFIED` cannot disagree by the milliseconds between two calls.
  */
-class ICalWriter(private val zone: ZoneId = ZoneId.systemDefault()) {
+class ICalWriter(internal val zone: ZoneId = ZoneId.systemDefault()) {
 
     // --- VEVENT ---------------------------------------------------------------
 
@@ -286,24 +286,14 @@ class ICalWriter(private val zone: ZoneId = ZoneId.systemDefault()) {
     /**
      * Writes STATUS, PERCENT-COMPLETE and COMPLETED as one consistent set.
      *
-     * `CANCELLED` is checked before anything else, and the direction of the
-     * guard follows this app's reader rather than the web app's. `ICalMapper`
-     * reads `done` from `STATUS:COMPLETED` or a percentage of 100 only, so a
-     * cancelled task arrives as **not done**. Writing that back off `done` alone
-     * would turn another client's cancellation into `NEEDS-ACTION` -- quietly
-     * resurrecting a task somebody had abandoned.
-     *
-     * So a cancelled task keeps its status unless the person actually completes
-     * it, which is the one signal that could not have come from the round trip.
+     * A stale progress percentage must not turn a cancellation into completion.
      */
     private fun VTodo.writeCompletion(task: CalTask, now: Instant) {
-        val existing = status?.value?.uppercase()
-        if (existing == "CANCELLED" && !task.done && task.status == "CANCELLED") return
-
         removeProperties(Status::class.java)
         removeProperties(PercentComplete::class.java)
         val explicitReopen = !task.done && task.status.equals("COMPLETED", ignoreCase = true)
         val percent = when {
+            task.cancelled && !task.done -> 0
             task.done -> 100
             explicitReopen -> 0
             else -> task.percentComplete

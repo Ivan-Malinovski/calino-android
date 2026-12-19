@@ -1765,15 +1765,23 @@ class CalDavRepository(
             href = current.href,
             etag = current.etag,
         ).copy(done = done)
-        return when (val result = putTaskOnServer(source, candidate, PendingChangeType.UPDATE)) {
-            is WriteResult.Applied -> result.also {
-                overlay.putTask(it.record)
-                publish()
-            }
-            is WriteResult.Queued -> result.also {
-                overlay.putTask(it.record)
-                publish()
-            }
+        val seriesTransition = input.recurrenceScope == RecurrenceEditScope.All &&
+            (current.recurrence != null || current.recurrenceDate != null || current.recurrenceId != null) &&
+            current.cancelled != candidate.cancelled
+        var seriesBody: String? = null
+        fun publishTask(record: CalTask) {
+            val body = seriesBody
+            if (seriesTransition && body != null) {
+                val anchor = today().withDayOfMonth(1)
+                val rows = mapper.parse(body, record.calendarId, record.color, record.href.orEmpty(), record.etag,
+                    anchor.minusMonths(windowMonths), anchor.plusMonths(windowMonths).plusMonths(1).minusDays(1)).tasks
+                overlay.putSeries(id, record.calendarId, record.uid ?: id, rows)
+            } else overlay.putTask(record)
+            publish()
+        }
+        return when (val result = putTaskOnServer(source, candidate, PendingChangeType.UPDATE) { seriesBody = it }) {
+            is WriteResult.Applied -> result.also { publishTask(it.record) }
+            is WriteResult.Queued -> result.also { publishTask(it.record) }
             is WriteResult.Rejected -> result
         }
     }
@@ -2814,6 +2822,7 @@ class CalDavRepository(
         source: CalDavSource?,
         task: CalTask,
         changeType: PendingChangeType,
+        onBody: (String) -> Unit = {},
     ): WriteResult<CalTask> {
         writableRejection(source, "VTODO")?.let { return it }
         source ?: return WriteResult.Rejected(WriteRejectionCode.TASK_CALENDAR_UNCONNECTED)
@@ -2831,8 +2840,9 @@ class CalDavRepository(
                     task.copy(uid = uid, href = task.href, etag = etag),
                 )
             },
-            record = { written -> task.copy(uid = uid, href = written.href, etag = written.etag) },
+            record = { written -> onBody(written.ics); task.copy(uid = uid, href = written.href, etag = written.etag) },
             queuedRecord = { prepared ->
+                prepared?.let { onBody(it.body) }
                 task.copy(
                     uid = uid,
                     href = prepared?.href ?: task.href,
@@ -3594,7 +3604,12 @@ class CalDavRepository(
                                 windowStart = start,
                                 windowEnd = end,
                             )
-                            parsed.tasks.firstOrNull { it.uid == change.uid || it.id == change.uid }
+                            val series = parsed.tasks.filter { it.uid == change.uid }
+                            if (change.uid != null && series.any { it.recurrence != null }) {
+                                overlay.putSeries(change.eventId, source.calendar.url, change.uid, series)
+                                changed = true
+                            } else (parsed.tasks.firstOrNull { it.id == change.eventId }
+                                ?: parsed.tasks.firstOrNull { it.uid == change.uid || it.id == change.uid })
                                 ?.let { task ->
                                     overlay.putTask(
                                         task.copy(

@@ -37,7 +37,7 @@ class TaskInteractionTest : CalinoUiTest() {
 
         // All previews only five completed tasks; the Completed filter shows
         // the entire history, including this newly completed record.
-        compose.onNodeWithContentDescription("Task filter: Completed").performClick()
+        compose.onNodeWithContentDescription("Task filter: Closed").performClick()
         val completed = "$Task, Personal, completed"
         awaitDescribed(completed)
         compose.onNodeWithTag("task-list")
@@ -129,7 +129,7 @@ class TaskInteractionTest : CalinoUiTest() {
 
         compose.onNodeWithContentDescription("Mark task as done").performClick()
         awaitNoDescribed("Cancel task editing")
-        compose.onNodeWithContentDescription("Task filter: Completed").performClick()
+        compose.onNodeWithContentDescription("Task filter: Closed").performClick()
         val completed = "$DatedTask, due May 18, Work, completed"
         awaitDescribed(completed)
         compose.onNodeWithTag("task-list").performScrollToNode(hasContentDescription(completed))

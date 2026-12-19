@@ -12,6 +12,7 @@ import androidx.compose.ui.graphics.vector.ImageVector.Builder
 
 /** The small Lucide-compatible subset used by the primitives (24dp, 2dp stroke). */
 object CalinoIcons {
+    val Cancelled: ImageVector by lazy { icon("cancelled") { circle(12f, 12f, 9f); moveTo(6f, 18f); lineTo(18f, 6f) } }
     val Plus: ImageVector by lazy { icon("plus") { moveTo(12f, 5f); verticalLineTo(19f); moveTo(5f, 12f); horizontalLineTo(19f) } }
     val Check: ImageVector by lazy { icon("check") { moveTo(5f, 12f); lineTo(10f, 17f); lineTo(19f, 7f) } }
     val ChevronLeft: ImageVector by lazy { icon("chevron-left") { moveTo(15f, 18f); lineTo(9f, 12f); lineTo(15f, 6f) } }

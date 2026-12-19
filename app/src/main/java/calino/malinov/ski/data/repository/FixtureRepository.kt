@@ -293,8 +293,8 @@ class FixtureRepository(
             CalinoSnapshot(
                 events = fixtureEvents(anchor),
                 tasks = sampleTasks(),
-                journals = fixtureJournals(anchor),
-                contacts = fixtureContacts(),
+                journals = sampleJournals(),
+                contacts = sampleContacts(),
                 addressBooks = FixtureAddressBooks,
             )
         },
@@ -422,9 +422,27 @@ class FixtureRepository(
         return WriteResult.Applied(task)
     }
 
+    private val cancelledSeries = mutableMapOf<String, List<CalTask>>()
+
     override suspend fun updateTask(id: String, input: NewTask, done: Boolean): WriteResult<CalTask> {
         recurringTaskValidationCode(input, tasks(), id)?.let { return WriteResult.Rejected(it) }
         val existing = task(id)
+        val seriesId = existing.uid ?: existing.id.substringBefore('@')
+        if (existing.cancelled && input.status != "CANCELLED") {
+            cancelledSeries.remove(id)?.let { previous ->
+                update { state -> state.copy(tasks = state.tasks.filterNot { it.id == id } + previous) }
+                return WriteResult.Applied(previous.first())
+            }
+        }
+        if (input.status == "CANCELLED" && input.recurrenceScope == RecurrenceEditScope.All &&
+            (existing.recurrenceDate != null || existing.recurrenceId != null)) {
+            val rows = tasks().filter { (it.uid ?: it.id.substringBefore('@')) == seriesId }
+            cancelledSeries[seriesId] = rows
+            val master = rows.first().copy(id = seriesId, uid = seriesId, recurrenceId = null, recurrenceDate = null,
+                recurrenceScope = RecurrenceEditScope.All, status = "CANCELLED", done = false, completedAt = null, percentComplete = 0)
+            update { state -> state.copy(tasks = state.tasks - rows.toSet() + master) }
+            return WriteResult.Applied(master)
+        }
         if (input.recurrence != null && input.recurrenceChanged && input.parentTaskId == null) {
             // Connected mode expands a changed rule into one record per
             // occurrence, so the fixture must too, or the series shows once.
@@ -442,7 +460,7 @@ class FixtureRepository(
                 return WriteResult.Applied(rows.firstOrNull { it.due == target } ?: rows.first())
             }
         }
-        val updated = taskFromInput(id, input, done)
+        val updated = taskFromInput(id, input, done).copy(uid = existing.uid)
         replaceTask(updated)
         return WriteResult.Applied(updated)
     }
@@ -773,6 +791,7 @@ class FixtureRepository(
      * stale snapshot look current.
      */
     fun resetToFixtures() {
+        cancelledSeries.clear()
         trash.clear()
         nextEventId = 1
         nextTaskId = 1
@@ -782,8 +801,8 @@ class FixtureRepository(
             CalinoSnapshot(
                 events = fixtureEvents(anchor),
                 tasks = sampleTasks(),
-                journals = fixtureJournals(anchor),
-                contacts = fixtureContacts(),
+                journals = sampleJournals(),
+                contacts = sampleContacts(),
                 addressBooks = FixtureAddressBooks,
                 revision = it.revision,
             )
@@ -791,6 +810,26 @@ class FixtureRepository(
     }
 
     private fun sampleTasks() = fixtureTasks(anchor) + if (includePreviewSamples) previewCategoryTasks(anchor) else emptyList()
+
+    private fun sampleJournals() = fixtureJournals(anchor) + if (includePreviewSamples) listOf(
+        JournalEntry("journal-undated-ideas", null, "Ideas for the courtyard", "Ask the neighbors what they'd like to plant."),
+        JournalEntry("journal-undated-reading", null, "Reading list", "Find a good book about city gardens."),
+    ) else emptyList()
+
+    private fun sampleContacts() = fixtureContacts() + if (includePreviewSamples) listOf(
+        previewContact("alex", "Alex", "Rivera", "Field Studio"),
+        previewContact("sofia", "Sofia", "Chen", "Field Studio"),
+        previewContact("morgan", "Morgan", "Lee", "North Block Co-op"),
+        previewContact("jamie", "Jamie", "Brooks", ""),
+        previewContact("nora", "Nora", "Rivera", "Garden House"),
+        previewContact("sam", "Sam", "Anders", ""),
+    ) else emptyList()
+
+    private fun previewContact(key: String, given: String, family: String, org: String): Contact {
+        val id = "contact-preview-$key"
+        return Contact(id = id, uid = id, addressBookId = "fixture-contacts", displayName = "$given $family",
+            givenName = given, familyName = family, organization = org)
+    }
 
     private fun update(reset: Boolean = false, transform: (CalinoSnapshot) -> CalinoSnapshot) {
         val current = snapshot()

@@ -297,6 +297,7 @@ enum class TaskFilter { All, Active, Completed }
 private data class TaskView(val status: TaskFilter, val grouping: TaskGrouping, val category: String?)
 
 enum class TaskMenuAction {
+    Cancel, CancelSeries,
     Schedule,
     ThisWeek,
     Edit,
@@ -340,15 +341,20 @@ fun TaskActionMenu(
         }
         CalinoActionMenuTiles {
             CalinoActionMenuTile(stringResource(R.string.ed_menu_edit), CalinoIcons.Edit, emphasized = true) { run(TaskMenuAction.Edit) }
-            CalinoActionMenuTile(if (task.done) stringResource(R.string.ed_menu_reopen) else stringResource(R.string.ed_menu_done), CalinoIcons.Check) { run(TaskMenuAction.ToggleDone) }
+            CalinoActionMenuTile(if (task.closed) stringResource(R.string.ed_menu_reopen) else stringResource(R.string.ed_done), CalinoIcons.Check) { run(TaskMenuAction.ToggleDone) }
             CalinoActionMenuTile(stringResource(R.string.ed_menu_duplicate), CalinoIcons.Copy) { run(TaskMenuAction.Duplicate) }
+        }
+        if (!task.cancelled) {
+            val occurrence = task.recurrenceDate != null || task.recurrenceId != null
+            action(TaskMenuAction.Cancel, stringResource(if (occurrence) R.string.task_cancel_one else R.string.task_cancel), CalinoIcons.Cancelled)
+            if (occurrence) action(TaskMenuAction.CancelSeries, stringResource(R.string.task_cancel_series), CalinoIcons.Cancelled)
         }
         action(TaskMenuAction.Schedule, stringResource(R.string.ed_menu_schedule), CalinoIcons.Clock)
         action(TaskMenuAction.ThisWeek, stringResource(R.string.ed_menu_move_this_week), CalinoIcons.CalendarRange,
             task.recurrence == null && task.recurrenceId == null && task.recurrenceDate == null)
-        action(TaskMenuAction.Today, stringResource(R.string.ed_menu_move_today), CalinoIcons.Calendar, !task.done)
-        action(TaskMenuAction.Tomorrow, stringResource(R.string.ed_menu_move_tomorrow), CalinoIcons.ChevronRight, !task.done)
-        action(TaskMenuAction.NextWeek, stringResource(R.string.ed_menu_move_next_week), CalinoIcons.CalendarRange, !task.done)
+        action(TaskMenuAction.Today, stringResource(R.string.ed_menu_move_today), CalinoIcons.Calendar, !task.closed)
+        action(TaskMenuAction.Tomorrow, stringResource(R.string.ed_menu_move_tomorrow), CalinoIcons.ChevronRight, !task.closed)
+        action(TaskMenuAction.NextWeek, stringResource(R.string.ed_menu_move_next_week), CalinoIcons.CalendarRange, !task.closed)
         if (!hasSubtasks) action(TaskMenuAction.AddSubtask, stringResource(R.string.ed_task_add_subtask), CalinoIcons.Plus)
         if (task.parentTaskId != null) action(TaskMenuAction.Promote, stringResource(R.string.ed_menu_move_top_level), CalinoIcons.AgendaList)
         action(TaskMenuAction.ConvertToEvent, stringResource(R.string.ed_menu_convert_event), CalinoIcons.Clock, task.due != null)
@@ -2159,6 +2165,8 @@ fun TaskDetailSurface(
     // A repeating task edits its rule for the whole series; a one-off has none.
     var recurrence by remember(task.id) { mutableStateOf(task.recurrence) }
     var repeatOpen by remember(task.id) { mutableStateOf(false) }
+    var status by remember(task.id) { mutableStateOf(task.status) }
+    var wholeSeries by remember(task.id) { mutableStateOf(false) }
     var done by remember(task.id) { mutableStateOf(task.done) }
     var priority by remember(task.id) { mutableIntStateOf(task.priority) }
     var percentComplete by remember(task.id) { mutableIntStateOf(task.percentComplete) }
@@ -2214,8 +2222,9 @@ fun TaskDetailSurface(
                         reminder = reminder,
                         priority = priority,
                         percentComplete = if (savedDone) 100 else percentComplete.coerceAtMost(99),
-                        status = if (savedDone) "COMPLETED" else if (percentComplete > 0) "IN-PROCESS" else "NEEDS-ACTION",
-                        completedAt = task.completedAt,
+                        status = status,
+                        recurrenceScope = if (recurrence != task.recurrence || wholeSeries) calino.malinov.ski.data.model.RecurrenceEditScope.All else task.recurrenceScope,
+                        completedAt = task.completedAt.takeIf { savedDone },
                         recurrence = recurrence,
                         uid = task.uid,
                         href = task.href,
@@ -2254,7 +2263,7 @@ fun TaskDetailSurface(
         reminder != task.reminder ||
         recurrence != task.recurrence ||
         priority != task.priority ||
-        percentComplete != task.percentComplete
+        status != task.status || percentComplete != task.percentComplete
     )
     var showDiscard by remember(task.id) { mutableStateOf(false) }
     fun requestDismiss() {
@@ -2289,7 +2298,7 @@ fun TaskDetailSurface(
             surfaceKind = CalinoSurfaceKind.TaskPreview,
             handleColor = headerTint,
             pill = {
-                val canSave = title.trim().isNotEmpty()
+                val canSave = title.isNotBlank() && (recurrence == null || due != null)
                 ModalActionPill(
                     addLabel = context.getString(R.string.ed_new_task),
                     morphFromAddPill = true,
@@ -2322,9 +2331,10 @@ fun TaskDetailSurface(
                     onKeepEditing = { showDiscard = false },
                     primaryEnabled = canSave && !pendingSave && !savingNotes,
                     primaryDescription = context.getString(R.string.ed_save_task),
-                    secondaryLabel = if (done) context.getString(R.string.ed_mark_open) else context.getString(R.string.ed_mark_done),
+                    secondaryLabel = if (done || status == "CANCELLED") context.getString(R.string.ed_mark_open) else context.getString(R.string.ed_mark_done),
                     onSecondary = {
-                        val nextDone = !done
+                        val nextDone = !done && status != "CANCELLED"
+                        status = if (nextDone) "COMPLETED" else "NEEDS-ACTION"
                         requestedDone = nextDone
                         done = nextDone
                         // Keep the richer progress model consistent with the
@@ -2336,7 +2346,7 @@ fun TaskDetailSurface(
                         dismiss(true)
                     },
                     secondaryEnabled = canSave && !pendingSave && !savingNotes,
-                    secondaryDescription = if (done) context.getString(R.string.ed_mark_task_open) else context.getString(R.string.ed_mark_task_done),
+                    secondaryDescription = if (done || status == "CANCELLED") context.getString(R.string.ed_mark_task_open) else context.getString(R.string.ed_mark_task_done),
                     primaryVisible = dirty,
                 )
             },
@@ -2346,34 +2356,44 @@ fun TaskDetailSurface(
                     .fillMaxSize()
                     .background(CalinoColors.Canvas),
             ) {
-                HeroMasthead(headerTint) {
-                    // Same shell as an event's: the category is the kicker above
-                    // the title, and an empty kicker still holds its line open so
-                    // every card's title starts at the same height.
-                    val kicker = listOfNotNull(
-                        category.trim().takeIf { it.isNotEmpty() },
-                        context.getString(R.string.ed_repeating).takeIf { task.recurrence != null },
-                    ).takeIf { it.isNotEmpty() }?.joinToString(" · ")?.uppercase(LocalCalinoLocale)
-                    Column(Modifier.fillMaxWidth().padding(top = if (kicker == null) 14.dp else 0.dp)) {
-                        kicker?.let { Text(it, style = CalinoTypography.labelSmall, color = taskColor(task)) }
-                        BasicTextField(
-                            value = title,
-                            onValueChange = { title = it },
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(top = 10.dp, bottom = 6.dp)
-                                .semantics { contentDescription = context.getString(R.string.ed_task_title_label) },
-                            textStyle = CalinoTypography.headlineMedium.copy(color = CalinoColors.Ink),
-                            singleLine = true,
-                            decorationBox = { innerTextField ->
-                                Box {
-                                    if (title.isBlank()) {
-                                        Text(context.getString(R.string.ed_add_task_title), style = CalinoTypography.headlineMedium.copy(color = CalinoColors.Ink3))
+                Box(Modifier.fillMaxWidth()) {
+                    HeroMasthead(headerTint) {
+                        // Same shell as an event's: the category is the kicker above
+                        // the title, and an empty kicker still holds its line open so
+                        // every card's title starts at the same height.
+                        val kicker = listOfNotNull(
+                            context.getString(taskStatusLabel(status)).takeIf { status != "NEEDS-ACTION" },
+                            category.trim().takeIf { it.isNotEmpty() },
+                            context.getString(R.string.ed_repeating).takeIf { task.recurrence != null },
+                        ).takeIf { it.isNotEmpty() }?.joinToString(" · ")?.uppercase(LocalCalinoLocale)
+                        Column(Modifier.fillMaxWidth().padding(top = if (kicker == null) 14.dp else 0.dp)) {
+                            kicker?.let { Text(it, style = CalinoTypography.labelSmall, color = if (status == "CANCELLED") CalinoColors.Ink2 else taskColor(task), maxLines = 1, overflow = TextOverflow.Ellipsis) }
+                            BasicTextField(
+                                value = title,
+                                onValueChange = { title = it },
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(top = 10.dp, bottom = 6.dp)
+                                    .semantics { contentDescription = context.getString(R.string.ed_task_title_label) },
+                                textStyle = CalinoTypography.headlineMedium.copy(color = CalinoColors.Ink),
+                                singleLine = true,
+                                decorationBox = { innerTextField ->
+                                    Box {
+                                        if (title.isBlank()) {
+                                            Text(context.getString(R.string.ed_add_task_title), style = CalinoTypography.headlineMedium.copy(color = CalinoColors.Ink3))
+                                        }
+                                        innerTextField()
                                     }
-                                    innerTextField()
-                                }
-                            },
-                        )
+                                },
+                            )
+                        }
+                    }
+                    // Use the masthead's existing icon gutter. The title keeps its full width.
+                    TaskStatusPicker(status, Modifier.align(Alignment.CenterStart).padding(start = 9.dp), taskColor(task)) { next ->
+                        status = next
+                        done = next == "COMPLETED"
+                        percentComplete = progressForStatus(next, percentComplete)
+                        wholeSeries = false
                     }
                 }
                 HorizontalDivider(color = taskColor(task).copy(alpha = .30f))
@@ -2383,6 +2403,18 @@ fun TaskDetailSurface(
                         .verticalScroll(detailScrollState)
                         .padding(horizontal = 18.dp),
                 ) {
+                    androidx.compose.animation.AnimatedVisibility(
+                        visible = status == "CANCELLED" && !task.cancelled &&
+                            (task.recurrenceDate != null || task.recurrenceId != null),
+                    ) {
+                        CompactSegmentedControl(
+                            options = listOf(stringResource(R.string.ed_this_occurrence), stringResource(R.string.ed_entire_series)),
+                            selectedIndex = if (wholeSeries) 1 else 0,
+                            onSelected = { wholeSeries = it == 1 },
+                            modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
+                            semanticLabel = stringResource(R.string.task_cancel),
+                        )
+                    }
                     TaskRangeFields(
                         start = taskStart, due = due,
                         recurring = task.recurrence != null || task.recurrenceId != null || task.recurrenceDate != null,
@@ -2516,7 +2548,7 @@ fun TaskDetailSurface(
                         }
                         CalinoProgressSlider(
                             percent = percentComplete,
-                            onPercentChange = { percentComplete = it; done = it == 100 },
+                            onPercentChange = { percentComplete = it; done = it == 100; status = statusForProgress(it) },
                             modifier = Modifier.fillMaxWidth(),
                         )
                     }
@@ -2767,8 +2799,8 @@ private fun SubtaskRow(task: CalTask, onOpen: () -> Unit, onToggle: () -> Unit) 
         Text(
             task.title,
             style = CalinoTypography.bodyLarge,
-            color = if (task.done) CalinoColors.Ink3 else CalinoColors.Ink,
-            textDecoration = if (task.done) TextDecoration.LineThrough else TextDecoration.None,
+            color = if (task.closed) CalinoColors.Ink3 else CalinoColors.Ink,
+            textDecoration = if (task.closed) TextDecoration.LineThrough else TextDecoration.None,
             maxLines = 2,
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier
@@ -2940,12 +2972,12 @@ fun TasksSurface(
     // under "This week" whatever its due date, matching the Range shelf.
     val displayBucket = { task: CalTask ->
         val shown = if (isPending(task)) task.copy(done = false) else task
-        if (shown.isSometimeThisWeek(weekFirst, weekLast)) TaskBucket.THIS_WEEK else taskBucket(shown, today, calinoNow.time)
+        if (!shown.closed && shown.isSometimeThisWeek(weekFirst, weekLast)) TaskBucket.THIS_WEEK else taskBucket(shown, today, calinoNow.time)
     }
 
     fun complete(task: CalTask) {
         if (task.id in pendingCompletionIds) return
-        if (task.done) {
+        if (task.closed) {
             // A done row's checkbox is a toggle: tapping it reopens the task.
             haptic.performHapticFeedback(HapticFeedbackType.LongPress)
             onReopen(task)
@@ -2966,8 +2998,8 @@ fun TasksSurface(
 
     fun statusTasks(status: TaskFilter) = when (status) {
         TaskFilter.All -> tasks
-        TaskFilter.Active -> tasks.filter { !it.done || isPending(it) }
-        TaskFilter.Completed -> tasks.filter { it.done && !isPending(it) }
+        TaskFilter.Active -> tasks.filter { !it.closed || isPending(it) }
+        TaskFilter.Completed -> tasks.filter { it.closed && !isPending(it) }
     }
 
     val categoryOptions = remember(tasks, filter, pendingCompletionIds, locale) {
@@ -3215,6 +3247,7 @@ private fun TaskBucket.titleRes(): Int = when (this) {
     TaskBucket.THIS_WEEK -> R.string.ed_this_week
     TaskBucket.LATER -> R.string.ed_later
     TaskBucket.NO_DATE -> R.string.ed_no_date
+    TaskBucket.CANCELLED -> R.string.task_cancelled
     TaskBucket.DONE -> R.string.ed_completed
 }
 
@@ -3670,7 +3703,7 @@ private fun TaskRow(
     )
     val hairline = CalinoColors.Ink.copy(.06f)
     val drawsDivider = groupPosition == TaskGroupPosition.First || groupPosition == TaskGroupPosition.Middle
-    val canAct = !task.done
+    val canAct = !task.closed
     val chevronRotation by animateFloatAsState(
         targetValue = if (subtasksCollapsed) 0f else 90f,
         animationSpec = tween(180),
@@ -3682,12 +3715,13 @@ private fun TaskRow(
         task.dueTime?.let { append(context.getString(R.string.ed_task_at_accessibility, LocalTimeFormat.format(it, locale))) }
         task.category?.let { append(", "); append(it) }
         if (task.priority > 0) append(context.getString(R.string.ed_task_priority_accessibility, task.priority))
-        if (!task.done && task.percentComplete > 0) append(context.getString(R.string.ed_task_percent_accessibility, task.percentComplete))
+        if (!task.closed && task.percentComplete > 0) append(context.getString(R.string.ed_task_percent_accessibility, task.percentComplete))
         if (task.recurrence != null) append(context.getString(R.string.ed_task_recurring_accessibility))
+        if (task.cancelled) append(", " + context.getString(R.string.task_cancelled))
         if (task.done) append(context.getString(R.string.ed_task_completed_accessibility))
     }
     val actionProgress = (abs(offset) / actionThresholdPx).coerceIn(0f, 1f)
-    val titleColor = if (task.done) CalinoColors.Ink3 else CalinoColors.Ink
+    val titleColor = if (task.closed) CalinoColors.Ink3 else CalinoColors.Ink
     var menuOpen by remember(task.id) { mutableStateOf(false) }
     val rowInteraction = if (onDrag != null) {
         Modifier.calinoLongPressDrag(
@@ -3808,7 +3842,7 @@ private fun TaskRow(
                         .clip(CircleShape)
                         .clickable(onClick = { onComplete(task) })
                         .semantics {
-                            contentDescription = if (task.done) context.getString(R.string.ed_task_completed_reopen, task.title)
+                            contentDescription = if (task.cancelled) context.getString(R.string.task_cancelled) + ", " + context.getString(R.string.ed_menu_reopen) + " " + task.title else if (task.done) context.getString(R.string.ed_task_completed_reopen, task.title)
                             else context.getString(R.string.ed_task_complete, task.title)
                         },
                     contentAlignment = Alignment.Center,
@@ -3820,10 +3854,12 @@ private fun TaskRow(
                             // Done is a quiet green wash, not a solid disc: a
                             // long history should recede behind the open work.
                             .background(if (task.done) CalinoColors.Green.copy(alpha = .16f) else Color.Transparent)
-                            .then(if (task.done) Modifier else Modifier.border(BorderStroke(1.6.dp, color), CircleShape)),
+                            .then(if (task.closed) Modifier else Modifier.border(BorderStroke(1.6.dp, color), CircleShape)),
                         contentAlignment = Alignment.Center,
                     ) {
-                        if (task.done) {
+                        if (task.cancelled) {
+                            androidx.compose.material3.Icon(CalinoIcons.Cancelled, null, tint = CalinoColors.Ink3, modifier = Modifier.size(24.dp))
+                        } else if (task.done) {
                             CalinoIcon(
                                 CalinoIcon.Check,
                                 tint = CalinoColors.Green,
@@ -3851,10 +3887,11 @@ private fun TaskRow(
                         task.title,
                         style = CalinoTypography.bodyLarge.copy(fontWeight = FontWeight.Medium),
                         color = if (grouped && task.done) CalinoColors.Ink2 else titleColor,
-                        textDecoration = if (task.done) TextDecoration.LineThrough else TextDecoration.None,
+                        textDecoration = if (task.closed) TextDecoration.LineThrough else TextDecoration.None,
                         maxLines = 2,
                         overflow = TextOverflow.Ellipsis,
                     )
+                    if (task.cancelled) Text(stringResource(R.string.task_cancelled), style = CalinoTypography.labelSmall, color = CalinoColors.Ink3)
                     // The web shows the first line of a task's notes under its
                     // title, and its priority as a chip; both are already here in
                     // the data and neither needs a surface of its own.
@@ -4110,7 +4147,7 @@ private fun TaskDetailPaneContent(
                 Modifier
                     .size(44.dp)
                     .clip(CircleShape)
-                    .clickable(enabled = !task.done, onClick = { onComplete(task) })
+                    .clickable(enabled = !task.closed, onClick = { onComplete(task) })
                     .semantics {
                         contentDescription = if (task.done) context.getString(R.string.ed_task_completed_status, task.title)
                         else context.getString(R.string.ed_task_complete, task.title)
@@ -4122,7 +4159,7 @@ private fun TaskDetailPaneContent(
                         .size(28.dp)
                         .clip(CircleShape)
                         .background(if (task.done) CalinoColors.Green.copy(alpha = .16f) else Color.Transparent)
-                        .then(if (task.done) Modifier else Modifier.border(BorderStroke(1.8.dp, color), CircleShape)),
+                        .then(if (task.closed) Modifier else Modifier.border(BorderStroke(1.8.dp, color), CircleShape)),
                     contentAlignment = Alignment.Center,
                 ) {
                     if (task.done) CalinoIcon(CalinoIcon.Check, tint = CalinoColors.Green, modifier = Modifier.size(16.dp), contentDescription = null)
@@ -4131,8 +4168,8 @@ private fun TaskDetailPaneContent(
             Text(
                 task.title,
                 style = CalinoTypography.displayMedium,
-                textDecoration = if (task.done) TextDecoration.LineThrough else TextDecoration.None,
-                color = if (task.done) CalinoColors.Ink3 else CalinoColors.Ink,
+                textDecoration = if (task.closed) TextDecoration.LineThrough else TextDecoration.None,
+                color = if (task.closed) CalinoColors.Ink3 else CalinoColors.Ink,
                 modifier = Modifier.padding(start = 10.dp).weight(1f),
             )
         }
@@ -4160,7 +4197,7 @@ private fun TaskDetailPaneContent(
                         Modifier
                             .size(44.dp)
                             .clip(CircleShape)
-                            .clickable(enabled = !sub.done, onClick = { onComplete(sub) })
+                            .clickable(enabled = !sub.closed, onClick = { onComplete(sub) })
                         .semantics {
                             contentDescription = if (sub.done) context.getString(R.string.ed_task_completed_status, sub.title)
                             else context.getString(R.string.ed_task_complete, sub.title)
@@ -4182,7 +4219,7 @@ private fun TaskDetailPaneContent(
                         sub.title,
                         style = CalinoTypography.bodyLarge,
                         color = if (sub.done) CalinoColors.Ink2 else CalinoColors.Ink,
-                        textDecoration = if (sub.done) TextDecoration.LineThrough else TextDecoration.None,
+                        textDecoration = if (sub.closed) TextDecoration.LineThrough else TextDecoration.None,
                         modifier = Modifier.weight(1f).padding(start = 10.dp),
                     )
                     sub.due?.let { due ->
@@ -4217,7 +4254,7 @@ private fun taskMetaLine(task: CalTask, today: LocalDate, grouped: Boolean): Tas
     // A completed row carries its date on the right, in the group's own voice.
     if (grouped) return null
     val due = task.due ?: return null
-    if (!task.done && task.isWeekTask()) {
+    if (!task.closed && task.isWeekTask()) {
         val start = task.startDate!!
         val days = due.toEpochDay() - start.toEpochDay() + 1
         val text = if (days <= 7) {
@@ -4446,5 +4483,91 @@ fun QuickAddSheet(
             morphFromAddPill = state.morphFromAddPill,
             demoMode = demoMode,
         )
+    }
+}
+
+internal fun statusForProgress(percent: Int) = when (percent) {
+    100 -> "COMPLETED"
+    0 -> "NEEDS-ACTION"
+    else -> "IN-PROCESS"
+}
+
+internal fun progressForStatus(status: String, previous: Int) = when (status) {
+    "COMPLETED" -> 100
+    "IN-PROCESS" -> previous.coerceIn(1, 99)
+    else -> 0
+}
+
+private fun taskStatusLabel(status: String) = when (status) {
+    "IN-PROCESS" -> R.string.task_progress
+    "COMPLETED" -> R.string.ed_completed
+    "CANCELLED" -> R.string.task_cancelled
+    else -> R.string.ed_open_state
+}
+
+@Composable
+private fun TaskStatusIcon(status: String, tint: Color) {
+    val color = if (status == "CANCELLED") CalinoColors.Ink3 else tint
+    if (status == "CANCELLED" || status == "COMPLETED") {
+        androidx.compose.material3.Icon(
+            if (status == "CANCELLED") CalinoIcons.Cancelled else CalinoIcons.Check,
+            contentDescription = null, modifier = Modifier.size(22.dp), tint = color,
+        )
+    } else {
+        Box(Modifier.size(18.dp).clip(CircleShape).border(1.6.dp, color, CircleShape)) {
+            if (status == "IN-PROCESS") Box(Modifier.size(9.dp, 18.dp).background(color))
+        }
+    }
+}
+
+@Composable
+internal fun TaskStatusPicker(
+    status: String,
+    modifier: Modifier = Modifier,
+    tint: Color = CalinoColors.Accent,
+    onChange: (String) -> Unit,
+) {
+    var expanded by remember { mutableStateOf(false) }
+    val description = stringResource(R.string.task_status)
+    val state = stringResource(taskStatusLabel(status))
+    Box(modifier) {
+        Row(
+            Modifier.size(44.dp).clip(CircleShape)
+                .clickable(role = Role.Button) { expanded = true }
+                .semantics { contentDescription = description; stateDescription = state },
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.Center,
+        ) {
+            AnimatedContent(
+                targetState = status,
+                transitionSpec = { fadeIn(tween(CalinoMotion.ContentEnterMillis)) togetherWith fadeOut(tween(CalinoMotion.FadeThroughMillis)) },
+                label = "Task status",
+            ) { value -> TaskStatusIcon(value, tint) }
+            androidx.compose.material3.Icon(CalinoIcons.ChevronDown, null, Modifier.size(13.dp), tint = CalinoColors.Ink2)
+        }
+        DropdownMenu(
+            expanded = expanded,
+            onDismissRequest = { expanded = false },
+            modifier = Modifier.widthIn(min = 200.dp),
+            shape = RoundedCornerShape(14.dp),
+            containerColor = CalinoColors.Panel,
+            tonalElevation = 0.dp,
+            shadowElevation = 4.dp * CalinoColors.elevationAlpha,
+            border = BorderStroke(1.dp, CalinoColors.Line),
+        ) {
+            listOf("NEEDS-ACTION", "IN-PROCESS", "COMPLETED", "CANCELLED").forEach { value ->
+                DropdownMenuItem(
+                    text = { Text(stringResource(taskStatusLabel(value)), color = CalinoColors.Ink) },
+                    leadingIcon = { TaskStatusIcon(value, tint) },
+                    trailingIcon = {
+                        if (value == status) Box(Modifier.size(6.dp).clip(CircleShape).background(tint))
+                    },
+                    onClick = {
+                        expanded = false
+                        onChange(value)
+                    },
+                )
+            }
+        }
     }
 }

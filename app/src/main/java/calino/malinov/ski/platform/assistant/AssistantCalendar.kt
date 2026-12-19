@@ -43,6 +43,8 @@ data class CalendarItem(
     /** Task due time, when the task has one. */
     val dueTime: LocalTime?,
     val done: Boolean,
+    /** True for a cancelled task, which may be reopened. */
+    val cancelled: Boolean = false,
     val location: String?,
     /** The calendar or task list the item belongs to. */
     val calendarName: String?,
@@ -139,6 +141,7 @@ object AssistantCalendar {
         allDay = false,
         dueTime = dueTime,
         done = done,
+        cancelled = cancelled,
         location = null,
         calendarName = names[calendarId],
     )

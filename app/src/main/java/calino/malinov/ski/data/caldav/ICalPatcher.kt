@@ -81,6 +81,16 @@ class ICalPatcher(private val writer: ICalWriter = ICalWriter()) {
             val masterWideEdit = occurrenceEdit &&
                 task.recurrenceScope == calino.malinov.ski.data.model.RecurrenceEditScope.All &&
                 existing?.recurrenceId == null
+            // The chosen occurrence may have a different title, due date or alarms.
+            // A series cancellation changes only the master status.
+            if (masterWideEdit && task.cancelled) {
+                val master = existing ?: return@patch null
+                master.removeProperties(Status::class.java)
+                master.removeProperties(PercentComplete::class.java)
+                master.removeProperties(Completed::class.java)
+                master.addProperty(Status("CANCELLED"))
+                return@patch calendar
+            }
             val originalStart = existing?.dateStart?.copy() as? DateStart
             val originalDue = existing?.dateDue?.copy() as? DateDue
             val originalStatus = existing?.status?.copy() as? Status
@@ -123,9 +133,33 @@ class ICalPatcher(private val writer: ICalWriter = ICalWriter()) {
                         }
                 }
             }
+            if (occurrenceEdit && !masterWideEdit && originalStatus?.value == "CANCELLED" &&
+                task.status == "NEEDS-ACTION" && existing != null) {
+                // Remove only a pure status exception. Compare against the actual rule
+                // with this override absent, keeping moved dates, notes and foreign fields.
+                calendar.removeComponent(existing)
+                val day = task.recurrenceDate ?: task.recurrenceId?.atZone(writer.zone)?.toLocalDate()
+                val slot = day?.let {
+                    ICalMapper(writer.zone).parse(write(calendar), task.calendarId, task.color, task.href.orEmpty(),
+                        task.etag, it.minusDays(1), it.plusDays(1)).tasks.firstOrNull { candidate ->
+                        candidate.uid == uid && candidate.recurrenceId == task.recurrenceId &&
+                            candidate.recurrenceDate == task.recurrenceDate
+                    }
+                }
+                if (slot != null && !slot.closed && slot.status == "NEEDS-ACTION") {
+                    val generated = writer.writeTask(slot, now = now)
+                    if (generated.contentLines() == written.contentLines()) return@patch calendar
+                }
+                calendar.addComponent(written)
+            }
             if (existing == null) calendar.addComponent(written)
             calendar
         }
+
+    private fun VTodo.contentLines() = writer.buildCalendar(listOf(copy()))
+        .replace("\r\n ", "").lineSequence()
+        .filterNot { it.startsWith("DTSTAMP:") || it.startsWith("LAST-MODIFIED:") || it.startsWith("CREATED:") }
+        .sorted().toList()
 
     private fun VTodo.matches(uid: String, task: CalTask): Boolean {
         if (this.uid?.value != uid) return false

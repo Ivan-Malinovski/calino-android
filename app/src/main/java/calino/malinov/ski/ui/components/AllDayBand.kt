@@ -383,7 +383,7 @@ private fun AllDayTaskChip(
     val dueFormat = localizedDateFormatter("EEE, d MMM")
     val priorityDescription = localizedPriorityLabel(task.priority)
     val completionDescription = stringResource(
-        if (task.done) R.string.cal_mark_named_task_open else R.string.cal_complete_named_task,
+        if (task.closed) R.string.cal_mark_named_task_open else R.string.cal_complete_named_task,
         task.title,
     )
     // Hoisted once: draw scopes cannot read the palette's composition local.
@@ -451,7 +451,7 @@ private fun AllDayTaskChip(
         Box(
             Modifier
                 .size(glyphSize)
-                .clickable { onDone(!task.done) }
+                .clickable { onDone(!task.closed) }
                 .semantics { contentDescription = completionDescription },
             contentAlignment = Alignment.Center,
         ) {
@@ -471,6 +471,8 @@ private fun AllDayTaskChip(
                     )
                 } else {
                     val strokeWidth = size.minDimension * .12f
+                    if (task.cancelled) drawLine(color, androidx.compose.ui.geometry.Offset(size.width * .2f, size.height * .8f),
+                        androidx.compose.ui.geometry.Offset(size.width * .8f, size.height * .2f), strokeWidth)
                     drawCircle(color = color, radius = (size.minDimension - strokeWidth) / 2f, style = Stroke(strokeWidth))
                 }
             }
@@ -484,8 +486,8 @@ private fun AllDayTaskChip(
             fontSize = fontSize,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
-            color = if (task.done) CalinoColors.Ink3 else CalinoColors.Ink,
-            textDecoration = if (task.done) TextDecoration.LineThrough else TextDecoration.None,
+            color = if (task.closed) CalinoColors.Ink3 else CalinoColors.Ink,
+            textDecoration = if (task.closed) TextDecoration.LineThrough else TextDecoration.None,
         )
     }
 }

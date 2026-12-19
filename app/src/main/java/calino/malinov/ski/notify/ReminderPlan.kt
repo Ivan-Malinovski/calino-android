@@ -225,7 +225,7 @@ object ReminderPlanner {
 
         val reminderTasks = if (options.taskRemindersEnabled) {
             tasks.asSequence()
-                .filter { task -> !task.done && task.reminder != null &&
+                .filter { task -> !task.closed && task.reminder != null &&
                     (task.reminder.absoluteAt != null || if (task.reminder.relativeToStart) task.startDate != null else task.due != null) }
                 .filter { it.calendarId in visibleCalendarIds }
                 .toList()

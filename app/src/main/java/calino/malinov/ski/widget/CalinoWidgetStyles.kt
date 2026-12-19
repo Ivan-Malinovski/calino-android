@@ -296,14 +296,14 @@ internal fun TaskMarker(row: WidgetAgendaRow) {
     Box(
         modifier = GlanceModifier
             .size(MarkerSlot)
-            .clickable(toggleTask(row)),
+            .let { if (row.cancelled) it else it.clickable(toggleTask(row)) },
         contentAlignment = Alignment.Center,
     ) {
         Image(
             provider = ImageProvider(
-                if (row.done) R.drawable.ic_widget_task_done else R.drawable.ic_widget_task_open,
+                if (row.cancelled) R.drawable.ic_widget_task_cancelled else if (row.done) R.drawable.ic_widget_task_done else R.drawable.ic_widget_task_open,
             ),
-            contentDescription = if (row.done) androidx.glance.LocalContext.current.getString(R.string.sys_reopen, row.title) else androidx.glance.LocalContext.current.getString(R.string.sys_complete, row.title),
+            contentDescription = if (row.cancelled) androidx.glance.LocalContext.current.getString(R.string.task_cancelled) else if (row.done) androidx.glance.LocalContext.current.getString(R.string.sys_reopen, row.title) else androidx.glance.LocalContext.current.getString(R.string.sys_complete, row.title),
             modifier = GlanceModifier.size(14.wdp),
             colorFilter = ColorFilter.tint(
                 if (row.done) CalinoWidgetColors.ink3 else CalinoWidgetColors.record(row.color),
