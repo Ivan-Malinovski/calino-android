@@ -142,7 +142,13 @@
     <string name="set_open_calendars_and_accounts">Kalender und Konten öffnen</string>
     <string name="set_connected_accounts">Verbundene Konten</string>
     <string name="set_no_calendar_accounts">Keine Kalenderkonten</string>
-    <string name="set_local_records_only_nothing_connected">Nur lokale Einträge · nichts verbunden</string>
+    <string name="set_demo_mode_detail">Demomodus · Änderungen gehen beim Neustart von Calino verloren.</string>
+    <string name="set_demo_reset_title">Demokalender zurücksetzen?</string>
+    <string name="set_demo_reset_detail">Alle Ergänzungen und Änderungen im Demomodus gehen verloren. Auch „Zuletzt gelöscht“ wird geleert.</string>
+    <string name="set_demo_reset_confirm">Demo zurücksetzen</string>
+    <string name="set_search_terms_language">Sprache Englisch Dänisch Deutsch</string>
+    <string name="set_search_terms_samples">Demo Beispiele leerer Kalender</string>
+    <string name="set_search_terms_tour">Anleitung Gesten Hilfe Einführung</string>
     <string name="set_1_s_2_d_af_3_d_kalendere_sl_et_til">%1$s · %2$d von %3$d Kalendern aktiviert</string>
     <string name="set_manage">Verwalten</string>
     <string name="set_add_calendar_account">Kalenderkonto hinzufügen</string>

@@ -142,7 +142,13 @@
     <string name="set_open_calendars_and_accounts">Open calendars and accounts</string>
     <string name="set_connected_accounts">Connected accounts</string>
     <string name="set_no_calendar_accounts">No calendar accounts</string>
-    <string name="set_local_records_only_nothing_connected">Local records only · nothing connected</string>
+    <string name="set_demo_mode_detail">Demo mode · Changes disappear when Calino restarts.</string>
+    <string name="set_demo_reset_title">Reset the demo calendar?</string>
+    <string name="set_demo_reset_detail">This discards everything you added or changed in demo mode and empties Recently deleted.</string>
+    <string name="set_demo_reset_confirm">Reset demo</string>
+    <string name="set_search_terms_language">locale English Danish German</string>
+    <string name="set_search_terms_samples">demo examples empty calendar</string>
+    <string name="set_search_terms_tour">tutorial gestures help onboarding</string>
     <string name="set_1_s_2_d_af_3_d_kalendere_sl_et_til">%1$s · %2$d af %3$d kalendere slået til</string>
     <string name="set_manage">Manage</string>
     <string name="set_add_calendar_account">Add calendar account</string>

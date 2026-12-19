@@ -1,6 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="host_sample_notice">Beispielkalender\nFüge einen Kalender für deine Termine hinzu</string>
+    <string name="host_sample_notice">Demokalender</string>
+    <string name="host_add_calendar">Kalender hinzufügen</string>
+    <string name="host_demo_warning">Änderungen in der Demo gehen beim Neustart von Calino verloren.</string>
     <string name="host_sample_dismiss">Hinweis zum Beispielkalender schließen</string>
     <string name="host_export_write_error">Der Kalenderexport konnte nicht gespeichert werden.</string>
     <string name="host_import_read_error">Die Kalenderdatei konnte nicht gelesen werden.</string>

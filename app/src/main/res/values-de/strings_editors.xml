@@ -403,7 +403,9 @@
     <string name="ed_task_all_categories">Alle Kategorien</string>
     <string name="ed_task_no_category">Ohne Kategorie</string>
     <string name="ed_task_search_categories">Kategorie suchen</string>
-    <string name="ed_task_category_empty">Keine Aufgaben entsprechen dieser Kategorie und diesem Status.</string>
+    <string name="ed_task_category_empty">Keine Aufgaben in %1$s</string>
+    <string name="ed_task_category_empty_active">Keine aktiven Aufgaben in %1$s</string>
+    <string name="ed_task_category_empty_closed">Keine erledigten Aufgaben in %1$s</string>
     <string name="ed_task_clear_category">Kategoriefilter zurücksetzen</string>
     <string name="ed_task_edit_named">%1$s bearbeiten</string>
     <string name="ed_task_subtasks_count">Unteraufgaben · %1$d von %2$d</string>

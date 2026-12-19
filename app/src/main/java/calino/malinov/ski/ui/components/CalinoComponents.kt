@@ -197,6 +197,9 @@ import calino.malinov.ski.state.LocalTimeFormat
 import calino.malinov.ski.util.CalinoTimeFormat
 import calino.malinov.ski.util.eventCountdown
 import calino.malinov.ski.util.formatEventCountdown
+import calino.malinov.ski.util.formatRecurrenceSummary
+import calino.malinov.ski.util.recurrenceFields
+import calino.malinov.ski.util.dayOfWeekForCode
 import calino.malinov.ski.util.LocalCalinoLocale
 import calino.malinov.ski.util.localizedDateFormatter
 import calino.malinov.ski.state.SyncBadge
@@ -1146,12 +1149,37 @@ fun eventDescription(event: CalEvent, timeFormat: CalinoTimeFormat, locale: Loca
     event.location?.let { append(", ").append(it) }
 }
 
+/** Shared by the agenda list, the split day pane and standalone event rows. */
+@Composable
+internal fun agendaEventSubtitle(event: CalEvent): String? {
+    if (LocalCalinoPreferences.current.showLocations) {
+        event.location?.takeIf { it.isNotBlank() }?.let { return it }
+    }
+    val rule = event.recurrence?.takeIf { it.isNotBlank() } ?: return null
+    val context = LocalContext.current
+    val locale = LocalCalinoLocale
+    return remember(context, locale, event) {
+        // The detail formatter understands simple rules. Avoid describing an
+        // interval or an ordinal weekday as a more frequent series.
+        val fields = recurrenceFields(rule)
+        val supported = fields != null && fields.all { (key, value) ->
+            when (key) {
+                "FREQ", "UNTIL", "COUNT", "WKST" -> true
+                "INTERVAL" -> value == "1"
+                "BYDAY" -> fields["FREQ"] == "WEEKLY" &&
+                    value.split(',').all { dayOfWeekForCode(it) != null }
+                else -> false
+            }
+        }
+        if (supported) formatRecurrenceSummary(context, event)
+        else context.getString(R.string.fmt_repeating_event)
+    }
+}
+
 @Composable
 fun AgendaRow(event: CalEvent, modifier: Modifier = Modifier, variant: AgendaRowVariant = AgendaRowVariant.Card, onClick: (() -> Unit)? = null) {
     val timeFormat = LocalTimeFormat
     val locale = LocalCalinoLocale
-    val weeklyLabel = stringResource(R.string.cal_repeats_weekly)
-    val showLocations = LocalCalinoPreferences.current.showLocations
     val showCountdowns = LocalCalinoPreferences.current.showListCountdowns
     val context = LocalContext.current
     val now = LocalCalinoNow.current.dateTime
@@ -1162,8 +1190,7 @@ fun AgendaRow(event: CalEvent, modifier: Modifier = Modifier, variant: AgendaRow
         title = event.title,
         color = eventColor(event.color),
         time = event.start?.let { timeFormat.format(it, locale) },
-        subtitle = event.location?.takeIf { showLocations }
-            ?: if (event.recurrence != null) weeklyLabel else null,
+        subtitle = agendaEventSubtitle(event),
         modifier = modifier,
         variant = variant,
         onClick = onClick,

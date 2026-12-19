@@ -248,6 +248,28 @@ class EditorDraftTest {
     }
 
     @Test
+    fun newRepeatsUseTheSelectedDateAndRequireADateToSave() {
+        val draft = blankEditorDraft(PocQuickAddKind.Task, fixtureDate, "Water plants")
+        val daily = draft.withRecurrence("FREQ=DAILY")
+        assertTrue(daily.canSave())
+        assertEquals(fixtureDate, daily.toNewTask().due)
+        assertEquals(fixtureDate, daily.applyInput("Water flowers", fixtureDate).toNewTask().due)
+        val cleared = daily.copy(taskDueAbsent = true, taskDueChanged = false)
+        assertFalse(cleared.canSave())
+        assertTrue(cleared.withRecurrence(null).canSave())
+        assertEquals(fixtureDate.plusDays(1), draft.applyInput("Water plants tomorrow", fixtureDate)
+            .withRecurrence("FREQ=DAILY").toNewTask().due)
+    }
+
+    @Test
+    fun aTypedRepeatAlsoGetsADueDate() {
+        val daily = blankEditorDraft(PocQuickAddKind.Task, fixtureDate, "Water plants every day")
+        assertTrue(daily.canSave())
+        assertEquals("FREQ=DAILY", daily.recurrence)
+        assertEquals(fixtureDate, daily.toNewTask().due)
+    }
+
+    @Test
     fun aNewTask_takesItsDueDateFromTheLineItWasTypedAs() {
         assertEquals(fixtureDate.plusDays(1),
             blankEditorDraft(PocQuickAddKind.Task, fixtureDate, "Call Alex tomorrow").toNewTask().due)

@@ -3,6 +3,7 @@
     <string name="cal_show_day_pane">Show day pane</string>
     <string name="cal_hide_day_pane">Hide day pane</string>
     <string name="cal_selected">selected</string>
+    <string name="cal_jump_today">Today</string>
     <string name="cal_today">today</string>
     <string name="cal_collapse_tasks_due">Collapse tasks due for %1$s</string>
     <string name="cal_expand_tasks_due">Expand tasks due for %1$s</string>
@@ -64,7 +65,6 @@
     <string name="cal_more_events">More events</string>
     <string name="cal_open_invitation">Open invitation %1$s</string>
     <string name="cal_selected_day">Selected day</string>
-    <string name="cal_repeats_weekly">Repeats weekly</string>
     <string name="cal_day_sidebar">Day sidebar</string>
     <string name="cal_day_sidebar_page">Day sidebar page %1$s</string>
     <string name="cal_add_on_date">Add on %1$s</string>

@@ -142,7 +142,13 @@
     <string name="set_open_calendars_and_accounts">Åbn kalendere og konti</string>
     <string name="set_connected_accounts">Forbundne konti</string>
     <string name="set_no_calendar_accounts">Ingen kalenderkonti</string>
-    <string name="set_local_records_only_nothing_connected">Kun lokale poster · intet forbundet</string>
+    <string name="set_demo_mode_detail">Demotilstand · Ændringer forsvinder, når Calino genstarter.</string>
+    <string name="set_demo_reset_title">Nulstil demokalenderen?</string>
+    <string name="set_demo_reset_detail">Alt, hvad du har tilføjet eller ændret i demotilstand, går tabt, og mappen Slettet for nylig tømmes.</string>
+    <string name="set_demo_reset_confirm">Nulstil demo</string>
+    <string name="set_search_terms_language">sprog engelsk dansk tysk</string>
+    <string name="set_search_terms_samples">demo eksempler tom kalender</string>
+    <string name="set_search_terms_tour">vejledning bevægelser hjælp introduktion</string>
     <string name="set_1_s_2_d_af_3_d_kalendere_sl_et_til">%1$s · %2$d af %3$d kalendere slået til</string>
     <string name="set_manage">Administrer</string>
     <string name="set_add_calendar_account">Tilføj kalenderkonto</string>

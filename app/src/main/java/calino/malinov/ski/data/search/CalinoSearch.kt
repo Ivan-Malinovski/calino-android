@@ -21,7 +21,7 @@ data class CalinoSearchOptions(
 sealed interface CalinoSearchResult {
     val stableId: String
     data class NavigateDate(val date: LocalDate) : CalinoSearchResult { override val stableId = "date:$date" }
-    data class AddEvent(val parsed: ParsedQuickAdd, val raw: String) : CalinoSearchResult { override val stableId = "add:$raw" }
+    data class AddEvent(val parsed: ParsedQuickAdd, val raw: String, val inputBaseDate: LocalDate) : CalinoSearchResult { override val stableId = "add:$raw" }
     data class Event(val event: CalEvent, val calendarName: String? = null) : CalinoSearchResult { override val stableId = eventSearchId(event) }
     data class Task(val task: CalTask) : CalinoSearchResult { override val stableId = taskSearchId(task) }
     data class Journal(val journal: JournalEntry) : CalinoSearchResult { override val stableId = journalSearchId(journal) }
@@ -77,20 +77,28 @@ fun searchCalino(
     options: CalinoSearchOptions = CalinoSearchOptions(),
     /** AppSearch result identities. Null keeps the pure in-memory search path. */
     candidateRecordIds: Set<String>? = null,
+    today: LocalDate = baseDate,
 ): CalinoSearchGroups {
     val raw = query.trim().replace(Regex("\\s+"), " ")
     if (raw.isEmpty()) return CalinoSearchGroups()
     val needle = normalizeSearchText(raw)
-    val navigationDate = parseDateNavigation(raw, baseDate)
+    val navigationDate = parseDateNavigation(raw, today)
     val actions = if (navigationDate != null) listOf(CalinoSearchResult.NavigateDate(navigationDate))
-    else listOf(CalinoSearchResult.AddEvent(parseQuickAdd(PocQuickAddKind.Event, raw, baseDate), raw))
+    else {
+        // Relative phrases use the clock. An undated draft belongs to the selected day.
+        // Retain the original anchor for subsequent edits to the natural-language line.
+        val parsed = parseQuickAdd(PocQuickAddKind.Event, raw, today)
+        val anchor = if (parsed.dateStated) today else baseDate
+        val preview = if (parsed.dateStated) parsed else parsed.copy(date = baseDate)
+        listOf(CalinoSearchResult.AddEvent(preview, raw, anchor))
+    }
     val calendarNames = snapshot.calendars.associate { it.id to it.name }
     val visibleCalendars = snapshot.calendars.filter { it.visible }.associateBy { it.id }
     fun calendarAllowed(id: String) = id in visibleCalendars && (options.calendarIds.isEmpty() || id in options.calendarIds)
 
     val events = if (CalinoSearchRecordType.Events in options.recordTypes) snapshot.events.asSequence()
         .filter {
-            calendarAllowed(it.calendarId) && dateAllowed(it.placementDate(), options, baseDate) &&
+            calendarAllowed(it.calendarId) && dateAllowed(it.placementDate(), options, today) &&
                 (candidateRecordIds == null || eventSearchId(it) in candidateRecordIds)
         }
         .mapNotNull { event -> scoreFields(needle, event.title, listOf(event.notes, event.location, event.categories.joinToString(" "), calendarNames[event.calendarId]))?.let { event to it } }
@@ -103,7 +111,7 @@ fun searchCalino(
     val tasks = if (CalinoSearchRecordType.Tasks in options.recordTypes) snapshot.tasks.asSequence()
         .filter {
             calendarAllowed(it.calendarId) && visibleCalendars[it.calendarId]?.showTasksInViews == true &&
-                dateAllowed(it.due, options, baseDate) &&
+                dateAllowed(it.due, options, today) &&
                 (candidateRecordIds == null || taskSearchId(it) in candidateRecordIds)
         }
         .mapNotNull { task -> scoreFields(needle, task.title, listOf(task.notes, task.category))?.let { task to it } }
@@ -113,7 +121,7 @@ fun searchCalino(
 
     val journals = if (journalsEnabled && CalinoSearchRecordType.Journal in options.recordTypes) snapshot.journals.asSequence()
         .filter {
-            dateAllowed(it.date, options, baseDate) && isJournalVisible(snapshot, it) &&
+            dateAllowed(it.date, options, today) && isJournalVisible(snapshot, it) &&
                 (candidateRecordIds == null || journalSearchId(it) in candidateRecordIds)
         }
         // Tags are part of what an entry is about: "focus" should find the entries

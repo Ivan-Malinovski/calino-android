@@ -59,6 +59,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -84,6 +85,7 @@ import calino.malinov.ski.state.LocalFoldPosture
 import calino.malinov.ski.state.calinoLayoutSpec
 import calino.malinov.ski.state.tasksDueOn
 import calino.malinov.ski.ui.components.AgendaRow
+import calino.malinov.ski.ui.components.agendaEventSubtitle
 import calino.malinov.ski.ui.components.rememberCategoryAppearance
 import calino.malinov.ski.ui.components.AgendaRowVariant
 import calino.malinov.ski.ui.components.eventColor
@@ -108,6 +110,7 @@ import java.time.format.TextStyle
 import kotlin.math.floor
 import kotlin.math.roundToInt
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
 /** No drag owns the pill's label; there is no page to measure travel from. */
@@ -177,6 +180,9 @@ fun AgendaScreen(
     }
     val selected = LocalDate.ofEpochDay(selectedEpoch)
     val today = LocalCalinoNow.current.today
+    // A scroll also changes selectedEpoch. Only an explicit Today tap should
+    // move the list, including when its page is already mounted.
+    var todayJump by remember { mutableStateOf<LocalDate?>(null) }
 
     val scope = rememberCoroutineScope()
     val pagerState = rememberPagerState(initialPage = monthPageFor(YearMonth.from(initialDate))) { MonthPagerPageCount }
@@ -310,6 +316,7 @@ fun AgendaScreen(
             onPreviousMonth = { goToPage(pagerState.currentPage - 1) },
             onNextMonth = { goToPage(pagerState.currentPage + 1) },
             onToday = {
+                todayJump = today
                 selectedEpoch = today.toEpochDay()
                 onDateChanged(today)
             },
@@ -354,6 +361,8 @@ fun AgendaScreen(
                 month = monthForPage(page),
                 selected = selected,
                 startRequest = positionRequest,
+                todayJump = todayJump?.takeIf { monthPageFor(YearMonth.from(it)) == page },
+                onTodayPositioned = { todayJump = null },
                 onFocusedDayPreview = { day -> pageFocus[page] = day },
                 // A page that has left the pager's reach loses its list, and
                 // with it the position this was recording. Left behind, the
@@ -407,6 +416,8 @@ private fun AgendaMonthPage(
     month: YearMonth,
     selected: LocalDate,
     startRequest: AgendaStartRequest?,
+    todayJump: LocalDate?,
+    onTodayPositioned: () -> Unit,
     /**
      * Where this page is resting, reported whether or not it is the page the
      * agenda is on. A neighbour is composed a page ahead of the finger, so
@@ -440,16 +451,18 @@ private fun AgendaMonthPage(
     val listState = rememberLazyListState()
     var positionedRequestId by remember(month) { mutableIntStateOf(Int.MIN_VALUE) }
     val requestId = startRequest?.id ?: 0
-    val initialPositioningComplete = positionedRequestId == requestId
-    val focusedDay by remember(listState, days) {
+    val initialPositioningComplete = positionedRequestId == requestId && todayJump == null
+    var edgeFocus by remember(month, requestId) { mutableStateOf<LocalDate?>(null) }
+    val focusedDay by remember(listState, days, requestId) {
         derivedStateOf {
+            edgeFocus?.let { return@derivedStateOf it }
             val layout = listState.layoutInfo
             val visible = layout.visibleItemsInfo
             if (visible.isEmpty()) return@derivedStateOf null
 
             val viewportStart = layout.viewportStartOffset
             val viewportEnd = layout.viewportEndOffset
-            val focusLine = viewportStart + ((viewportEnd - viewportStart) * AgendaFocusLineFromTop).roundToInt()
+            val focusLine = agendaFocusLine(viewportStart, viewportEnd)
             val focusedIndex = visible.firstOrNull { item ->
                 focusLine >= item.offset && focusLine < item.offset + item.size
             }?.index ?: visible.minByOrNull { item ->
@@ -484,13 +497,41 @@ private fun AgendaMonthPage(
 
     // Entering the agenda from a chosen date should land on that date rather
     // than on the first of the month. Only the page that owns it scrolls.
-    LaunchedEffect(month, requestId) {
+    val headerHalfHeight = with(LocalDensity.current) { 22.dp.roundToPx() }
+    LaunchedEffect(month, requestId, todayJump) {
+        if (todayJump != null) {
+            try {
+                val layout = snapshotFlow { listState.layoutInfo }.first { it.visibleItemsInfo.isNotEmpty() }
+                // Put the header just above the reading line, even on quiet
+                // days whose entire block is shorter than the top margin.
+                val offset = (agendaFocusLine(layout.viewportStartOffset, layout.viewportEndOffset) -
+                    headerHalfHeight).coerceAtLeast(0)
+                val index = todayJump.dayOfMonth - 1
+                if (reportsFocusedDate) listState.animateScrollToItem(index, -offset)
+                else listState.scrollToItem(index, -offset)
+                // Near either end the list can run out of room. Keep today's
+                // add target until the reader scrolls again.
+                if (!listState.canScrollForward || !listState.canScrollBackward) edgeFocus = todayJump
+            } finally {
+                positionedRequestId = requestId
+                onTodayPositioned()
+            }
+            return@LaunchedEffect
+        }
+        if (positionedRequestId == requestId) return@LaunchedEffect
         val requestedDay = startRequest?.date?.takeIf { YearMonth.from(it) == month }
         val start = requestedDay ?: selected.takeIf { YearMonth.from(it) == month }
         if (start != null && (requestedDay != null || start.dayOfMonth > 1)) {
             listState.scrollToItem(start.dayOfMonth - 1)
         }
         positionedRequestId = requestId
+    }
+
+    LaunchedEffect(edgeFocus) {
+        if (edgeFocus != null) {
+            snapshotFlow { listState.isScrollInProgress }.first { it }
+            edgeFocus = null
+        }
     }
 
     LazyColumn(
@@ -525,6 +566,9 @@ private fun AgendaMonthPage(
 
 /** The reading line sits 70% upward from the bottom of the list viewport. */
 private const val AgendaFocusLineFromTop = .30f
+
+private fun agendaFocusLine(start: Int, end: Int): Int =
+    start + ((end - start) * AgendaFocusLineFromTop).roundToInt()
 
 /**
  * One day's agenda content: the day header, then its events and due tasks, or
@@ -582,7 +626,7 @@ internal fun AgendaDayBlock(
                             countdown = countdown?.let { formatEventCountdown(context, it) },
                             countdownSoon = countdown?.soon == true,
                             time = if (event.allDay) null else event.start?.let { timeFormat.format(it, locale) },
-                            subtitle = event.location ?: if (event.recurrence != null) stringResource(R.string.cal_repeats_weekly) else null,
+                            subtitle = agendaEventSubtitle(event),
                             variant = AgendaRowVariant.Card,
                             onClick = onEventClick?.let { click -> { click(day, event) } },
                             onLongClick = onEventAction?.let { { menuOpen = true } },
