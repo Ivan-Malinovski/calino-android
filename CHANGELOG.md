@@ -3,6 +3,22 @@
 Notable changes per release. Releases before 0.2.1 are recorded in the git
 history and their tags.
 
+## 0.17.0 — 2026-12-20
+
+Calino 0.17.0 lets you cancel and reopen tasks, change how agenda widgets look, and keep an unfinished edit when you rotate your phone.
+
+### Added
+
+- **Cancel a task without marking it complete.** For a repeating task, cancel one occurrence or the whole series. Find it again under Cancelled to reopen it. Cancelled tasks stop generating reminders and no longer appear as open tasks on your watch.
+- **Adjust the background opacity of both agenda widget styles** and add an optional outline. On supported Samsung One UI Home launchers, you can also blur the wallpaper behind a partially transparent widget.
+
+### Fixed
+
+- **Editing:** Rotating the screen keeps your draft. Remove a task’s due time without losing its date. Task actions and AM/PM controls fit better on narrow screens.
+- **Search and Agenda:** Relative dates use today as their starting point, typed event times are preserved, and Agenda holds the requested date until you scroll.
+- **Calendar:** A single pull from the split view can reach Year again. Range uses the first visible date for its second time zone, including daylight-saving changes.
+- **Demo calendar:** Calino explains that demo edits disappear on restart and asks before resetting a modified demo calendar.
+
 ## 0.16.0 — 2026-12-06
 
 Calino 0.16.0 lets you group and filter tasks by category, sort contacts, and see undated journal entries. It names an event's calendar in its quick view and shows calendar colours in the picker, adds show all, hide all and show only one calendar to the sidebar, and makes moving an event between calendars and hiding the sample calendars behave.
