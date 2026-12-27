@@ -53,6 +53,7 @@ object CalDavAccountJson {
             array.put(
                 JSONObject()
                     .put("id", account.id)
+                    .put("committedCursors", true)
                     .put("displayName", account.displayName)
                     .put("serverUrl", account.serverUrl)
                     .put("username", account.username)
@@ -81,6 +82,10 @@ object CalDavAccountJson {
 
     private fun decodeAccount(json: JSONObject): CalDavAccount? {
         val id = json.optString("id").takeIf { it.isNotEmpty() } ?: return null
+        // Older versions could persist discovery tokens ahead of the cache.
+        // Leave each collection cursorless through failed reads and disabled periods.
+        fun JSONObject.cursor(key: String): String? =
+            if (json.optBoolean("committedCursors") && !isNull(key)) optString(key).takeUnless { it.isBlank() || it == "null" } else null
         val calendarsJson = json.optJSONArray("calendars") ?: JSONArray()
         val calendars = (0 until calendarsJson.length()).mapNotNull { index ->
             calendarsJson.optJSONObject(index)?.let { calendar ->
@@ -94,9 +99,8 @@ object CalDavAccountJson {
                     readOnly = calendar.optBoolean("readOnly", false),
                     visible = calendar.optBoolean("visible", true),
                     showTasksInViews = calendar.optBoolean("showTasksInViews", true),
-                    ctag = calendar.optString("ctag").takeUnless { it.isBlank() || it == "null" },
-                    syncToken = calendar.optString("syncToken")
-                        .takeUnless { it.isBlank() || it == "null" },
+                    ctag = calendar.cursor("ctag"),
+                    syncToken = calendar.cursor("syncToken"),
                 )
             }
         }
@@ -110,8 +114,8 @@ object CalDavAccountJson {
                     url = book.optString("url", bookId),
                     name = book.optString("name", bookId),
                     description = book.optString("description").takeIf { it.isNotEmpty() },
-                    ctag = book.optString("ctag").takeIf { it.isNotEmpty() },
-                    syncToken = book.optString("syncToken").takeIf { it.isNotEmpty() },
+                    ctag = book.cursor("ctag"),
+                    syncToken = book.cursor("syncToken"),
                     enabled = book.optBoolean("enabled", true),
                     readOnly = book.optBoolean("readOnly", false),
                 )

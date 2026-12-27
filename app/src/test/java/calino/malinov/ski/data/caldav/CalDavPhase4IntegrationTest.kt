@@ -2,6 +2,7 @@ package calino.malinov.ski.data.caldav
 
 import calino.malinov.ski.data.model.CalDavAccount
 import calino.malinov.ski.data.model.CalDavCalendar
+import calino.malinov.ski.data.model.ContactAddressBook
 import java.time.LocalDate
 import kotlinx.coroutines.runBlocking
 import okhttp3.mockwebserver.Dispatcher
@@ -92,6 +93,10 @@ class CalDavPhase4IntegrationTest {
         assertTrue(encoded.contains("\"ctag\""))
         assertTrue(encoded.contains("\"syncToken\""))
         assertEquals(account, restored)
+        val legacyAccount = org.json.JSONArray(encoded).apply { getJSONObject(0).remove("committedCursors") }
+        val repaired = CalDavAccountJson.decode(legacyAccount.toString()).single().calendars.single()
+        assertNull(repaired.ctag)
+        assertNull(repaired.syncToken)
 
         val legacy = """[{"id":"account","displayName":"Home","serverUrl":"https://dav.example.test","username":"test-user","calendars":[{"id":"https://dav.example.test/cal/","name":"Personal","color":4278911490,"enabled":true,"readOnly":false}]}]"""
         val restoredLegacy = CalDavAccountJson.decode(legacy).single().calendars.single()
@@ -100,7 +105,7 @@ class CalDavPhase4IntegrationTest {
     }
 
     @Test
-    fun `connection merge persists both cursors while retaining visibility`() {
+    fun `discovery preserves committed cursors and leaves new calendars cursorless`() {
         val account = CalDavAccount(
             id = "account",
             displayName = "Home",
@@ -141,9 +146,55 @@ class CalDavPhase4IntegrationTest {
         val merged = mergeDiscoveredCalendars(account, found)
 
         assertEquals(listOf(false, true), merged.map { it.enabled })
-        assertEquals(listOf("fresh-ctag", "new-ctag"), merged.map { it.ctag })
-        assertEquals(listOf("fresh-token", "new-token"), merged.map { it.syncToken })
+        assertEquals(listOf("old-ctag", null), merged.map { it.ctag })
+        assertEquals(listOf("old-token", null), merged.map { it.syncToken })
         assertEquals("Renamed", merged.first().name)
+    }
+
+    @Test
+    fun `interruption after discovery still fetches both missed deltas on restart`() = runBlocking {
+        val fresh = calendar()
+        val book = DiscoveredAddressBook(server.url("/book/").toString(), "People", ctag = "new", syncToken = "2")
+        val old = CalDavAccount(
+            id = "account", displayName = "Work", serverUrl = server.url("/").toString(), username = "user",
+            calendars = listOf(CalDavCalendar(id = fresh.url, name = "Old", color = 1L, ctag = "old", syncToken = "1")),
+            addressBooks = listOf(ContactAddressBook(book.url, "account", ctag = "old", syncToken = "1")),
+        )
+        val discovered = old.copy(
+            calendars = mergeDiscoveredCalendars(old, listOf(fresh)),
+            addressBooks = mergeDiscoveredAddressBooks(old, listOf(book)),
+        )
+        val json = CalDavAccountJson.encode(listOf(discovered))
+        val restored = CalDavAccountJson.decode(json).single()
+        val calendar = restored.calendars.single()
+        val contacts = restored.addressBooks.single()
+        assertEquals("1", calendar.syncToken)
+        assertEquals("1", contacts.syncToken)
+
+        val eventHref = fresh.url + "event.ics"
+        server.enqueue(multiStatus(syncReport(eventHref, null, "2")))
+        server.enqueue(MockResponse().setBody(calendarIcs("Rescheduled")))
+        val events = fetcher().fetchIncremental(
+            fresh, credentials, listOf(CalendarResource(eventHref, "old", calendarIcs("Old time"))),
+            start, end, CollectionCursor(calendar.ctag, calendar.syncToken),
+        )
+        assertEquals(CalendarFetchMode.Incremental, events.mode)
+        assertTrue(events.resources.single().ics.contains("Rescheduled"))
+
+        val contactHref = book.url + "person.vcf"
+        server.enqueue(multiStatus(syncReport(contactHref, null, "2")))
+        server.enqueue(MockResponse().setBody("BEGIN:VCARD\r\nVERSION:4.0\r\nFN:Updated\r\nEND:VCARD\r\n"))
+        val cards = CardDavFetcher().fetchIncremental(
+            book, credentials, listOf(CardResource(contactHref, "old", "BEGIN:VCARD\nFN:Old\nEND:VCARD")),
+            CollectionCursor(contacts.ctag, contacts.syncToken),
+        )
+        assertEquals(CardFetchMode.Incremental, cards.mode)
+        assertTrue(cards.resources.single().vcf.contains("Updated"))
+
+        val legacy = org.json.JSONArray(json).apply { getJSONObject(0).remove("committedCursors") }
+        val repaired = CalDavAccountJson.decode(legacy.toString()).single().addressBooks.single()
+        assertNull(repaired.ctag)
+        assertNull(repaired.syncToken)
     }
 
     @Test

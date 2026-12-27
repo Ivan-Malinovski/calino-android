@@ -77,7 +77,7 @@ class CardDavFetcher(
             return fullFetch(
                 book = book,
                 credentials = credentials,
-                cursor = CollectionCursor(ctag = book.ctag),
+                cursor = CollectionCursor(book.ctag, book.syncToken),
                 mode = CardFetchMode.Full,
             )
         }

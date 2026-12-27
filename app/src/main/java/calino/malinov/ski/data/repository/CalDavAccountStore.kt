@@ -69,8 +69,9 @@ class CalDavAccountStore(
             displayName = defaultDisplayName(form),
             serverUrl = normalizeServerUrl(form.serverUrl) ?: form.serverUrl.trim(),
             username = form.username.trim(),
-            calendars = calendars,
-            addressBooks = addressBooks,
+            // The account form lists discovered collections before any resource read.
+            calendars = calendars.map { it.copy(ctag = null, syncToken = null) },
+            addressBooks = addressBooks.map { it.copy(ctag = null, syncToken = null) },
             protocol = form.protocol,
             clientCertificateAlias = form.clientCertificateAlias,
         )

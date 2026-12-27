@@ -266,20 +266,7 @@ class CalDavConnectionManager(
     }
 
     private fun syncStoredAddressBooks(account: CalDavAccount, found: List<DiscoveredAddressBook>) {
-        val enabledById = account.addressBooks.associate { it.id to it.enabled }
-        val merged = found.map { book ->
-            ContactAddressBook(
-                id = book.url,
-                accountId = account.id,
-                url = book.url,
-                name = book.displayName,
-                description = book.description,
-                ctag = book.ctag,
-                syncToken = book.syncToken,
-                enabled = enabledById[book.url] ?: true,
-                readOnly = book.readOnly,
-            )
-        }
+        val merged = mergeDiscoveredAddressBooks(account, found)
         if (merged != account.addressBooks) accountStore.replaceAddressBooks(account.id, merged)
     }
 
@@ -388,29 +375,46 @@ class CalDavConnectionManager(
 /**
  * Combines server-owned calendar metadata with the user's stored visibility.
  *
- * Kept as a pure seam because a rediscovery must update both change cursors at
- * once: persisting only the ctag or only the sync token would make the next
- * incremental decision ambiguous. A newly discovered calendar has no prior
- * visibility preference and is enabled by default.
+ * Discovery can update presentation immediately. Only a committed resource
+ * read may advance a cursor, even when rediscovery runs twice before a read.
  */
 internal fun mergeDiscoveredCalendars(
     account: CalDavAccount,
     found: List<DiscoveredCalendar>,
 ): List<CalDavCalendar> {
-    val enabledById = account.calendars.associate { it.id to it.enabled }
-    val visibleById = account.calendars.associate { it.id to it.visible }
-    val showTasksById = account.calendars.associate { it.id to it.showTasksInViews }
+    val stored = account.calendars.associateBy { it.id }
     return found.map { calendar ->
         CalDavCalendar(
             id = calendar.url,
             name = calendar.displayName,
             color = calendar.color,
-            enabled = enabledById[calendar.url] ?: true,
+            enabled = stored[calendar.url]?.enabled ?: true,
             readOnly = calendar.readOnly,
-            ctag = calendar.ctag,
-            syncToken = calendar.syncToken,
-            visible = visibleById[calendar.url] ?: true,
-            showTasksInViews = showTasksById[calendar.url] ?: true,
+            ctag = stored[calendar.url]?.ctag,
+            syncToken = stored[calendar.url]?.syncToken,
+            visible = stored[calendar.url]?.visible ?: true,
+            showTasksInViews = stored[calendar.url]?.showTasksInViews ?: true,
+        )
+    }
+}
+
+/** A book's new metadata does not make its cached contacts current. */
+internal fun mergeDiscoveredAddressBooks(
+    account: CalDavAccount,
+    found: List<DiscoveredAddressBook>,
+): List<ContactAddressBook> {
+    val stored = account.addressBooks.associateBy { it.url }
+    return found.map { book ->
+        ContactAddressBook(
+            id = book.url,
+            accountId = account.id,
+            url = book.url,
+            name = book.displayName,
+            description = book.description,
+            ctag = stored[book.url]?.ctag,
+            syncToken = stored[book.url]?.syncToken,
+            enabled = stored[book.url]?.enabled ?: true,
+            readOnly = book.readOnly,
         )
     }
 }

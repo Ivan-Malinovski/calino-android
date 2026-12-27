@@ -1010,12 +1010,15 @@ class CalDavRepository(
                         warnings += "$name -- one or more contact resources could not be read safely."
                     }
                     if (result.isAuthoritative && !mappingFailure) {
-                        saveAddressBookCache(source, result.resources)
-                        addressBookCursorUpdates += AddressBookCursorUpdate(
-                            accountId = source.accountId,
-                            addressBookUrl = source.addressBook.url,
-                            cursor = incremental.cursor,
-                        )
+                        if (saveAddressBookCache(source, result.resources)) {
+                            addressBookCursorUpdates += AddressBookCursorUpdate(
+                                accountId = source.accountId,
+                                addressBookUrl = source.addressBook.url,
+                                cursor = incremental.cursor,
+                            )
+                        } else {
+                            warnings += "$name -- The complete address book could not be cached. It will be fetched again."
+                        }
                     }
                 }
                 .onFailure { error ->
@@ -1057,8 +1060,8 @@ class CalDavRepository(
             ),
         )
 
-    private fun saveAddressBookCache(source: CardDavSource, resources: List<CardResource>) {
-        cache.saveAddressBook(
+    private fun saveAddressBookCache(source: CardDavSource, resources: List<CardResource>): Boolean {
+        return cache.saveCompleteAddressBook(
             CachedAddressBook(
                 addressBookUrl = source.addressBook.url,
                 fetchedAt = Instant.now(),

@@ -78,6 +78,10 @@ interface CalendarCache {
 
     fun loadAddressBook(addressBookUrl: String): CachedAddressBook? = null
     fun saveAddressBook(entry: CachedAddressBook) = Unit
+    fun saveCompleteAddressBook(entry: CachedAddressBook): Boolean {
+        saveAddressBook(entry)
+        return true
+    }
     fun evictAddressBooksExcept(addressBookUrls: Set<String>) = Unit
 
     /** Keeps the pre-cache behaviour, for tests and for the fixture path. */
@@ -128,12 +132,13 @@ class FileCalendarCache(private val root: File) : CalendarCache {
         // directory without bound. Never persist a partial collection as a
         // complete snapshot: the repository must not commit its sync cursor.
         if (entry.resources.any { it.ics.length > MaxResourceChars }) return false
-        val encoded = CalendarCacheJson.encode(entry)
-        if (encoded.length > MaxPayloadChars) return false
+        return writeSnapshot(fileFor(entry.calendarUrl), CalendarCacheJson.encode(entry))
+    }
 
+    private fun writeSnapshot(file: File, encoded: String): Boolean {
+        if (encoded.length > MaxPayloadChars) return false
         return runCatching {
             root.mkdirs()
-            val file = fileFor(entry.calendarUrl)
             val temp = File(file.parentFile, file.name + ".tmp")
             GZIPOutputStream(temp.outputStream().buffered()).use {
                 it.write(encoded.toByteArray(Charsets.UTF_8))
@@ -194,18 +199,13 @@ class FileCalendarCache(private val root: File) : CalendarCache {
 
     @Synchronized
     override fun saveAddressBook(entry: CachedAddressBook) {
-        val kept = entry.resources.filter { it.vcf.length <= MaxResourceChars }
-        val encoded = CalendarCacheJson.encodeAddressBook(entry.copy(resources = kept))
-        if (encoded.length > MaxPayloadChars) return
-        runCatching {
-            root.mkdirs()
-            val file = addressBookFileFor(entry.addressBookUrl)
-            val temp = File(file.parentFile, file.name + ".tmp")
-            GZIPOutputStream(temp.outputStream().buffered()).use {
-                it.write(encoded.toByteArray(Charsets.UTF_8))
-            }
-            if (!temp.renameTo(file)) temp.delete()
-        }
+        saveCompleteAddressBook(entry)
+    }
+
+    @Synchronized
+    override fun saveCompleteAddressBook(entry: CachedAddressBook): Boolean {
+        if (entry.resources.any { it.vcf.length > MaxResourceChars }) return false
+        return writeSnapshot(addressBookFileFor(entry.addressBookUrl), CalendarCacheJson.encodeAddressBook(entry))
     }
 
     @Synchronized

@@ -312,6 +312,16 @@ class CalendarCacheTest {
     // --- the size guards ------------------------------------------------------
 
     @Test
+    fun `an oversized card keeps the previous complete address book and rejects the cursor`() {
+        val cache = FileCalendarCache(root)
+        val old = addressBookEntry()
+        assertTrue(cache.saveCompleteAddressBook(old))
+        val oversized = CardResource("large.vcf", "large", "a".repeat(1_000_001))
+        assertFalse(cache.saveCompleteAddressBook(old.copy(resources = old.resources + oversized)))
+        assertEquals(old, cache.loadAddressBook(addressBookUrl))
+    }
+
+    @Test
     fun `an oversized resource rejects the complete cache write`() {
         val cache = FileCalendarCache(root)
         val huge = CalendarResource("$url/huge.ics", "e", "X".repeat(1_000_001))
