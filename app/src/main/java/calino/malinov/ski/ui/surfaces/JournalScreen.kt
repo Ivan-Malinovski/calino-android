@@ -176,6 +176,7 @@ fun JournalSurface(
     }
     val sorted = remember(visibleEntries) { visibleEntries.sortedByDescending { it.date } }
     val (dated, undated) = remember(sorted) { sorted.partition { it.date != null } }
+    var groupByTag by rememberSaveable { mutableStateOf(false) }
     var selectUndated by rememberSaveable { mutableStateOf(false) }
     val showingUndated = undated.isNotEmpty() && (selectUndated || dated.isEmpty())
     LaunchedEffect(undated.isEmpty()) {
@@ -247,6 +248,16 @@ fun JournalSurface(
                     }
                     Text(subtitle, style = CalinoTypography.bodyMedium, color = CalinoColors.Ink2, modifier = Modifier.padding(top = 3.dp))
                 }
+                if (sorted.isNotEmpty()) {
+                    IconButton(onClick = { groupByTag = !groupByTag }, modifier = Modifier.size(JournalTouchLane)) {
+                        CalinoIcon(
+                            CalinoIcon.Filter,
+                            tint = if (groupByTag) CalinoColors.Accent else CalinoColors.Ink2,
+                            modifier = Modifier.size(20.dp),
+                            contentDescription = stringResource(if (groupByTag) R.string.ed_journal_by_date else R.string.ed_journal_by_tag),
+                        )
+                    }
+                }
                 onOpenSearch?.let { openSearch ->
                     IconButton(
                         onClick = openSearch,
@@ -259,9 +270,18 @@ fun JournalSurface(
 
             if (sorted.isEmpty()) {
                 JournalEmptyState()
-            } else {
+            } else Crossfade(
+                targetState = groupByTag,
+                modifier = Modifier.weight(1f),
+                animationSpec = tween(CalinoMotion.FadeThroughMillis),
+                label = "Journal grouping",
+            ) { byTag ->
+                if (byTag) {
+                    JournalTagGroups(sorted) { selectEditor(it.id) }
+                    return@Crossfade
+                }
                 JournalOverview(
-                    modifier = Modifier.weight(1f),
+                    modifier = Modifier.fillMaxSize(),
                     entries = dated,
                     undated = undated,
                     showingUndated = showingUndated,
@@ -376,6 +396,46 @@ fun JournalSurface(
                 },
             )
 
+        }
+    }
+}
+
+/** Each entry appears once under each distinct tag, in the original date order. */
+internal fun journalTagGroups(entries: List<JournalEntry>): Map<String, List<JournalEntry>> {
+    val groups = sortedMapOf<String, MutableList<JournalEntry>>(String.CASE_INSENSITIVE_ORDER)
+    val untagged = mutableListOf<JournalEntry>()
+    for (entry in entries) {
+        val tags = entry.categories.map(String::trim).filter(String::isNotEmpty).toSortedSet(String.CASE_INSENSITIVE_ORDER)
+        if (tags.isEmpty()) untagged.add(entry)
+        tags.forEach { groups.getOrPut(it) { mutableListOf() }.add(entry) }
+    }
+    return groups.toMutableMap().apply { if (untagged.isNotEmpty()) put("", untagged) }
+}
+
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun JournalTagGroups(entries: List<JournalEntry>, onEntry: (JournalEntry) -> Unit) {
+    val groups = remember(entries) { journalTagGroups(entries) }
+    LazyColumn(
+        modifier = Modifier.fillMaxSize(),
+        contentPadding = PaddingValues(
+            start = CalinoSpacing.Screen, end = CalinoSpacing.Screen, bottom = CalinoSpacing.PillClearance,
+        ),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        groups.forEach { (tag, members) ->
+            stickyHeader(key = "tag:$tag") {
+                val label = tag.ifEmpty { stringResource(R.string.ed_journal_untagged) }
+                Text(
+                    "$label · ${members.size}",
+                    style = CalinoTypography.labelLarge,
+                    color = CalinoColors.Ink2,
+                    modifier = Modifier.fillMaxWidth().background(CalinoColors.Canvas).padding(vertical = 10.dp),
+                )
+            }
+            itemsIndexed(members, key = { _, entry -> "entry:${tag.length}:$tag:${entry.id}" }) { _, entry ->
+                JournalCard(entry, mostRecent = false, modifier = Modifier.animateItem()) { onEntry(entry) }
+            }
         }
     }
 }

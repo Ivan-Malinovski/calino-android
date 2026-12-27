@@ -212,6 +212,8 @@ private val SettingsSearchEntries = listOf(
     SettingsSearchEntry(R.string.set_default_view, SettingsSection.Display, R.string.set_display, "calendar start", R.string.set_search_terms_default_view),
     SettingsSearchEntry(R.string.set_first_day_of_week, SettingsSection.Display, R.string.set_display, "calendar grid", R.string.set_search_terms_first_day),
     SettingsSearchEntry(R.string.set_show_week_numbers, SettingsSection.Display, R.string.set_display, "Show week numbers"),
+    SettingsSearchEntry(R.string.set_exit_on_back, SettingsSection.Display, R.string.set_display, "back exit zoom"),
+    SettingsSearchEntry(R.string.set_edit_tasks_on_tap, SettingsSection.Display, R.string.set_display, "tasks tap edit"),
     SettingsSearchEntry(R.string.set_two_line_titles, SettingsSection.Display, R.string.set_display, "month wrap event titles", R.string.set_search_terms_two_line_titles),
     SettingsSearchEntry(R.string.set_show_pull_bar, SettingsSection.Display, R.string.set_display, "zoom", R.string.set_search_terms_pull_bar),
     SettingsSearchEntry(R.string.set_calendar_edge_swipes, SettingsSection.Display, R.string.set_display, "calendar zoom gestures transitions swipe year agenda", R.string.set_calendar_edge_swipes_search),
@@ -973,6 +975,18 @@ private fun CalendarSettings() {
                 t(R.string.set_let_event_titles_wrap_in_the_month_grid_when_there_is_room),
                 preferences.monthTwoLineTitles,
                 preferences.setMonthTwoLineTitles,
+            )
+            SettingToggleRow(
+                t(R.string.set_exit_on_back),
+                t(R.string.set_exit_on_back_hint),
+                preferences.exitOnBack,
+                preferences.setExitOnBack,
+            )
+            SettingToggleRow(
+                t(R.string.set_edit_tasks_on_tap),
+                t(R.string.set_edit_tasks_on_tap_hint),
+                preferences.editTasksOnTap,
+                preferences.setEditTasksOnTap,
             )
             SecondaryZoneSetting(preferences.secondaryZoneId, preferences.setSecondaryZoneId)
             SettingToggleRow(

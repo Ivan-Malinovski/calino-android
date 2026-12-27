@@ -81,7 +81,11 @@ data class CalinoPreferences(
     val setDisplaySize: (CalinoDisplaySize) -> Unit = {},
     /** Expanded month grid: let event titles wrap to a second line when the month has room. Off by default. */
     val monthTwoLineTitles: Boolean = true,
+    val exitOnBack: Boolean = false,
+    val editTasksOnTap: Boolean = false,
     val setMonthTwoLineTitles: (Boolean) -> Unit = {},
+    val setExitOnBack: (Boolean) -> Unit = {},
+    val setEditTasksOnTap: (Boolean) -> Unit = {},
     /** The effective clock used by every surface. */
     val timeFormat: CalinoTimeFormat = CalinoTimeFormat.TwelveHour,
     /** The stored choice, which may be [CalinoTimeFormat.System]. */
@@ -263,7 +267,11 @@ interface CalinoPreferenceStore {
     fun loadDisplaySize(): CalinoDisplaySize
     fun saveDisplaySize(size: CalinoDisplaySize)
     fun loadMonthTwoLineTitles(): Boolean
+    fun loadExitOnBack(): Boolean
+    fun loadEditTasksOnTap(): Boolean
     fun saveMonthTwoLineTitles(enabled: Boolean)
+    fun saveExitOnBack(enabled: Boolean)
+    fun saveEditTasksOnTap(enabled: Boolean)
     fun loadTimeFormat(): CalinoTimeFormat
     fun saveTimeFormat(format: CalinoTimeFormat)
     fun loadShowZoomHandle(): Boolean
@@ -410,6 +418,8 @@ interface CalinoPreferenceStore {
         private var themeChoice = CalinoThemeChoice.Default
         private var displaySize = CalinoDisplaySize.Default
         private var monthTwoLineTitles = true
+        private var exitOnBack = false
+        private var editTasksOnTap = false
         private var timeFormat = CalinoTimeFormat.Default
         private var zoomHandle = true
         private var calendarEdgeSwipes = true
@@ -443,7 +453,11 @@ interface CalinoPreferenceStore {
         override fun loadDisplaySize() = displaySize
         override fun saveDisplaySize(size: CalinoDisplaySize) { displaySize = size }
         override fun loadMonthTwoLineTitles() = monthTwoLineTitles
+        override fun loadExitOnBack() = exitOnBack
+        override fun loadEditTasksOnTap() = editTasksOnTap
         override fun saveMonthTwoLineTitles(enabled: Boolean) { monthTwoLineTitles = enabled }
+        override fun saveExitOnBack(enabled: Boolean) { exitOnBack = enabled }
+        override fun saveEditTasksOnTap(enabled: Boolean) { editTasksOnTap = enabled }
         override fun loadTimeFormat() = timeFormat
         override fun saveTimeFormat(format: CalinoTimeFormat) { timeFormat = format }
         override fun loadShowZoomHandle() = zoomHandle
@@ -603,7 +617,11 @@ class SharedPreferencesPreferenceStore(context: Context) : CalinoPreferenceStore
     override fun loadDisplaySize(): CalinoDisplaySize = CalinoDisplaySize.fromName(name(DisplaySizeKey))
     override fun saveDisplaySize(size: CalinoDisplaySize) = putString(DisplaySizeKey, size.name)
     override fun loadMonthTwoLineTitles(): Boolean = prefs.getBoolean(MonthTwoLineTitlesKey, true)
+    override fun loadExitOnBack(): Boolean = prefs.getBoolean(ExitOnBackKey, false)
+    override fun loadEditTasksOnTap(): Boolean = prefs.getBoolean(EditTasksOnTapKey, false)
     override fun saveMonthTwoLineTitles(enabled: Boolean) = putBoolean(MonthTwoLineTitlesKey, enabled)
+    override fun saveExitOnBack(enabled: Boolean) = putBoolean(ExitOnBackKey, enabled)
+    override fun saveEditTasksOnTap(enabled: Boolean) = putBoolean(EditTasksOnTapKey, enabled)
 
     override fun loadTimeFormat(): CalinoTimeFormat = CalinoTimeFormat.fromName(name(TimeFormatKey))
     override fun saveTimeFormat(format: CalinoTimeFormat) = putString(TimeFormatKey, format.name)
@@ -789,6 +807,8 @@ class SharedPreferencesPreferenceStore(context: Context) : CalinoPreferenceStore
         const val ThemeChoiceKey = "theme_choice"
         const val DisplaySizeKey = "display_size"
         const val MonthTwoLineTitlesKey = "month_two_line_titles"
+        const val ExitOnBackKey = "exit_on_back"
+        const val EditTasksOnTapKey = "edit_tasks_on_tap"
         const val TimeFormatKey = "time_format"
         const val ShowZoomHandleKey = "show_zoom_handle"
         const val CalendarEdgeSwipesKey = "calendar_edge_swipes"
@@ -866,6 +886,8 @@ fun rememberCalinoPreferences(
     var themeChoice by remember(store) { mutableStateOf(store.loadThemeChoice()) }
     var displaySize by remember(store) { mutableStateOf(store.loadDisplaySize()) }
     var monthTwoLineTitles by remember(store) { mutableStateOf(store.loadMonthTwoLineTitles()) }
+    var exitOnBack by remember(store) { mutableStateOf(store.loadExitOnBack()) }
+    var editTasksOnTap by remember(store) { mutableStateOf(store.loadEditTasksOnTap()) }
     var timeFormatChoice by remember(store) { mutableStateOf(store.loadTimeFormat()) }
     var showZoomHandle by remember(store) { mutableStateOf(store.loadShowZoomHandle()) }
     var calendarEdgeSwipes by remember(store) { mutableStateOf(store.loadCalendarEdgeSwipes()) }
@@ -931,7 +953,11 @@ fun rememberCalinoPreferences(
         displaySize = displaySize,
         setDisplaySize = { value -> displaySize = value; store.saveDisplaySize(value) },
         monthTwoLineTitles = monthTwoLineTitles,
+        exitOnBack = exitOnBack,
+        editTasksOnTap = editTasksOnTap,
         setMonthTwoLineTitles = { value -> monthTwoLineTitles = value; store.saveMonthTwoLineTitles(value) },
+        setExitOnBack = { value -> exitOnBack = value; store.saveExitOnBack(value) },
+        setEditTasksOnTap = { value -> editTasksOnTap = value; store.saveEditTasksOnTap(value) },
         timeFormat = timeFormatChoice.resolved(deviceDefaults.timeFormat),
         timeFormatChoice = timeFormatChoice,
         setTimeFormat = { value -> timeFormatChoice = value; store.saveTimeFormat(value) },

@@ -81,6 +81,8 @@ data class EditorDraft(
     val taskStartTime: LocalTime? = null,
     /** An imported task with no DUE stays undated until its date/time is picked. */
     val taskDueAbsent: Boolean = false,
+    /** A day-specific creation action still lets a typed date override the default. */
+    val defaultTaskDue: Boolean = false,
     val taskDueChanged: Boolean = false,
     /** Hidden `X-APPLE-SORT-ORDER`, carried so an edit keeps the task's place. */
     val taskSortOrder: Long? = null,
@@ -306,7 +308,7 @@ fun EditorDraft.applyInput(
         // A typed repeat needs a day to start from even without an explicit date.
         // Leave ordinary new tasks undated and respect hand-set or cleared dates.
         taskDueAbsent = if (isEditing || taskDueChanged || EditorField.Date in touched) taskDueAbsent
-        else !(parsed.dateStated || parsed.time != null || parsed.recurrence != null || recurrence != null),
+        else !(defaultTaskDue || parsed.dateStated || parsed.time != null || parsed.recurrence != null || recurrence != null),
         startTime = when {
             EditorField.Time in touched -> startTime
             kind == PocQuickAddKind.Event || kind == PocQuickAddKind.Task -> parsed.time
@@ -349,7 +351,9 @@ fun blankEditorDraft(
     title: String = "",
     defaultDurationMinutes: Int = EditorDraft.DefaultDurationMinutes,
     defaultReminderMinutes: Int? = null,
+    defaultTaskDue: Boolean = false,
 ): EditorDraft = EditorDraft(
+    defaultTaskDue = defaultTaskDue,
     kind = kind,
     date = date,
     durationMinutes = defaultDurationMinutes,
@@ -455,9 +459,11 @@ fun recurrenceRule(
     byDays: Set<DayOfWeek> = emptySet(),
     until: LocalDate? = null,
     count: Int? = null,
+    interval: Int = 1,
 ): String =
     buildString {
         append("FREQ=").append(freq.name.uppercase(Locale.US))
+        if (interval > 1) append(";INTERVAL=").append(interval)
         if (freq == RecurrenceFreq.Weekly && byDays.isNotEmpty()) {
             append(";BYDAY=").append(byDays.sorted().joinToString(",", transform = ::dayCode))
         }
@@ -465,6 +471,10 @@ fun recurrenceRule(
         if (until != null) append(";UNTIL=").append(until.atTime(23, 59, 59).format(UntilFormat))
         else if (count != null) append(";COUNT=").append(count.coerceAtLeast(1))
     }
+
+fun recurrenceIntervalOf(rule: String?): Int = rule?.split(';')
+    ?.firstOrNull { it.startsWith("INTERVAL=", ignoreCase = true) }
+    ?.substringAfter('=')?.toIntOrNull()?.takeIf { it > 0 } ?: 1
 
 /** The number of occurrences a rule is capped at, or null when it is not capped by count. */
 fun recurrenceCountOf(rule: String?): Int? = rule

@@ -21,12 +21,15 @@ is the way between them.
 | Month | Calendar at the month endpoint (zoom 3) | Android's month grid is the paper/ink surface: day dots, category styles, week rail. The web draws chips in a table. |
 | Week | Calendar at the week-strip endpoint (zoom 1) + the selected day's agenda | The agenda under the strip is the web's `DayView` role; Android has no separate hour-grid day page. |
 | Day | Split endpoint (zoom 2) + the day sheet (`OPEN DAY`) | Web `DayView` is an hour grid; Android's day is the agenda plus a sheet. The hour grid lives in Range. |
-| Agenda | `AgendaScreen` root (month list; day pane beside it in landscape) | Same reading list, with a focus line that owns the add pill. |
+| Agenda | `AgendaScreen` root (month list; day pane beside it in landscape) | The focus line selects the day for the add pill. Tasks inherit that due date unless the person clears or changes it. |
 | Year | `YearScreen` root (twelve month tiles, day dots) | |
 | Task cancellation | Task status picker, long-press actions and Closed filter | Cancel one task, one occurrence or the whole series. Cancelled tasks appear separately from completed work. Tap the slashed circle to reopen. |
 | Tasks | `TasksSurface` root | Rows carry the notes excerpt, priority chip, category and due cue, as the web's list does. Android defaults to due-date sections, with optional category sections and a category filter that combines with status. |
 | Journal | `JournalScreen` root | Entries carry the web's tags as category chips (editor, cards, reader) on VJOURNAL `CATEGORIES`, so a tag set on either side survives an edit on the other. |
-| Contacts | `ContactsScreen` root | |
+| Contacts | `ContactsScreen` root | Sort by display, given or family name, or organization. Birthdays accept a full date, month and day, or just a month. Only a known year shows age. The optional local reminder uses the first for month-only birthdays. |
+| Task repeat interval | New task and task detail repeat controls | Choose every N days, weeks, months or years, with optional weekdays and end date or count. |
+| Journal grouping | Journal header | Switch between the calendar and tag groups. An entry with several tags appears in each group. Undated entries are included. |
+| Android navigation preferences | Settings → Display | Back can leave the calendar at its current zoom. Task taps can open the full editor directly, including from split layouts. Both shortcuts are optional. |
 | — | **Range** (1 / 3 / 7 days) with the week-task shelf | Android's answer to the web's Week grid: same hour rail (now marker included) plus the shelf for planning "sometime this week". The web has no multi-day range surface; planning "sometime this week" happens here. |
 
 ## Feature areas

@@ -25,6 +25,15 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class EditorDraftTest {
+    @Test fun daySpecificTaskDefaultsSurviveTypingButAllowDateChangesAndRemoval() {
+        val day = LocalDate.of(2026, 5, 23)
+        val draft = blankEditorDraft(PocQuickAddKind.Task, day, defaultTaskDue = true)
+        assertEquals(day, draft.applyInput("Call Alex", day).toNewTask().due)
+        assertEquals(day.plusDays(1), draft.applyInput("Call Alex tomorrow", day).toNewTask().due)
+        val cleared = draft.copy(taskDueAbsent = true, touched = setOf(EditorField.Date))
+        assertNull(cleared.applyInput("Call Alex", day).toNewTask().due)
+    }
+
     private val fixtureDate = LocalDate.of(2026, 5, 18)
 
     private fun eventDraft(input: String = "") =

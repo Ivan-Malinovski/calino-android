@@ -122,6 +122,8 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.draw.alpha
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.wrapContentHeight
@@ -1964,12 +1966,12 @@ private fun DeleteScopeButton(label: String, onClick: () -> Unit, modifier: Modi
     }
 }
 
-/** True when [rule] has parts the repeat editor cannot show (interval, month day...). */
+/** True when [rule] has parts the repeat editor cannot show (month day...). */
 private fun hasCustomRepeatParts(rule: String): Boolean {
-    val known = setOf("FREQ", "BYDAY", "UNTIL", "COUNT")
+    val known = setOf("FREQ", "BYDAY", "UNTIL", "COUNT", "INTERVAL")
     return rule.removePrefix("RRULE:").split(';').any { part ->
         val key = part.substringBefore('=').uppercase()
-        key.isNotEmpty() && key !in known && !(key == "INTERVAL" && part.substringAfter('=') == "1")
+        key.isNotEmpty() && key !in known
     }
 }
 
@@ -2152,6 +2154,8 @@ fun TaskDetailSurface(
     val context = LocalContext.current
     val dateFormat = localizedDateFormatter("EEE, d MMM")
     val today = LocalCalinoNow.current.today
+    val directEdit = LocalCalinoPreferences.current.editTasksOnTap
+    val titleFocus = remember(task.id) { FocusRequester() }
     var title by remember(task.id) { mutableStateOf(task.title) }
     var category by remember(task.id) { mutableStateOf(task.category.orEmpty()) }
     var notes by remember(task.id) { mutableStateOf(task.notes.orEmpty()) }
@@ -2295,7 +2299,7 @@ fun TaskDetailSurface(
             // The event card's own gestures: a swipe down closes it in the side
             // panel too, not only a swipe toward the edge.
             allowDownwardDismissInEndPanel = true,
-            surfaceKind = CalinoSurfaceKind.TaskPreview,
+            surfaceKind = if (directEdit) CalinoSurfaceKind.Editor else CalinoSurfaceKind.TaskPreview,
             handleColor = headerTint,
             pill = {
                 val canSave = title.isNotBlank() && (recurrence == null || due != null)
@@ -2368,12 +2372,16 @@ fun TaskDetailSurface(
                         ).takeIf { it.isNotEmpty() }?.joinToString(" · ")?.uppercase(LocalCalinoLocale)
                         Column(Modifier.fillMaxWidth().padding(top = if (kicker == null) 14.dp else 0.dp)) {
                             kicker?.let { Text(it, style = CalinoTypography.labelSmall, color = if (status == "CANCELLED") CalinoColors.Ink2 else taskColor(task), maxLines = 1, overflow = TextOverflow.Ellipsis) }
+                            if (directEdit) {
+                                LaunchedEffect(task.id) { titleFocus.requestFocus() }
+                            }
                             BasicTextField(
                                 value = title,
                                 onValueChange = { title = it },
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .padding(top = 10.dp, bottom = 6.dp)
+                                    .focusRequester(titleFocus)
                                     .semantics { contentDescription = context.getString(R.string.ed_task_title_label) },
                                 textStyle = CalinoTypography.headlineMedium.copy(color = CalinoColors.Ink),
                                 singleLine = true,
@@ -3088,10 +3096,11 @@ fun TasksSurface(
         val selectedTask = if (splitPanes) {
             projection.rowsById[selectedTaskId] ?: projection.rows.firstOrNull()
         } else null
+        val directEdit = LocalCalinoPreferences.current.editTasksOnTap
         val openTask: (CalTask) -> Unit = { task ->
             // A parent reference is navigable even when the parent is filtered
             // out. Open its sheet rather than selecting a hidden list row.
-            if (splitPanes && task.id in projection.rowsById) selectedTaskId = task.id else onTaskClick(task)
+            if (splitPanes && !directEdit && task.id in projection.rowsById) selectedTaskId = task.id else onTaskClick(task)
         }
 
         val listPane: @Composable (Modifier) -> Unit = { paneModifier ->

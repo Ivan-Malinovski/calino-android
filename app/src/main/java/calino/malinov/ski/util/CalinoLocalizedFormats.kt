@@ -48,7 +48,19 @@ fun formatRecurrenceRule(context: Context, recurrence: String?, anchor: LocalDat
     val fields = recurrenceFields(recurrence) ?: return ""
     val locale = context.resources.configuration.locales[0]
     val dateFormat = localizedDisplayFormatter("d MMM", locale)
-    val frequency = when (fields["FREQ"]) {
+    val interval = fields["INTERVAL"]?.toIntOrNull() ?: 1
+    val frequency = if (interval > 1) {
+        val label = when (fields["FREQ"]) {
+            "DAILY" -> R.plurals.fmt_interval_daily
+            "WEEKLY" -> R.plurals.fmt_interval_weekly
+            "MONTHLY" -> R.plurals.fmt_interval_monthly
+            "YEARLY" -> R.plurals.fmt_interval_yearly
+            else -> return context.getString(R.string.fmt_repeating_event)
+        }
+        val weekdays = fields["BYDAY"]?.split(',')?.mapNotNull(::dayOfWeekForCode).orEmpty()
+        context.resources.getQuantityString(label, interval, interval) + if (weekdays.isEmpty()) "" else
+            weekdays.joinToString(", ", prefix = " · ") { it.getDisplayName(TextStyle.SHORT, locale) }
+    } else when (fields["FREQ"]) {
         "DAILY" -> context.getString(R.string.fmt_every_day)
         "WEEKLY" -> {
             val weekdays = fields["BYDAY"]?.split(',')?.mapNotNull(::dayOfWeekForCode)

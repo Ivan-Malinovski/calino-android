@@ -2,6 +2,7 @@ package calino.malinov.ski
 
 import androidx.activity.ComponentActivity
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -42,6 +43,19 @@ class TaskRepeatEditTest {
         compose.setContent {
             CalinoTheme { TaskDetailSurface(task = task, onSave = { input, _ -> saved.set(input); true }) }
         }
+    }
+
+    @Test fun aSixMonthIntervalIsKeptWhenChangingTheEnd() {
+        val saved = AtomicReference<NewTask?>()
+        show(occurrence.copy(recurrence = "FREQ=MONTHLY;INTERVAL=5"), saved)
+        compose.onNodeWithContentDescription("Change task repeat").performScrollTo().performClick()
+        compose.onNodeWithContentDescription("+, Increase repeat interval").performScrollTo().performClick()
+        compose.onNodeWithContentDescription("Change task repeat").assertTextEquals("Every 6 months")
+        lift()
+        compose.onNodeWithContentDescription("After, Ends after a number of times").performScrollTo().performClick()
+        compose.onNodeWithContentDescription("Save task").performClick()
+        compose.waitUntil(5_000L) { saved.get() != null }
+        assertEquals("FREQ=MONTHLY;INTERVAL=6;COUNT=10", saved.get()?.recurrence)
     }
 
     @Test fun addingAWeekdayChangesTheSeriesRule() {

@@ -2468,7 +2468,7 @@ private fun CalinoAppContent(pocViewModel: PocRepositoryViewModel) {
                         modifier = Modifier.fillMaxSize(),
                         interactionEnabled = route == PockRoute.Day && !showDayModal && !journalReviewVisible && !calendarEdge.settling,
                         monthZoomRequest = monthZoomRequest,
-                        zoomBackEnabled = !monthOpenedFromYear && calendarEdge.target == null,
+                        zoomBackEnabled = !preferences.exitOnBack && !monthOpenedFromYear && calendarEdge.target == null,
                         agendaEdgeProgress = { if (calendarEdge.target == CalendarEdge.Agenda) calendarEdge.progress else 0f },
                         onZoomViewportBounds = { calendarViewportBounds = it },
                         onEdgeDrag = { edge, progress ->
@@ -3448,6 +3448,14 @@ private fun CalinoAppContent(pocViewModel: PocRepositoryViewModel) {
                                     title = quickAddSeed,
                                     defaultDurationMinutes = defaults.defaultDuration.minutes,
                                     defaultReminderMinutes = defaults.defaultReminder.minutesBefore,
+                                    defaultTaskDue = quickAddParentTaskId == null && when (quickAddOrigin) {
+                                        PocReturnTarget.Agenda, PocReturnTarget.Year, PocReturnTarget.DayModal -> true
+                                        PocReturnTarget.Calendar -> calendarDayInFocus || quickAddDateEpoch != null ||
+                                            quickAddStartMinute != null
+                                        PocReturnTarget.Range -> defaults.rangeMode.dayCount == 1 ||
+                                            quickAddStartMinute != null
+                                        else -> false
+                                    },
                                 ).let { draft ->
                                     // Only a grid slot overrides the time parsed from Search or shared text.
                                     val minute = quickAddStartMinute

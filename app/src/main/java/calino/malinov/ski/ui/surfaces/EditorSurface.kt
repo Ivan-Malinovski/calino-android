@@ -90,6 +90,7 @@ import calino.malinov.ski.data.model.recurrenceCountOf
 import calino.malinov.ski.data.model.recurrenceDaysOf
 import calino.malinov.ski.data.model.recurrenceFreqOf
 import calino.malinov.ski.data.model.recurrenceRule
+import calino.malinov.ski.data.model.recurrenceIntervalOf
 import calino.malinov.ski.data.model.withAutoCategories
 import calino.malinov.ski.data.model.withCategoryToggled
 import calino.malinov.ski.data.parser.PocQuickAddKind
@@ -1432,6 +1433,7 @@ private fun RecurrenceEditor(draft: EditorDraft, onDraft: (EditorDraft) -> Unit)
     RecurrenceRuleEditor(
         rule = draft.recurrence,
         anchor = draft.date,
+        showInterval = draft.kind == PocQuickAddKind.Task,
         onRule = { onDraft(draft.withRecurrence(it)) },
     )
 }
@@ -1450,16 +1452,24 @@ internal fun RecurrenceRuleEditor(
     onRule: (String?) -> Unit,
     allowNever: Boolean = true,
     showLabel: Boolean = true,
+    showInterval: Boolean = true,
 ) {
     val context = LocalContext.current
     val editorDateFormat = localizedDateFormatter("EEE, d MMM")
     val freq = recurrenceFreqOf(rule) ?: RecurrenceFreq.Weekly
+    val interval = recurrenceIntervalOf(rule)
+    fun updatedRule(
+        frequency: RecurrenceFreq,
+        weekdays: Set<DayOfWeek>,
+        end: LocalDate? = null,
+        times: Int? = null,
+    ) = recurrenceRule(frequency, weekdays, end, times, interval)
     // A weekly rule without BYDAY repeats on the anchor's weekday; show that day
     // as chosen so removing it is possible and adding another keeps it.
     val days = recurrenceDaysOf(rule).ifEmpty { if (freq == RecurrenceFreq.Weekly) setOf(anchor.dayOfWeek) else emptySet() }
     val until = untilOf(rule)
     val pickUntil = rememberDatePicker({ until ?: anchor.plusMonths(3) }) { picked ->
-        if (picked != until) onRule(recurrenceRule(freq, recurrenceDaysOf(rule), picked))
+        if (picked != until) onRule(updatedRule(freq, recurrenceDaysOf(rule), picked))
     }
     val count = recurrenceCountOf(rule)
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -1480,7 +1490,7 @@ internal fun RecurrenceRuleEditor(
                     selected = rule != null && entry == freq,
                     description = stringResource(R.string.ed_repeat_frequency_description, recurrenceFrequencyName(entry).lowercase(LocalCalinoLocale)),
                     semanticsRole = Role.RadioButton,
-                    onClick = { onRule(recurrenceRule(entry, if (entry == RecurrenceFreq.Weekly) days.ifEmpty { setOf(anchor.dayOfWeek) } else days, until, count)) },
+                    onClick = { onRule(updatedRule(entry, if (entry == RecurrenceFreq.Weekly) days.ifEmpty { setOf(anchor.dayOfWeek) } else days, until, count)) },
                 )
             }
         }
@@ -1495,10 +1505,30 @@ internal fun RecurrenceRuleEditor(
                         semanticsRole = Role.Checkbox,
                         onClick = {
                             val next = if (on) days - day else days + day
-                            onRule(recurrenceRule(RecurrenceFreq.Weekly, next.ifEmpty { setOf(anchor.dayOfWeek) }, until, count))
+                            onRule(updatedRule(RecurrenceFreq.Weekly, next.ifEmpty { setOf(anchor.dayOfWeek) }, until, count))
                         },
                     )
                 }
+            }
+        }
+        EditorReveal(showInterval && rule != null) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                CalinoChip(
+                    text = "−", selected = false,
+                    description = stringResource(R.string.ed_repeat_more_often),
+                    onClick = { if (interval > 1) onRule(recurrenceRule(freq, days, until, count, interval - 1)) },
+                )
+                Text(
+                    formatRecurrenceRule(context, recurrenceRule(freq, interval = interval), null),
+                    style = CalinoTypography.bodyLarge,
+                    color = CalinoColors.Ink,
+                    modifier = Modifier.weight(1f, fill = false),
+                )
+                CalinoChip(
+                    text = "+", selected = false,
+                    description = stringResource(R.string.ed_repeat_less_often),
+                    onClick = { if (interval < Int.MAX_VALUE) onRule(recurrenceRule(freq, days, until, count, interval + 1)) },
+                )
             }
         }
         // How the series ends only means something once it repeats. It has its
@@ -1512,21 +1542,21 @@ internal fun RecurrenceRuleEditor(
                         selected = until == null && count == null,
                         description = stringResource(R.string.ed_repeat_ends_never),
                         semanticsRole = Role.RadioButton,
-                        onClick = { onRule(recurrenceRule(freq, days)) },
+                        onClick = { onRule(updatedRule(freq, days)) },
                     )
                     CalinoChip(
                         text = stringResource(R.string.ed_repeat_ends_on_date),
                         selected = until != null,
                         description = stringResource(R.string.ed_repeat_ends_on_date_description),
                         semanticsRole = Role.RadioButton,
-                        onClick = { if (until == null) onRule(recurrenceRule(freq, days, anchor.plusMonths(3))) },
+                        onClick = { if (until == null) onRule(updatedRule(freq, days, anchor.plusMonths(3))) },
                     )
                     CalinoChip(
                         text = stringResource(R.string.ed_repeat_ends_after),
                         selected = count != null,
                         description = stringResource(R.string.ed_repeat_ends_after_description),
                         semanticsRole = Role.RadioButton,
-                        onClick = { if (count == null) onRule(recurrenceRule(freq, days, null, DefaultRepeatCount)) },
+                        onClick = { if (count == null) onRule(updatedRule(freq, days, null, DefaultRepeatCount)) },
                     )
                 }
                 EditorReveal(until != null) {
@@ -1544,7 +1574,7 @@ internal fun RecurrenceRuleEditor(
                             text = "−",
                             selected = false,
                             description = stringResource(R.string.ed_repeat_fewer),
-                            onClick = { if (shown > 1) onRule(recurrenceRule(freq, days, null, shown - 1)) },
+                            onClick = { if (shown > 1) onRule(updatedRule(freq, days, null, shown - 1)) },
                         )
                         Text(
                             pluralStringResource(R.plurals.ed_repeat_times, shown, shown),
@@ -1557,7 +1587,7 @@ internal fun RecurrenceRuleEditor(
                             text = "+",
                             selected = false,
                             description = stringResource(R.string.ed_repeat_more),
-                            onClick = { if (shown < MaxRepeatCount) onRule(recurrenceRule(freq, days, null, shown + 1)) },
+                            onClick = { if (shown < MaxRepeatCount) onRule(updatedRule(freq, days, null, shown + 1)) },
                         )
                     }
                 }
