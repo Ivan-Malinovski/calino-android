@@ -29,6 +29,14 @@ class JsContactConvertTest {
         END:VCARD
     """.trimIndent().replace("\n", "\r\n") + "\r\n"
 
+    @Test fun birthdaysWithoutYearsKeepTheirPrecision() {
+        for (birthday in listOf("--0315", "--03")) {
+            val card = VCardToJsContact.convert(person.replace("18151210", birthday))
+            val raw = JsContactToVCard.convert(card)
+            assertTrue(raw, raw.contains("BDAY:$birthday\r\n"))
+        }
+    }
+
     @Test
     fun personConvertsToJsContact() {
         val card = VCardToJsContact.convert(person)

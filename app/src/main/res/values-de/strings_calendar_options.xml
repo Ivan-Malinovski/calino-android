@@ -1,0 +1,29 @@
+<resources>
+    <string name="set_exit_on_back">Kalender mit Zurück verlassen</string>
+    <string name="set_exit_on_back_hint">Den Kalender verlassen, ohne die Zoomstufe zu ändern.</string>
+    <string name="set_edit_tasks_on_tap">Aufgaben beim Antippen bearbeiten</string>
+    <string name="set_edit_tasks_on_tap_hint">Den großen Editor öffnen und den Cursor in den Aufgabentitel setzen.</string>
+    <string name="ed_birthday_formats">JJJJ-MM-TT, MM-TT oder MM</string>
+    <string name="ed_birthday_month_hint">Erinnerungen am ersten Tag des Monats.</string>
+    <string name="ed_repeat_less_often">Wiederholungsintervall verlängern</string>
+    <string name="ed_repeat_more_often">Wiederholungsintervall verkürzen</string>
+    <string name="ed_journal_by_tag">Nach Schlagwort gruppieren</string>
+    <string name="ed_journal_by_date">Nach Datum gruppieren</string>
+    <string name="ed_journal_untagged">Ohne Schlagwort</string>
+    <plurals name="fmt_interval_daily">
+        <item quantity="one">@string/fmt_every_day</item>
+        <item quantity="other">Alle %1$d Tage</item>
+    </plurals>
+    <plurals name="fmt_interval_weekly">
+        <item quantity="one">@string/fmt_every_week</item>
+        <item quantity="other">Alle %1$d Wochen</item>
+    </plurals>
+    <plurals name="fmt_interval_monthly">
+        <item quantity="one">@string/fmt_every_month</item>
+        <item quantity="other">Alle %1$d Monate</item>
+    </plurals>
+    <plurals name="fmt_interval_yearly">
+        <item quantity="one">@string/fmt_every_year</item>
+        <item quantity="other">Alle %1$d Jahre</item>
+    </plurals>
+</resources>

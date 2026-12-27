@@ -632,6 +632,7 @@ class FixtureRepository(
         phones = input.phones,
         urls = input.urls,
         birthday = input.birthday,
+        partialBirthday = input.partialBirthday,
         anniversary = input.anniversary,
         note = input.note.trim(),
         categories = input.categories,

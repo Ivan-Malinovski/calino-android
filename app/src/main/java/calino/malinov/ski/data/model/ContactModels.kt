@@ -140,6 +140,7 @@ data class Contact(
     val uid: String? = null,
     val href: String? = null,
     val etag: String? = null,
+    val partialBirthday: PartialBirthday? = null,
 )
 
 /** Fields the editor is allowed to create or change in v1. */
@@ -159,6 +160,7 @@ data class NewContact(
     val note: String = "",
     val categories: List<String> = emptyList(),
     val addressBookId: String = "local",
+    val partialBirthday: PartialBirthday? = null,
 )
 
 fun Contact.toNewContact(): NewContact = NewContact(
@@ -173,6 +175,7 @@ fun Contact.toNewContact(): NewContact = NewContact(
     phones = phones,
     urls = urls,
     birthday = birthday,
+    partialBirthday = partialBirthday,
     anniversary = anniversary,
     note = note,
     categories = categories,

@@ -1,0 +1,29 @@
+<resources>
+    <string name="set_exit_on_back">Luk kalenderen med Tilbage</string>
+    <string name="set_exit_on_back_hint">Forlad kalenderen uden at ændre zoomniveauet.</string>
+    <string name="set_edit_tasks_on_tap">Rediger opgaver med et tryk</string>
+    <string name="set_edit_tasks_on_tap_hint">Åbn hele editoren, og sæt markøren i opgavens titel.</string>
+    <string name="ed_birthday_formats">ÅÅÅÅ-MM-DD, MM-DD eller MM</string>
+    <string name="ed_birthday_month_hint">Påmindelser bruger den første i måneden.</string>
+    <string name="ed_repeat_less_often">Forlæng gentagelsesintervallet</string>
+    <string name="ed_repeat_more_often">Forkort gentagelsesintervallet</string>
+    <string name="ed_journal_by_tag">Gruppér efter mærke</string>
+    <string name="ed_journal_by_date">Gruppér efter dato</string>
+    <string name="ed_journal_untagged">Uden mærke</string>
+    <plurals name="fmt_interval_daily">
+        <item quantity="one">@string/fmt_every_day</item>
+        <item quantity="other">Hver %1$d. dag</item>
+    </plurals>
+    <plurals name="fmt_interval_weekly">
+        <item quantity="one">@string/fmt_every_week</item>
+        <item quantity="other">Hver %1$d. uge</item>
+    </plurals>
+    <plurals name="fmt_interval_monthly">
+        <item quantity="one">@string/fmt_every_month</item>
+        <item quantity="other">Hver %1$d. måned</item>
+    </plurals>
+    <plurals name="fmt_interval_yearly">
+        <item quantity="one">@string/fmt_every_year</item>
+        <item quantity="other">Hvert %1$d. år</item>
+    </plurals>
+</resources>

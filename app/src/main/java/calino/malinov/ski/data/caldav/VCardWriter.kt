@@ -13,6 +13,7 @@ import calino.malinov.ski.data.model.ContactRelatedType
 import calino.malinov.ski.data.model.ContactType
 import calino.malinov.ski.data.model.ContactUrl
 import calino.malinov.ski.data.model.NewContact
+import calino.malinov.ski.data.model.PartialBirthday
 import ezvcard.Ezvcard
 import ezvcard.VCard
 import ezvcard.VCardVersion
@@ -131,7 +132,7 @@ class VCardWriter {
     ): String {
         require(uid.isNotBlank()) { "A vCard UID is required." }
         val card = original?.let(::VCard) ?: VCard()
-        val version = original?.version ?: VCardVersion.V3_0
+        val version = original?.version ?: if (values.partialBirthday != null) VCardVersion.V4_0 else VCardVersion.V3_0
         card.version = version
         apply(card, values, uid, now, original != null)
         return Ezvcard.write(card)
@@ -190,7 +191,7 @@ class VCardWriter {
         replaceUrls(card, values.urls)
         replaceAddresses(card, values.addresses)
         replaceIms(card, values.ims)
-        replaceDates(card, values.birthday, values.anniversary)
+        replaceDates(card, values)
         replaceGender(card, values.gender)
         replaceNotes(card, values.note)
         replaceCategories(card, values.categories)
@@ -320,11 +321,25 @@ class VCardWriter {
             }
     }
 
-    private fun replaceDates(card: VCard, birthday: java.time.LocalDate?, anniversary: java.time.LocalDate?) {
-        card.removeProperties(Birthday::class.java)
-        birthday?.let { card.setBirthday(it) }
-        card.removeProperties(Anniversary::class.java)
-        anniversary?.let { card.setAnniversary(it) }
+    private fun replaceDates(card: VCard, values: ContactValues) {
+        val partial = values.partialBirthday
+        // Preserve unmodeled dates and parameters when editing unrelated fields.
+        if (values.birthday != null || partial != card.partialBirthday() || card.birthday?.date is java.time.LocalDate ||
+            (partial != null && card.version != VCardVersion.V4_0)) {
+            card.removeProperties(Birthday::class.java)
+            card.removeExtendedProperty("BDAY")
+            when {
+                values.birthday != null -> card.setBirthday(values.birthday)
+                partial == null -> Unit
+                card.version == VCardVersion.V4_0 -> card.setBirthday(Birthday(ezvcard.util.PartialDate.parse(partial.wire)))
+                // ez-vcard drops PartialDate in v3. Preserve the yearless extension on older cards.
+                else -> card.addExtendedProperty("BDAY", partial.wire)
+            }
+        }
+        if (values.anniversary != null || card.anniversary?.date is java.time.LocalDate) {
+            card.removeProperties(Anniversary::class.java)
+            values.anniversary?.let { card.setAnniversary(it) }
+        }
     }
 
     private fun replaceGender(card: VCard, gender: String) {
@@ -479,6 +494,7 @@ class VCardWriter {
         val urls: List<ContactUrl>,
         val ims: List<ContactIm>,
         val birthday: java.time.LocalDate?,
+        val partialBirthday: PartialBirthday?,
         val anniversary: java.time.LocalDate?,
         val gender: String,
         val nickname: String,
@@ -509,6 +525,7 @@ class VCardWriter {
         urls = urls,
         ims = ims,
         birthday = birthday,
+        partialBirthday = partialBirthday,
         anniversary = anniversary,
         gender = gender,
         nickname = nickname,
@@ -539,6 +556,7 @@ class VCardWriter {
         urls = urls,
         ims = emptyList(),
         birthday = birthday,
+        partialBirthday = partialBirthday,
         anniversary = anniversary,
         gender = "",
         nickname = nickname,

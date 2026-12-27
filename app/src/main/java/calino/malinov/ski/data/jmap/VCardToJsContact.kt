@@ -17,6 +17,11 @@ internal object VCardToJsContact {
                 result.put("month", match.groupValues[2].toInt()).put("day", match.groupValues[3].toInt())
             }
         }
+        if (value.length == 4 && value.startsWith("--")) {
+            value.drop(2).toIntOrNull()?.takeIf { it in 1..12 }?.let {
+                return JSONObject().put("@type", "PartialDate").put("month", it)
+            }
+        }
         PartialYearless.matchEntire(value)?.let { match ->
             return JSONObject().put("@type", "PartialDate")
                 .put("month", match.groupValues[1].toInt()).put("day", match.groupValues[2].toInt())

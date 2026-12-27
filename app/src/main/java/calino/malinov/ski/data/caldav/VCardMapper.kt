@@ -1,6 +1,7 @@
 package calino.malinov.ski.data.caldav
 
 import calino.malinov.ski.data.model.Contact
+import calino.malinov.ski.data.model.PartialBirthday
 import calino.malinov.ski.data.model.ContactAddress
 import calino.malinov.ski.data.model.ContactEmail
 import calino.malinov.ski.data.model.ContactIm
@@ -150,6 +151,7 @@ class VCardMapper {
             urls = urls,
             ims = ims,
             birthday = localDate(card.birthday),
+            partialBirthday = card.partialBirthday(),
             anniversary = localDate(card.anniversary),
             gender = card.gender?.gender ?: card.gender?.text.orEmpty(),
             nickname = card.nickname?.values?.joinToString(", ").orEmpty(),
@@ -277,3 +279,10 @@ fun deriveDisplayName(
     ?: organization?.trim()?.takeIf(String::isNotEmpty)
     ?: firstEmail?.trim()?.takeIf(String::isNotEmpty)
     ?: "Unknown"
+
+internal fun VCard.partialBirthday(): PartialBirthday? {
+    val raw = birthday?.partialDate?.toISO8601(false)
+        ?: birthday?.text
+        ?: extendedProperties.firstOrNull { it.propertyName.equals("BDAY", true) }?.value
+    return PartialBirthday.parse(raw?.takeIf { it.startsWith("--") })
+}

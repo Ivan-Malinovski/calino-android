@@ -18,7 +18,8 @@ internal object JsContactToVCard {
         if (value.opt("@type") == "Timestamp") return textOf(value.opt("utc")).replace("-", "").replace(":", "")
         val month = (value.opt("month") as? Number)?.toInt()
         val day = (value.opt("day") as? Number)?.toInt()
-        if (month == null || day == null) return ""
+        if (month == null) return ""
+        if (day == null) return if (value.isNull("year")) "--" + month.toString().padStart(2, '0') else ""
         val year = (value.opt("year") as? Number)?.toInt()?.let { "%04d".format(it) } ?: "--"
         return "$year%02d%02d".format(month, day)
     }

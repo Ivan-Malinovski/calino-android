@@ -84,6 +84,7 @@ import calino.malinov.ski.data.model.daysUntilNextContactDate
 import calino.malinov.ski.data.model.derivedDisplayName
 import calino.malinov.ski.data.model.hasContactEvent
 import calino.malinov.ski.data.model.alphaKey
+import calino.malinov.ski.data.model.PartialBirthday
 import calino.malinov.ski.data.model.ContactSort
 import calino.malinov.ski.data.model.groupContactsForSort
 import calino.malinov.ski.data.model.primaryContactEmail
@@ -301,6 +302,7 @@ fun ContactsSurface(
                     emails = editing.emails.withEditedFirst(value.emails.firstOrNull()) { kept, edited -> kept.copy(value = edited.value) },
                     phones = editing.phones.withEditedFirst(value.phones.firstOrNull()) { kept, edited -> kept.copy(value = edited.value) },
                     birthday = value.birthday,
+                    partialBirthday = value.partialBirthday,
                     anniversary = value.anniversary,
                     note = value.note,
                 ))
@@ -584,7 +586,7 @@ private fun ContactDetailPane(
             contact.langs.forEachIndexed { index, lang -> item(key = "language:$index") { DetailRow(CalinoIcon.Note, stringResource(R.string.ed_contact_language), lang.value) } }
             contact.related.forEachIndexed { index, relation -> item(key = "related:$index") { DetailRow(CalinoIcon.Users, relation.type.name, relation.value) } }
             if (contact.isGroup) item(key = "members") { DetailRow(CalinoIcon.Users, stringResource(R.string.ed_contact_members), pluralStringResource(R.plurals.ed_contact_member_count, contact.memberUids.size, contact.memberUids.size)) }
-            contact.birthday?.let { date ->
+            (contact.birthday ?: contact.partialBirthday?.reminderDate(today))?.let { date ->
                 item(key = "birthday") { ContactDateRow("🎂", stringResource(R.string.ed_contact_birthday), date, contact, events, today, false, onAddDate) }
             }
             contact.anniversary?.let { date ->
@@ -660,9 +662,13 @@ private fun ContactDateRow(
     anniversary: Boolean,
     onAddDate: (LocalDate, Boolean) -> Unit,
 ) {
-    val context = LocalContext.current
-    val dateFormat = localizedDateFormatter("d MMM yyyy")
-    val days = daysUntilNextContactDate(date, today)
+    val partial = contact.partialBirthday.takeUnless { anniversary }
+    val dateFormat = localizedDateFormatter(when {
+        partial == null -> "d MMM yyyy"
+        partial.day == null -> "MMMM"
+        else -> "d MMMM"
+    })
+    val days = if (partial == null) daysUntilNextContactDate(date, today) else date.toEpochDay() - today.toEpochDay()
     val onCalendar = hasContactEvent(contact.id, events, anniversary)
     Column(Modifier.fillMaxWidth().padding(top = 10.dp, bottom = 8.dp).clip(RoundedCornerShape(CalinoShapes.Card)).background(CalinoColors.Panel).border(1.dp, CalinoColors.Line, RoundedCornerShape(CalinoShapes.Card)).padding(14.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -670,13 +676,17 @@ private fun ContactDateRow(
             Column(Modifier.weight(1f).padding(start = 11.dp)) {
                 Text(label, style = CalinoTypography.labelLarge)
                 Text(date.format(dateFormat), style = CalinoTypography.bodyMedium, color = CalinoColors.Ink2, modifier = Modifier.padding(top = 2.dp))
-                val age = contactAge(date, today)
-                val dateLabel = if (days == 0L) {
-                    stringResource(R.string.ed_contact_today)
-                } else {
-                    val until = context.resources.getQuantityString(R.plurals.ed_contact_days_until, days.toInt(), days.toInt())
-                    val ageLabel = context.resources.getQuantityString(R.plurals.ed_contact_age_years, age, age)
-                    stringResource(R.string.ed_contact_upcoming_age, until, ageLabel)
+                val dateLabel = when {
+                    partial != null && partial.day == null -> stringResource(R.string.ed_birthday_month_hint)
+                    days == 0L -> stringResource(R.string.ed_contact_today)
+                    else -> {
+                        val until = pluralStringResource(R.plurals.ed_contact_days_until, days.toInt(), days.toInt())
+                        if (partial != null) until else {
+                            val age = contactAge(date, today)
+                            val ageLabel = pluralStringResource(R.plurals.ed_contact_age_years, age, age)
+                            stringResource(R.string.ed_contact_upcoming_age, until, ageLabel)
+                        }
+                    }
                 }
                 Text(dateLabel, style = CalinoTypography.bodySmall, color = CalinoColors.Accent, modifier = Modifier.padding(top = 2.dp))
             }
@@ -703,7 +713,7 @@ private fun ContactEditor(
     var organization by rememberSaveable(contact.id) { mutableStateOf(contact.organization) }
     var email by rememberSaveable(contact.id) { mutableStateOf(contact.emails.firstOrNull()?.value.orEmpty()) }
     var phone by rememberSaveable(contact.id) { mutableStateOf(contact.phones.firstOrNull()?.value.orEmpty()) }
-    var birthdayText by rememberSaveable(contact.id) { mutableStateOf(contact.birthday?.toString().orEmpty()) }
+    var birthdayText by rememberSaveable(contact.id) { mutableStateOf((contact.birthday?.toString() ?: contact.partialBirthday?.input.orEmpty())) }
     var anniversaryText by rememberSaveable(contact.id) { mutableStateOf(contact.anniversary?.toString().orEmpty()) }
     var note by rememberSaveable(contact.id) { mutableStateOf(contact.note) }
     var showDiscard by rememberSaveable(contact.id) { mutableStateOf(false) }
@@ -715,9 +725,12 @@ private fun ContactEditor(
     // Dismissal handlers outlive the composition that installed their gesture
     // stream; read the latest comparison when the person actually releases.
     val dirty by androidx.compose.runtime.rememberUpdatedState(
-        displayName != contact.displayName || givenName != contact.givenName || familyName != contact.familyName || organization != contact.organization || email != contact.emails.firstOrNull()?.value.orEmpty() || phone != contact.phones.firstOrNull()?.value.orEmpty() || birthdayText != contact.birthday?.toString().orEmpty() || anniversaryText != contact.anniversary?.toString().orEmpty() || note != contact.note
+        displayName != contact.displayName || givenName != contact.givenName || familyName != contact.familyName || organization != contact.organization || email != contact.emails.firstOrNull()?.value.orEmpty() || phone != contact.phones.firstOrNull()?.value.orEmpty() || birthdayText != (contact.birthday?.toString() ?: contact.partialBirthday?.input.orEmpty()) || anniversaryText != contact.anniversary?.toString().orEmpty() || note != contact.note
     )
-    val canSave = listOf(displayName, givenName, familyName, organization, email, phone, birthdayText, anniversaryText, note).any { it.isNotBlank() }
+    val parsedBirthday = parseContactDate(birthdayText)
+    val partialBirthday = PartialBirthday.parse(birthdayText)
+    val invalidBirthday = birthdayText.isNotBlank() && parsedBirthday == null && partialBirthday == null
+    val canSave = !invalidBirthday && listOf(displayName, givenName, familyName, organization, email, phone, birthdayText, anniversaryText, note).any { it.isNotBlank() }
     val backToContacts = stringResource(R.string.ed_contact_back)
 
     fun closeAnimated(action: () -> Unit) {
@@ -733,7 +746,7 @@ private fun ContactEditor(
         }
     }
     fun saveContact() {
-        val parsedBirthday = parseContactDate(birthdayText)
+        if (!canSave) return
         val parsedAnniversary = parseContactDate(anniversaryText)
         if (saving) return
         saving = true
@@ -744,7 +757,8 @@ private fun ContactEditor(
                     displayName = displayName.trim(), givenName = givenName.trim(), familyName = familyName.trim(), organization = organization.trim(),
                     emails = email.trim().takeIf(String::isNotEmpty)?.let { listOf(ContactEmail(it, ContactType.Other, true)) } ?: emptyList(),
                     phones = phone.trim().takeIf(String::isNotEmpty)?.let { listOf(ContactPhone(it, ContactPhoneType.Other, true)) } ?: emptyList(),
-                    birthday = parsedBirthday, anniversary = parsedAnniversary, note = note.trim(), addressBookId = contact.addressBookId,
+                    birthday = parsedBirthday, partialBirthday = partialBirthday,
+                    anniversary = parsedAnniversary, note = note.trim(), addressBookId = contact.addressBookId,
                 ))
                 if (accepted) closeAnimated(onSaved)
             } finally { saving = false }
@@ -799,7 +813,13 @@ private fun ContactEditor(
                     item { CalinoTextField(organization, { organization = it }, stringResource(R.string.ed_contact_organization), placeholder = stringResource(R.string.ed_contact_where_work)) }
                     item { CalinoTextField(email, { email = it }, stringResource(R.string.ed_contact_email), placeholder = stringResource(R.string.ed_contact_email_example)) }
                     item { CalinoTextField(phone, { phone = it }, stringResource(R.string.ed_contact_phone), placeholder = stringResource(R.string.ed_contact_phone_example)) }
-                    item { CalinoTextField(birthdayText, { birthdayText = it }, stringResource(R.string.ed_contact_birthday), placeholder = stringResource(R.string.ed_contact_date_example)) }
+                    item {
+                        CalinoTextField(
+                            birthdayText, { birthdayText = it }, stringResource(R.string.ed_contact_birthday),
+                            placeholder = stringResource(R.string.ed_birthday_formats),
+                            errorText = if (invalidBirthday) stringResource(R.string.ed_birthday_formats) else null,
+                        )
+                    }
                     item { CalinoTextField(anniversaryText, { anniversaryText = it }, stringResource(R.string.ed_contact_anniversary), placeholder = stringResource(R.string.ed_contact_date_example)) }
                     item { CalinoTextField(note, { note = it }, stringResource(R.string.ed_contact_notes), singleLine = false, minLines = 4, maxLines = 8) }
                 }

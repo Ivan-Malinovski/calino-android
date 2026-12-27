@@ -1,0 +1,29 @@
+<resources>
+    <string name="set_exit_on_back">Exit calendar on Back</string>
+    <string name="set_exit_on_back_hint">Leave the main calendar without changing its zoom level.</string>
+    <string name="set_edit_tasks_on_tap">Edit tasks on tap</string>
+    <string name="set_edit_tasks_on_tap_hint">Open the full editor and focus the task title.</string>
+    <string name="ed_birthday_formats">YYYY-MM-DD, MM-DD or MM</string>
+    <string name="ed_birthday_month_hint">Calendar reminders use the first of the month.</string>
+    <string name="ed_repeat_less_often">Increase repeat interval</string>
+    <string name="ed_repeat_more_often">Decrease repeat interval</string>
+    <string name="ed_journal_by_tag">Group by tag</string>
+    <string name="ed_journal_by_date">Group by date</string>
+    <string name="ed_journal_untagged">Untagged</string>
+    <plurals name="fmt_interval_daily">
+        <item quantity="one">@string/fmt_every_day</item>
+        <item quantity="other">Every %1$d days</item>
+    </plurals>
+    <plurals name="fmt_interval_weekly">
+        <item quantity="one">@string/fmt_every_week</item>
+        <item quantity="other">Every %1$d weeks</item>
+    </plurals>
+    <plurals name="fmt_interval_monthly">
+        <item quantity="one">@string/fmt_every_month</item>
+        <item quantity="other">Every %1$d months</item>
+    </plurals>
+    <plurals name="fmt_interval_yearly">
+        <item quantity="one">@string/fmt_every_year</item>
+        <item quantity="other">Every %1$d years</item>
+    </plurals>
+</resources>
