@@ -3,6 +3,22 @@
 Notable changes per release. Releases before 0.2.1 are recorded in the git
 history and their tags.
 
+## 0.18.0 — 2026-12-27
+
+Calino 0.18.0 lets you repeat a task every six months, group journal entries by tag and save a birthday even if you only know the month.
+
+### Added
+
+- **Custom task repeats** (#37). Choose how many days, weeks, months or years to wait between occurrences.
+- **Journal by tag** (#37). Switch from dates to tags to see related entries together, including undated ones. An entry with several tags appears under each one.
+- **Partial birthdays** (#48). Enter a month and day or just a month. Calino only shows an age when it knows the year. If you enable birthday reminders, month-only birthdays appear on the first of the month.
+- **Two optional shortcuts** under **Settings → Display**. Turn on **Exit calendar on Back** to leave the calendar at its current zoom (#45), or **Edit tasks on tap** to open the editor with the title ready to edit (#46).
+
+### Fixed
+
+- **Calendar and contact sync** (#47). If sync stops after checking for changes, the next sync picks up the missed edits. The first sync after updating also checks for changes that earlier versions may have missed.
+- **Task dates in Agenda** (#49). A task added with the bottom button now uses the highlighted day as its due date. You can still change or clear it.
+
 ## 0.17.0 — 2026-12-20
 
 Calino 0.17.0 lets you cancel and reopen tasks, change how agenda widgets look, and keep an unfinished edit when you rotate your phone.

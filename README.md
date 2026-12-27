@@ -2,6 +2,8 @@
 
 **A calm, native Android calendar for your own CalDAV, CardDAV or JMAP server.**
 
+**[Add Calino to Obtainium][obtainium]** · [Download the phone APK](https://github.com/Ivan-Malinovski/calino-android/releases/latest/download/app-release.apk) · [Installation guide](#install)
+
 Calino connects straight to the calendar and contacts server you already use, with no Calino account, hosted backend or telemetry in between. Events, tasks, journals and contacts live on your server; Calino keeps a local cache so it stays fast and works offline, and queues your edits until the connection is back.
 
 It is written in Kotlin and Jetpack Compose and is the Android sister project to the [Calino web app](https://github.com/ivan-malinovski/calino). It is under active development. A built-in sample calendar lets you explore everything before connecting a server.
@@ -63,13 +65,23 @@ If the server you enter answers `/.well-known/jmap` with calendars (for example 
 
 ## Install
 
-Download `app-release.apk` from the [latest release](https://github.com/ivan-malinovski/calino-android/releases/latest) and install it on your phone.
+We recommend **[Obtainium](https://obtainium.imranr.dev/)** to keep Calino up to date directly from GitHub.
+
+1. Install Obtainium on your phone and open it once.
+2. Tap **[Add Calino to Obtainium][obtainium]**, then **Continue** to import the settings for the stable phone APK.
+3. Open Calino in Obtainium and tap **Install**. If Android asks, allow Obtainium to install apps.
+
+If the link doesn’t open, add `https://github.com/Ivan-Malinovski/calino-android` in Obtainium and set the APK filter to `^app-release[.]apk$`.
+
+You can also [download the latest phone APK](https://github.com/Ivan-Malinovski/calino-android/releases/latest/download/app-release.apk) and install it manually.
+
+[obtainium]: https://apps.obtainium.imranr.dev/redirect?r=obtainium%3A%2F%2Fapp%2F%7B%22id%22%3A%22calino.malinov.ski%22%2C%22url%22%3A%22https%3A%2F%2Fgithub.com%2FIvan-Malinovski%2Fcalino-android%22%2C%22author%22%3A%22Ivan%20Malinovski%22%2C%22name%22%3A%22Calino%22%2C%22additionalSettings%22%3A%22%7B%5C%22apkFilterRegEx%5C%22%3A%5C%22%5Eapp-release%5B.%5Dapk%24%5C%22%2C%5C%22includePrereleases%5C%22%3Afalse%7D%22%2C%22apkUrls%22%3A%22%5B%5B%5C%22app-release.apk%5C%22%2C%5C%22https%3A%2F%2Fgithub.com%2FIvan-Malinovski%2Fcalino-android%2Freleases%2Flatest%2Fdownload%2Fapp-release.apk%5C%22%5D%5D%22%7D
 
 ## Wear OS companion
 
 Calino has an experimental watch app that shows your agenda and tasks on a Wear OS watch. It gets its data only from the phone app, over the connection between your phone and watch. The watch never connects to your server and never stores your password. The phone stays in charge: reminders still come from the phone. From the watch you can mark a task done or push it to tomorrow, and you can add Calino as a Tile or as a complication on your watch face that counts down to your next event.
 
-The watch app is not on Google Play. Download `calino-wear-release.apk` from the same release and sideload it with ADB:
+The watch app is not on Google Play. Download [`calino-wear-release.apk`](https://github.com/Ivan-Malinovski/calino-android/releases/latest/download/calino-wear-release.apk) and sideload it with ADB.
 
 ```bash
 adb -s <watch-serial> install -r calino-wear-release.apk
