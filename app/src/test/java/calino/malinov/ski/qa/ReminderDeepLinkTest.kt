@@ -2,6 +2,7 @@ package calino.malinov.ski.qa
 
 import calino.malinov.ski.data.model.CalEvent
 import calino.malinov.ski.data.model.CalTask
+import calino.malinov.ski.eventDetailPages
 import calino.malinov.ski.notify.ReminderDeepLink
 import calino.malinov.ski.notify.ReminderDeepLinks
 import calino.malinov.ski.notify.ReminderKind
@@ -39,6 +40,17 @@ class ReminderDeepLinkTest {
         due = LocalDate.of(2026, 9, 14),
         uid = uid,
     )
+
+    @Test
+    fun `a hidden ordinary target never opens the first visible neighbour`() {
+        val date = LocalDate.ofEpochDay(day)
+        val hidden = event("hidden", "wanted", date)
+        val visible = event("other", "other", date).copy(calendarId = "personal")
+        val link = ReminderDeepLink(ReminderKind.Event, hidden.id, hidden.uid, day)
+        val target = requireNotNull(ReminderDeepLinks.resolveEvent(link, listOf(visible, hidden)))
+        assertEquals(listOf(hidden), eventDetailPages(target, listOf(visible), date))
+        assertEquals(listOf(hidden, visible), eventDetailPages(target, listOf(visible, hidden), date))
+    }
 
     @Test
     fun `an event link round trips`() {

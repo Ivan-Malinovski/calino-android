@@ -6,7 +6,26 @@ import android.content.Context
 import android.content.Intent
 import android.os.Build
 import android.provider.Settings
+import java.time.Duration
 import java.time.Instant
+
+internal val ReminderGrace: Duration = Duration.ofHours(2)
+
+/** Catch up a displaced alarm even when a replan races its broadcast.
+ * Always use a strictly future offset from the original (or snoozed) time.
+ * A blocked channel must neither spin the receiver nor slide retries forward. */
+internal fun ReminderSchedule.nextAlarmAt(now: Instant): Instant? {
+    val future = next(now)?.let { snoozed[it.key] ?: it.at }
+    val retry = due(now, ReminderGrace).mapNotNull { slot ->
+        val start = snoozed[slot.key] ?: slot.at
+        val offsets = if (slot.isBirthday) BirthdayRetries else OrdinaryRetries
+        offsets.firstOrNull { start.plusSeconds(it) > now }?.let(start::plusSeconds)
+    }.minOrNull()
+    return listOfNotNull(future, retry).minOrNull()
+}
+
+private val BirthdayRetries = listOf(60L, 300L, 900L, 1800L, 3600L, 5400L, 6900L)
+private val OrdinaryRetries = listOf(5L, 15L, 30L, 60L, 120L) + (300L..ReminderGrace.seconds step 300L)
 
 /**
  * One alarm, re-armed after each firing.
@@ -31,15 +50,16 @@ class ReminderScheduler(
      * Safe to call as often as anything changes: it is a pure function of the
      * stored schedule.
      */
-    fun syncNextAlarm(now: Instant = Instant.now()) {
+    fun syncNextAlarm(now: Instant = Instant.now()): Unit = synchronized(store) {
         val manager = alarms ?: return
-        val next = store.next(now)
+        // Receivers and the bridge use separate scheduler instances, but the
+        // same process store. Serialize the read and AlarmManager replacement.
+        val at = store.load().nextAlarmAt(now)
         val intent = alarmIntent()
-        if (next == null) {
+        if (at == null) {
             manager.cancel(intent)
             return
         }
-        val at = store.load().let { schedule -> schedule.snoozed[next.key] ?: next.at }
         val millis = at.toEpochMilli()
         if (exactAlarmsAllowed()) {
             manager.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, millis, intent)

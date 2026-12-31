@@ -38,6 +38,7 @@ It is written in Kotlin and Jetpack Compose and is the Android sister project to
 - **Two bottom bars.** Tap the view icon on the bottom pill, or swipe up from the pill, for a menu of views and search. Press and hold the icon to swap the compact pill for a docked bar with an icon for each view and an add button; hold again to switch back.
 - **Events, tasks and journals.** Recurrence (with this / this-and-following / all edits), reminders, attendees, categories, travel time, priorities and completion, all stored as standard iCalendar.
 - **Contacts** through CardDAV or JMAP, including birthday and anniversary reminders.
+- **[Birthdays](docs/contact-birthdays.md)** from synced Calino contacts or Android contacts, including DAVx⁵. Choose either source and an optional notification time in Calendars.
 - **Reminders that arrive**: exact alarms with event and task actions, and a clear explanation in-app when Android is holding them back.
 - **Home-screen widgets** for agenda, calendar card and tasks, backed by the same cache as the app.
 - **Fits into Android**: calendar intents, `.ics` import and sharing, map links, launcher shortcuts, optional device-calendar import, and opt-in phone search and assistant access (both off by default, and they never write without you).
@@ -48,6 +49,7 @@ It is written in Kotlin and Jetpack Compose and is the Android sister project to
 ## Privacy and how it works
 
 - Talks only to the one server you enter for an account, over CalDAV/CardDAV or, when that server offers it, JMAP on the same address. No telemetry, no Calino cloud.
+- Both birthday sources start off. Only enabling Android contacts asks for contacts access. Birthday data from the phone stays on the device and can appear in the calendar, widgets and optional notifications.
 - Passwords are kept in Android Keystore and never enter the cache or logs.
 - Edits use ETags and conditional requests. If the server copy changed, Calino rebases just the fields you edited and keeps every property it does not understand, so other clients' data is not flattened.
 - Offline edits wait in a durable queue and sync when the connection returns.

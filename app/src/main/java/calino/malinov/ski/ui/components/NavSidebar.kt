@@ -1,5 +1,6 @@
 package calino.malinov.ski.ui.components
 
+import calino.malinov.ski.data.model.BirthdayCalendarId
 import calino.malinov.ski.R
 import androidx.compose.ui.res.stringResource
 import calino.malinov.ski.util.localizedDateFormatter
@@ -463,10 +464,13 @@ internal fun sidebarCalendarRows(
                 calendar = calendar,
             )
         }
-    if (accountRows.isNotEmpty() || webcalRows.isNotEmpty()) {
-        return accountRows + webcalRows
+    val birthdays = snapshot.calendars.filter { it.id == BirthdayCalendarId }.map {
+        SidebarCalendarRow(accountId = BirthdayCalendarId, calendar = it)
     }
-    return snapshot.calendars.map { calendar ->
+    if (accountRows.isNotEmpty() || webcalRows.isNotEmpty()) {
+        return accountRows + webcalRows + birthdays
+    }
+    return birthdays + snapshot.calendars.filterNot { it.id == BirthdayCalendarId }.map { calendar ->
         SidebarCalendarRow(
             accountId = null,
             calendar = calendar.copy(
@@ -910,6 +914,7 @@ private fun SidebarExtras(
     ) {
     rows.forEach { row ->
         val key = "${row.accountId.orEmpty()}:${row.calendar.id}"
+        val birthday = row.calendar.id == BirthdayCalendarId
         val visible = if (row.accountId == null) row.calendar.id !in fixtureHiddenCalendarIds else row.calendar.visible
         val tasksVisible = if (row.accountId == null) row.calendar.id !in fixtureHiddenTaskCalendarIds else row.calendar.showTasksInViews
         var menuOpen by remember(key) { mutableStateOf(false) }
@@ -934,7 +939,7 @@ private fun SidebarExtras(
             ) {
                 Box(
                     Modifier
-                        .size(38.dp)
+                        .size(if (birthday) 44.dp else 38.dp)
                         .clip(CircleShape)
                         .calinoPressable {
                             if (row.accountId == null) onToggleFixtureCalendar(row.calendar.id, !visible)
@@ -989,16 +994,20 @@ private fun SidebarExtras(
                             .weight(1f)
                             .padding(start = 2.dp)
                             .combinedClickable(
-                                onClick = {},
+                                onClick = {
+                                    if (birthday) onToggleCalendar(BirthdayCalendarId, BirthdayCalendarId, !visible)
+                                },
                                 onDoubleClick = {
-                                    editingCalendarKey = key
-                                    editedCalendarName = row.calendar.name
+                                    if (!birthday) {
+                                        editingCalendarKey = key
+                                        editedCalendarName = row.calendar.name
+                                    }
                                 },
                             ),
                         maxLines = 1,
                     )
                 }
-                IconButton(onClick = { menuOpen = true }, modifier = Modifier.size(40.dp)) {
+                if (!birthday) IconButton(onClick = { menuOpen = true }, modifier = Modifier.size(40.dp)) {
                     Icon(CalinoIcons.More, contentDescription = moreOptionsLabel, tint = CalinoColors.Ink3, modifier = Modifier.size(18.dp))
                 }
             }

@@ -138,7 +138,7 @@
     <string name="set_default_reminder">Standardpåmindelse</string>
     <string name="set_what_a_new_event_reminds_you_with">Standardpåmindelse for en ny begivenhed</string>
     <string name="set_calendars_and_accounts">Kalendere og konti</string>
-    <string name="set_manage_connected_accounts_calendars_and_address_books">Administrer forbundne konti, kalendere og adressebøger</string>
+    <string name="set_manage_connected_accounts_calendars_and_address_books">Administrer konti, kalendere, adressebøger og fødselsdage</string>
     <string name="set_open_calendars_and_accounts">Åbn kalendere og konti</string>
     <string name="set_connected_accounts">Forbundne konti</string>
     <string name="set_no_calendar_accounts">Ingen kalenderkonti</string>
@@ -407,7 +407,7 @@ Seneste vellykkede synkronisering: %2$s</string>
     <string name="set_search_terms_keyword_rules">automatisk kategorisering kategorier etiketter nøgleord</string>
     <string name="set_search_terms_reminders">notifikationer</string>
     <string name="set_search_terms_notification_settings">lyde</string>
-    <string name="set_search_terms_calendars_accounts">CalDAV adressebøger</string>
+    <string name="set_search_terms_calendars_accounts">CalDAV adressebøger fødselsdage kontakter Android DAVx5</string>
     <string name="set_search_terms_subscribed_calendars">ics</string>
     <string name="set_search_terms_background_sync">opdateringsfrekvens interval</string>
     <string name="set_search_terms_event_sync_range">offline søgning</string>
@@ -528,4 +528,13 @@ Seneste vellykkede synkronisering: %2$s</string>
     <string name="cal_color_hex_invalid">Indtast seks hex-cifre, fx #2F6F4F.</string>
     <string name="cal_color_hard_to_see_light">Næsten usynlig i det lyse tema.</string>
     <string name="cal_color_hard_to_see_dark">Næsten usynlig i det mørke tema.</string>
+    <string name="set_birthdays">Fødselsdage</string>
+    <string name="set_birthday_calino">Calino-kontakter</string>
+    <string name="set_birthday_calino_hint">Viser fødselsdage fra synkroniserede CardDAV- og JMAP-adressebøger.</string>
+    <string name="set_birthday_android">Android-kontakter</string>
+    <string name="set_birthday_android_hint">Læser kontakt-id’er, visningsnavne og fødselsdage på denne enhed, også fra DAVx⁵. Navnene bliver på telefonen og kan vises i widgets og notifikationer.</string>
+    <string name="set_birthday_denied">Adgang til kontakter blev afvist. Tillad adgang i Androids appindstillinger, og slå kilden til igen.</string>
+    <string name="set_birthday_notify">Fødselsdagsnotifikationer</string>
+    <string name="set_birthday_time">Giv besked kl.</string>
+    <string name="set_birthday_notify_hint">Én påmindelse på dagen i lokal tid. Påmindelser om begivenheder og Android-notifikationer skal også være slået til.</string>
 </resources>

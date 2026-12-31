@@ -138,7 +138,7 @@
     <string name="set_default_reminder">Standarderinnerung</string>
     <string name="set_what_a_new_event_reminds_you_with">Erinnerung für einen neuen Termin</string>
     <string name="set_calendars_and_accounts">Kalender und Konten</string>
-    <string name="set_manage_connected_accounts_calendars_and_address_books">Verbundene Konten, Kalender und Adressbücher verwalten</string>
+    <string name="set_manage_connected_accounts_calendars_and_address_books">Konten, Kalender, Adressbücher und Geburtstage verwalten</string>
     <string name="set_open_calendars_and_accounts">Kalender und Konten öffnen</string>
     <string name="set_connected_accounts">Verbundene Konten</string>
     <string name="set_no_calendar_accounts">Keine Kalenderkonten</string>
@@ -407,7 +407,7 @@ Letzte erfolgreiche Synchronisierung: %2$s</string>
     <string name="set_search_terms_keyword_rules">automatische Kategorisierung Kategorien Labels Schlüsselwörter</string>
     <string name="set_search_terms_reminders">Benachrichtigungen</string>
     <string name="set_search_terms_notification_settings">Töne</string>
-    <string name="set_search_terms_calendars_accounts">CalDAV Adressbücher</string>
+    <string name="set_search_terms_calendars_accounts">CalDAV Adressbücher Geburtstage Kontakte Android DAVx5</string>
     <string name="set_search_terms_subscribed_calendars">ics</string>
     <string name="set_search_terms_background_sync">Aktualisierungsfrequenz Intervall</string>
     <string name="set_search_terms_event_sync_range">offline Suche</string>
@@ -528,4 +528,13 @@ Letzte erfolgreiche Synchronisierung: %2$s</string>
     <string name="cal_color_hex_invalid">Sechs Hex-Ziffern eingeben, z. B. #2F6F4F.</string>
     <string name="cal_color_hard_to_see_light">Im hellen Thema fast unsichtbar.</string>
     <string name="cal_color_hard_to_see_dark">Im dunklen Thema fast unsichtbar.</string>
+    <string name="set_birthdays">Geburtstage</string>
+    <string name="set_birthday_calino">Calino-Kontakte</string>
+    <string name="set_birthday_calino_hint">Zeigt Geburtstage aus synchronisierten CardDAV- und JMAP-Adressbüchern.</string>
+    <string name="set_birthday_android">Android-Kontakte</string>
+    <string name="set_birthday_android_hint">Liest Kontakt-IDs, Anzeigenamen und Geburtstage auf diesem Gerät, auch aus DAVx⁵. Namen bleiben auf dem Telefon und können in Widgets und Benachrichtigungen erscheinen.</string>
+    <string name="set_birthday_denied">Zugriff auf Kontakte verweigert. Erlaube den Zugriff in den Android-App-Einstellungen und aktiviere diese Quelle erneut.</string>
+    <string name="set_birthday_notify">Geburtstagsbenachrichtigungen</string>
+    <string name="set_birthday_time">Erinnern um</string>
+    <string name="set_birthday_notify_hint">Eine Erinnerung am Geburtstag zur Ortszeit. Terminerinnerungen und Android-Benachrichtigungen müssen ebenfalls aktiviert sein.</string>
 </resources>

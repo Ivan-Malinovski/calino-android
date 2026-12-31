@@ -46,11 +46,16 @@ class PhoneWearCommandCoordinator private constructor(context: Context) {
         retry()
     }
 
-    fun retry() {
-        val container = CalinoContainer.get(application)
-        container.ensureConnected()
+    // Every repository publication reaches here, even a local widget/worker
+    // refresh. Only command processing needs a connected repository.
+    internal fun retry(connect: () -> CalinoContainer = {
+        CalinoContainer.get(application).also { it.ensureConnected() }
+    }) {
+        val commands = inbox.all()
+        if (commands.isEmpty()) return
+        val container = connect()
         container.scope.launch {
-            inbox.all().forEach { command -> process(container, command) }
+            commands.forEach { command -> process(container, command) }
         }
     }
 

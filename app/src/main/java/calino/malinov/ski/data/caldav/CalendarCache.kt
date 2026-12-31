@@ -30,6 +30,8 @@ data class CachedAddressBook(
     val addressBookUrl: String,
     val fetchedAt: Instant,
     val resources: List<CardResource>,
+    /** Keep raw write bases, but require a new full read for these accounts. */
+    val deniedAccounts: Set<String> = emptySet(),
 )
 
 /**
@@ -82,6 +84,7 @@ interface CalendarCache {
         saveAddressBook(entry)
         return true
     }
+    fun evictAddressBook(addressBookUrl: String) = Unit
     fun evictAddressBooksExcept(addressBookUrls: Set<String>) = Unit
 
     /** Keeps the pre-cache behaviour, for tests and for the fixture path. */
@@ -199,6 +202,10 @@ class FileCalendarCache(private val root: File) : CalendarCache {
 
     @Synchronized
     override fun saveAddressBook(entry: CachedAddressBook) {
+        // A single-card write can have started before a book was denied.
+        // Only a complete book read can lift that restriction.
+        val current = loadAddressBook(entry.addressBookUrl)
+        if (current != null && current.deniedAccounts != entry.deniedAccounts) return
         saveCompleteAddressBook(entry)
     }
 
@@ -206,6 +213,11 @@ class FileCalendarCache(private val root: File) : CalendarCache {
     override fun saveCompleteAddressBook(entry: CachedAddressBook): Boolean {
         if (entry.resources.any { it.vcf.length > MaxResourceChars }) return false
         return writeSnapshot(addressBookFileFor(entry.addressBookUrl), CalendarCacheJson.encodeAddressBook(entry))
+    }
+
+    @Synchronized
+    override fun evictAddressBook(addressBookUrl: String) {
+        addressBookFileFor(addressBookUrl).delete()
     }
 
     @Synchronized
@@ -311,6 +323,7 @@ object CalendarCacheJson {
             .put("version", Version)
             .put("addressBookUrl", entry.addressBookUrl)
             .put("fetchedAt", entry.fetchedAt.toString())
+            .apply { if (entry.deniedAccounts.isNotEmpty()) put("deniedAccounts", JSONArray(entry.deniedAccounts)) }
             .put("resources", resources)
             .toString()
     }
@@ -331,7 +344,11 @@ object CalendarCacheJson {
                     CardResource(href, normalizeEtag(resource.optString("etag")), vcf)
                 }
             }
-            CachedAddressBook(url, Instant.parse(json.getString("fetchedAt")), resources)
+            val denied = json.optJSONArray("deniedAccounts") ?: JSONArray()
+            CachedAddressBook(
+                url, Instant.parse(json.getString("fetchedAt")), resources,
+                (0 until denied.length()).map { denied.getString(it) }.toSet(),
+            )
         }.getOrNull()
     }
 }

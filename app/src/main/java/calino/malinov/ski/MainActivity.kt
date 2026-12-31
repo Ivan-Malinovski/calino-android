@@ -1,5 +1,15 @@
 package calino.malinov.ski
 
+import calino.malinov.ski.data.repository.enabledBirthdayBooks
+import calino.malinov.ski.data.repository.forBirthdayDisplay
+import calino.malinov.ski.data.model.BirthdayCalendarId
+import calino.malinov.ski.data.model.isBirthdayId
+import calino.malinov.ski.data.model.BirthdaySettings
+import calino.malinov.ski.notify.isBirthday
+import calino.malinov.ski.platform.AndroidBirthdays
+import calino.malinov.ski.platform.SharedPhoto
+import calino.malinov.ski.platform.grantedImportUri
+import calino.malinov.ski.platform.readImportPhoto
 import calino.malinov.ski.ui.components.CalinoPressPoint
 import calino.malinov.ski.ui.components.SurfaceOriginBounds
 import calino.malinov.ski.ui.components.applyOriginMorph
@@ -181,6 +191,7 @@ import calino.malinov.ski.data.model.blankEditorDraft
 import calino.malinov.ski.data.model.editorDraftFor
 import calino.malinov.ski.data.ai.AiEventCandidate
 import calino.malinov.ski.data.ai.AiVisionClient
+import calino.malinov.ski.data.ai.AiVisionSettings
 import calino.malinov.ski.data.ai.AiVisionSettingsStore
 import calino.malinov.ski.data.parser.PocQuickAddKind
 import calino.malinov.ski.data.search.CalinoSearchResult
@@ -423,11 +434,20 @@ private fun PockRoute.rootOrder(): Int = when (this) {
 
 data class CalendarViewRequest(val date: LocalDate? = null, val eventId: String? = null)
 
+/** A link to an ordinary event can outlive calendar visibility. Keep its
+ * own page when the visible day has no such event, even if it has neighbours. */
+internal fun eventDetailPages(target: CalEvent, visible: List<CalEvent>, day: LocalDate): List<CalEvent> {
+    val pages = visible.filter { it.occursOn(day) }
+    if (pages.none { it.id == target.id }) return listOf(target)
+    return pages.sortedWith(compareBy<CalEvent> { !it.allDay }
+        .thenBy { it.start?.toLocalTime() }.thenBy { it.id })
+}
+
 /** What a hardware-keyboard shortcut asked for; the composition decides what it means. */
 enum class CalinoHotkey { Search, NewEvent, Dismiss }
 
 class MainActivity : ComponentActivity() {
-    var incomingImage by mutableStateOf<Uri?>(null)
+    internal var incomingImage by mutableStateOf<SharedPhoto?>(null)
         private set
     var incomingCalendar by mutableStateOf<Uri?>(null)
         private set
@@ -557,7 +577,12 @@ class MainActivity : ComponentActivity() {
         consumeCalendarViewIntent(intent)
     }
 
-    fun consumeIncomingImage() { incomingImage = null }
+    internal fun consumeIncomingImage(share: SharedPhoto): Boolean {
+        if (incomingImage !== share) return false
+        incomingImage = null
+        return true
+    }
+
     fun consumeIncomingCalendar() { incomingCalendar = null }
     fun acceptIncomingCalendar(uri: Uri) { incomingCalendar = uri }
     fun consumeIncomingText() { incomingText = null }
@@ -651,11 +676,7 @@ class MainActivity : ComponentActivity() {
         if ((intent.action == Intent.ACTION_SEND || intent.action == Intent.ACTION_SEND_MULTIPLE) &&
             intent.type?.startsWith("image/", ignoreCase = true) == true
         ) {
-            @Suppress("DEPRECATION")
-            val single = intent.getParcelableExtra<Uri>(Intent.EXTRA_STREAM)
-            @Suppress("DEPRECATION")
-            val multiple = intent.getParcelableArrayListExtra<Uri>(Intent.EXTRA_STREAM)
-            incomingImage = single ?: multiple?.firstOrNull()
+            incomingImage = SharedPhoto.from(this, intent)
         } else if (intent.data?.host == "ai-photo-import") {
             aiShortcutRequest += 1
         }
@@ -878,6 +899,9 @@ class PocRepositoryViewModel(application: Application) : AndroidViewModel(applic
         projectedCalendarIds = container.projectedCalendarIds.orEmpty()
     }
 
+    val birthdaySettings get() = container.birthdaySettings
+    fun setBirthdays(settings: BirthdaySettings) = container.setBirthdays(settings)
+
     /** The device's own calendars Calino shows, and which it reminds for. */
     var importedCalendarIds by mutableStateOf(container.importedCalendars)
         private set
@@ -1049,6 +1073,7 @@ class PocRepositoryViewModel(application: Application) : AndroidViewModel(applic
     }
 
     fun refresh() {
+        container.refreshImportedCalendars()
         container.scope.launch {
             runCatching { container.syncConnectedAccounts() }
             runCatching { container.syncWebcalAll() }
@@ -1275,9 +1300,15 @@ private fun CalinoAppContent(pocViewModel: PocRepositoryViewModel) {
     val tour = calino.malinov.ski.state.LocalCalinoTour.current
     val lifecycleOwner = LocalLifecycleOwner.current
     val appUpdateState = pocViewModel.appUpdateState
+    val birthdaySettings by pocViewModel.birthdaySettings.collectAsState()
     val repository = pocViewModel.activeRepository
     val accountStore = pocViewModel.accountStore
-    val snapshot = rememberRepositorySnapshot(repository)
+    val contactsPermitted = !birthdaySettings.android || AndroidBirthdays.permitted(textContext)
+    val rawSnapshot = rememberRepositorySnapshot(repository)
+    val birthdayBooks = if (birthdaySettings.calino) accountStore.enabledBirthdayBooks() else emptySet()
+    val snapshot = remember(rawSnapshot, birthdaySettings, contactsPermitted, birthdayBooks) {
+        rawSnapshot.forBirthdayDisplay(birthdaySettings, contactsPermitted, birthdayBooks)
+    }
     // Sample calendars the person turned off. Persisted preferences, not
     // composition state, so the choice survives a restart.
     val fixtureHiddenCalendarIds = preferences.hiddenSampleCalendars
@@ -1535,16 +1566,17 @@ private fun CalinoAppContent(pocViewModel: PocRepositoryViewModel) {
     var aiErrorNeedsSettings by remember { mutableStateOf(false) }
     var showPhotoSource by remember { mutableStateOf(false) }
     var openAiSettingsRequest by remember { mutableIntStateOf(0) }
-    var pickedImage by remember { mutableStateOf<Pair<ByteArray, String>?>(null) }
+    var pickedImage by remember { mutableStateOf<PhotoForExtraction?>(null) }
     val galleryLauncher = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
-        uri?.let {
-            val bytes = runCatching { activity.contentResolver.openInputStream(it)?.use(java.io.InputStream::readBytes) }.getOrNull()
-            if (bytes != null) pickedImage = bytes to (activity.contentResolver.getType(it) ?: "image/jpeg")
-        }
+        uri?.let { activity.readImportPhoto(it) }?.let { pickedImage = PhotoForExtraction(it, aiSettingsStore.load()) }
     }
     val cameraLauncher = rememberLauncherForActivityResult(ActivityResultContracts.TakePicturePreview()) { bitmap ->
         bitmap?.let { image ->
-            pickedImage = ByteArrayOutputStream().use { image.compress(Bitmap.CompressFormat.JPEG, 90, it); it.toByteArray() } to "image/jpeg"
+            val bytes = ByteArrayOutputStream().use {
+                image.compress(Bitmap.CompressFormat.JPEG, 90, it)
+                it.toByteArray()
+            }
+            pickedImage = PhotoForExtraction(bytes to "image/jpeg", aiSettingsStore.load())
         }
     }
     val importLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
@@ -1563,7 +1595,8 @@ private fun CalinoAppContent(pocViewModel: PocRepositoryViewModel) {
         val uri = activity.incomingCalendar ?: return@LaunchedEffect
         activity.consumeIncomingCalendar()
         runCatching {
-            val bytes = activity.contentResolver.openInputStream(uri)?.use(IcsInterop::readLimited)
+            val granted = activity.grantedImportUri(uri) ?: error(textContext.getString(R.string.host_import_read_error))
+            val bytes = activity.contentResolver.openInputStream(granted)?.use(IcsInterop::readLimited)
                 ?: error(textContext.getString(R.string.host_import_read_error))
             IcsInterop.withDuplicates(IcsInterop.parseEvents(bytes.toString(Charsets.UTF_8)), snapshot.events)
         }.onSuccess { batch ->
@@ -1584,28 +1617,33 @@ private fun CalinoAppContent(pocViewModel: PocRepositoryViewModel) {
         } else showPhotoSource = true
     }
 
-    LaunchedEffect(activity.incomingImage) {
-        val uri = activity.incomingImage ?: return@LaunchedEffect
-        activity.consumeIncomingImage()
-        if (!aiSettingsStore.load().hasApiKey) {
-            aiError = textContext.getString(R.string.host_ai_setup)
-            aiErrorNeedsSettings = true
-            openAiSettingsRequest += 1
-            route = PockRoute.Settings
-            return@LaunchedEffect
+    activity.incomingImage?.let { share ->
+        val settings = remember(share) { aiSettingsStore.load() }
+        if (!settings.hasApiKey) {
+            LaunchedEffect(share) {
+                if (activity.consumeIncomingImage(share)) requestPhotoImport()
+            }
+        } else {
+            SharedPhotoConfirmation(activity, share, settings, activity::consumeIncomingImage) { image ->
+                if (image == null) {
+                    aiErrorNeedsSettings = false
+                    aiError = textContext.getString(R.string.host_photo_read_error)
+                } else pickedImage = PhotoForExtraction(image, settings)
+            }
         }
-        val bytes = runCatching { activity.contentResolver.openInputStream(uri)?.use(java.io.InputStream::readBytes) }.getOrNull()
-        if (bytes == null) { aiErrorNeedsSettings = false; aiError = textContext.getString(R.string.host_photo_read_error) }
-        else pickedImage = bytes to (activity.contentResolver.getType(uri) ?: "image/jpeg")
     }
     LaunchedEffect(activity.aiShortcutRequest) { if (activity.aiShortcutRequest > 0) requestPhotoImport() }
     LaunchedEffect(pickedImage) {
-        val image = pickedImage ?: return@LaunchedEffect
+        val (image, settings) = pickedImage ?: return@LaunchedEffect
+        if (settings != aiSettingsStore.load()) {
+            pickedImage = null
+            return@LaunchedEffect
+        }
         val key = aiSettingsStore.apiKey() ?: return@LaunchedEffect
         aiBusy = true
         aiStage = textContext.getString(R.string.host_ai_sending)
         val stageJob = launch { delay(1500); aiStage = textContext.getString(R.string.host_ai_reading); delay(7500); aiStage = textContext.getString(R.string.host_ai_working) }
-        runCatching { aiClient.extract(aiSettingsStore.load(), key, image.first, image.second) }
+        runCatching { aiClient.extract(settings, key, image.first, image.second) }
             .onSuccess { found -> if (found.any(AiEventCandidate::isUsable)) aiCandidates = found else { aiErrorNeedsSettings = false; aiError = textContext.getString(R.string.host_ai_empty) } }
             .onFailure { error ->
                 aiErrorNeedsSettings = Regex("authentication|401|403", RegexOption.IGNORE_CASE).containsMatchIn(error.message.orEmpty())
@@ -1653,7 +1691,11 @@ private fun CalinoAppContent(pocViewModel: PocRepositoryViewModel) {
         if (writeError == message) writeError = null
     }
 
+    val birthdayVisible = ReminderDeepLinks.birthdaysVisible(
+        snapshot, birthdaySettings, contactsPermitted,
+    )
     val selectedEvent = snapshot.events.firstOrNull { it.id == selectedEventId }
+        ?.takeIf { it.calendarId != BirthdayCalendarId || birthdayVisible }
     val selectedTask = snapshot.tasks.firstOrNull { it.id == selectedTaskId }
     val selectedContact = snapshot.contacts.firstOrNull { it.id == selectedContactId }
     val calendarDayModalVisible = showDayModal && (
@@ -1715,7 +1757,7 @@ private fun CalinoAppContent(pocViewModel: PocRepositoryViewModel) {
         // read-only event, but the editor can be reached from a menu and a
         // deep link too, and an editor whose Save can only fail is worse than
         // no editor.
-        if (event.calendarId in readOnlyCalendarIds) {
+        if (event.calendarId == BirthdayCalendarId || event.calendarId in readOnlyCalendarIds) {
             writeError = readOnlyRefusal(event.calendarId)
             return
         }
@@ -1745,6 +1787,7 @@ private fun CalinoAppContent(pocViewModel: PocRepositoryViewModel) {
         val draft = activity.incomingEventDraft ?: return@LaunchedEffect
         val existing = activity.incomingEventKey?.let { key -> snapshot.events.firstOrNull { it.id == key || it.uid == key } }
         activity.consumeIncomingEventDraft()
+        if (existing?.calendarId == BirthdayCalendarId) return@LaunchedEffect
         selectedDate = draft.date
         if (draft.kind == PocQuickAddKind.Task) {
             openQuickAdd(QuickAddKind.Task, PocReturnTarget.Tasks)
@@ -1857,19 +1900,19 @@ private fun CalinoAppContent(pocViewModel: PocRepositoryViewModel) {
      * moves the calendar to the day it named -- a stale notification should
      * take you to roughly the right place rather than nowhere.
      */
-    LaunchedEffect(activity.pendingReminderLink, snapshot.revision) {
+    LaunchedEffect(activity.pendingReminderLink, snapshot.revision, birthdayVisible) {
         val link = activity.pendingReminderLink ?: return@LaunchedEffect
         when (link.kind) {
             ReminderKind.Event -> {
-                val event = ReminderDeepLinks.resolveEvent(link, snapshot.events)
+                val event = ReminderDeepLinks.resolveEvent(link, snapshot.events, birthdayVisible)
                 if (event != null) {
                     selectedEventId = event.id
                     selectedEventOccurrenceDay = link.occurrenceDay ?: event.placementDate()?.toEpochDay()
                     detailOrigin = PocReturnTarget.Calendar
                     route = PockRoute.Detail
                     activity.consumeReminderLink()
-                } else if (snapshot.events.isNotEmpty()) {
-                    link.occurrenceDay?.let { selectedDate = LocalDate.ofEpochDay(it) }
+                } else if (isBirthdayId(link.recordId) || snapshot.events.isNotEmpty()) {
+                    link.fallbackDate?.let(::selectCalendarDate)
                     route = PockRoute.Day
                     activity.consumeReminderLink()
                 }
@@ -1911,6 +1954,7 @@ private fun CalinoAppContent(pocViewModel: PocRepositoryViewModel) {
     LaunchedEffect(activity.pendingCalendarView, snapshot.revision) {
         val request = activity.pendingCalendarView ?: return@LaunchedEffect
         val event = request.eventId?.let { id -> snapshot.events.firstOrNull { it.id == id } }
+            ?.takeIf { it.calendarId != BirthdayCalendarId || birthdayVisible }
         if (event != null) {
             val date = request.date ?: event.placementDate() ?: selectedDate
             selectCalendarDate(date)
@@ -2035,6 +2079,7 @@ private fun CalinoAppContent(pocViewModel: PocRepositoryViewModel) {
     }
 
     fun handleEventAction(action: EventMenuAction, event: CalEvent) {
+        if (event.calendarId == BirthdayCalendarId) return
         when (action) {
             EventMenuAction.Edit -> openEditor(event, when (route) {
                 PockRoute.Year -> PocReturnTarget.Year
@@ -2112,6 +2157,16 @@ private fun CalinoAppContent(pocViewModel: PocRepositoryViewModel) {
                 route = PockRoute.Day
                 showDayModal = false
             }
+        }
+    }
+
+    LaunchedEffect(route, selectedEventId, selectedEvent) {
+        if (route == PockRoute.Detail && selectedEvent == null &&
+            selectedEventId?.let(::isBirthdayId) == true
+        ) {
+            selectedEventId = null
+            selectedEventOccurrenceDay = null
+            restoreDetailOrigin()
         }
     }
 
@@ -2827,7 +2882,8 @@ private fun CalinoAppContent(pocViewModel: PocRepositoryViewModel) {
                             CategoryCatalog(
                                 knownCategories = snapshot.categories,
                                 // One entry per series, not per expanded occurrence.
-                                records = snapshot.events.distinctBy { it.uid ?: it.id }.map { it.title to it.categories } +
+                                records = snapshot.events.filterNot { it.calendarId == BirthdayCalendarId }
+                                    .distinctBy { it.uid ?: it.id }.map { it.title to it.categories } +
                                     snapshot.tasks.map { it.title to listOfNotNull(it.category) },
                             )
                         },
@@ -2839,6 +2895,8 @@ private fun CalinoAppContent(pocViewModel: PocRepositoryViewModel) {
                         // while Calino is not looking. The surface holds the
                         // last read so nothing is queried per frame.
                         readDeviceCalendars = { pocViewModel.availableDeviceCalendars() },
+                        birthdaySettings = birthdaySettings,
+                        onBirthdaysChanged = pocViewModel::setBirthdays,
                         importedCalendarIds = pocViewModel.importedCalendarIds,
                         onImportedCalendarsChanged = {
                             pocViewModel.onImportedCalendarsChanged(it)
@@ -2904,6 +2962,11 @@ private fun CalinoAppContent(pocViewModel: PocRepositoryViewModel) {
                     PockRoute.Notifications -> NotificationsSurface(
                         state = rememberNotificationSurfaceState(),
                         onOpenFiring = { firing ->
+                            if (firing.isBirthday && firing.displayDate != null) {
+                                selectCalendarDate(firing.displayDate)
+                                route = PockRoute.Day
+                                return@NotificationsSurface
+                            }
                             // The surface lists what is scheduled, so a row is
                             // a way into the record just as the notification is.
                             val link = ReminderDeepLink(
@@ -3216,12 +3279,9 @@ private fun CalinoAppContent(pocViewModel: PocRepositoryViewModel) {
                     localReminders = { pocViewModel.localReminders[localReminderKey(it)] },
                     onLocalReminders = pocViewModel::setLocalReminders,
                     calendars = snapshot.calendars,
-                    events = remember(snapshot.events, selectedEventOccurrenceDay) {
-                        snapshot.events.filter {
-                            it.occursOn(selectedEventOccurrenceDay?.let(LocalDate::ofEpochDay) ?: selectedDate)
-                        }.sortedWith(compareBy<CalEvent> { !it.allDay }
-                            .thenBy { it.start?.toLocalTime() }.thenBy { it.id })
-                            .ifEmpty { listOf(event) }
+                    events = remember(calendarEvents, event, selectedEventOccurrenceDay, selectedDate) {
+                        eventDetailPages(event, calendarEvents,
+                            selectedEventOccurrenceDay?.let(LocalDate::ofEpochDay) ?: selectedDate)
                     },
                     onEventSelected = { selectedEventId = it.id },
                     onEditEvent = { openEditor(it, PocReturnTarget.Detail) },
@@ -3961,7 +4021,9 @@ private fun CalinoAppContent(pocViewModel: PocRepositoryViewModel) {
             selectedDate = selectedDate,
             onDateChanged = ::selectCalendarDate,
             onToggleCalendar = { accountId, calendarId, visible ->
-                if (accountId == WebcalSubscription.AccountId) {
+                if (calendarId == BirthdayCalendarId) {
+                    pocViewModel.setBirthdays(birthdaySettings.copy(visible = visible))
+                } else if (accountId == WebcalSubscription.AccountId) {
                     pocViewModel.webcalStore.findByCalendarId(calendarId)?.let {
                         pocViewModel.onWebcalVisibilityChanged(it.id, visible)
                     }
@@ -3977,6 +4039,9 @@ private fun CalinoAppContent(pocViewModel: PocRepositoryViewModel) {
             fixtureHiddenCalendarIds = fixtureHiddenCalendarIds,
             fixtureHiddenTaskCalendarIds = fixtureHiddenTaskCalendarIds,
             onSetCalendarsVisible = { changes ->
+                changes.firstOrNull { it.calendarId == BirthdayCalendarId }?.let {
+                    pocViewModel.setBirthdays(birthdaySettings.copy(visible = it.visible))
+                }
                 changes.filter { it.accountId == null }.forEach { change ->
                     preferences.setSampleCalendarHidden(change.calendarId, !change.visible)
                 }
@@ -3987,7 +4052,7 @@ private fun CalinoAppContent(pocViewModel: PocRepositoryViewModel) {
                 }
                 pocViewModel.onCalendarsVisibilityChanged(
                     changes
-                        .filter { it.accountId != null && it.accountId != WebcalSubscription.AccountId }
+                        .filter { it.accountId != null && it.accountId != WebcalSubscription.AccountId && it.calendarId != BirthdayCalendarId }
                         .groupBy({ it.accountId!! }, { it.calendarId to it.visible })
                         .mapValues { (_, pairs) -> pairs.toMap() },
                 )
@@ -4468,7 +4533,7 @@ private fun CalinoAppContent(pocViewModel: PocRepositoryViewModel) {
         title = { Text(textContext.getString(R.string.host_export_calendar)) },
         text = {
             Column {
-                snapshot.calendars.forEach { calendar ->
+                snapshot.calendars.filterNot { it.id == BirthdayCalendarId }.forEach { calendar ->
                     TextButton(onClick = {
                         exportCalendarPicker = false
                         writeScope.launch {
@@ -4523,6 +4588,32 @@ private fun CalinoAppContent(pocViewModel: PocRepositoryViewModel) {
 }
 }
 }
+}
+
+private data class PhotoForExtraction(val image: Pair<ByteArray, String>, val settings: AiVisionSettings)
+
+@Composable
+internal fun SharedPhotoConfirmation(
+    context: android.content.Context,
+    share: SharedPhoto,
+    settings: AiVisionSettings,
+    consume: (SharedPhoto) -> Boolean,
+    onPhoto: (Pair<ByteArray, String>?) -> Unit,
+) = androidx.compose.runtime.key(share) {
+    val destination = runCatching { java.net.URI(settings.baseUrl).host }.getOrNull() ?: settings.provider.label
+    AlertDialog(
+        onDismissRequest = { consume(share) },
+        title = { Text(context.getString(R.string.host_ai_title)) },
+        text = { Text(context.getString(R.string.host_photo_share_request, destination)) },
+        confirmButton = {
+            TextButton(onClick = {
+                if (consume(share)) onPhoto(context.readImportPhoto(share.uri))
+            }) { Text(context.getString(R.string.host_photo_share_send)) }
+        },
+        dismissButton = {
+            TextButton(onClick = { consume(share) }) { Text(context.getString(R.string.host_cancel)) }
+        },
+    )
 }
 
 @Composable

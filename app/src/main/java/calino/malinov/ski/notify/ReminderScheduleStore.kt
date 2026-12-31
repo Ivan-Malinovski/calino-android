@@ -186,7 +186,7 @@ private fun ReminderSchedule.replacing(
     // deleted or moved, and its history stays dead weight.
     val floor = generatedAt.minus(DeliveredFiringRetention)
     val kept = this.firings.filter { old ->
-        old.key !in keys && !old.at.isAfter(generatedAt) && delivered[old.key]?.isAfter(floor) == true
+        !old.isBirthday && old.key !in keys && !old.at.isAfter(generatedAt) && delivered[old.key]?.isAfter(floor) == true
     }
     return copy(
         generatedAt = generatedAt,

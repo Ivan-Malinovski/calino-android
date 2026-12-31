@@ -6,6 +6,7 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
 import android.provider.Settings
+import androidx.activity.compose.LocalActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.Composable
@@ -96,7 +97,8 @@ fun rememberNotificationPermission(store: CalinoPreferenceStore): NotificationPe
 
     return NotificationPermissionState(
         granted = granted,
-        requestable = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && !granted,
+        requestable = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && !granted &&
+            (!asked || LocalActivity.current?.shouldShowRequestPermissionRationale(Manifest.permission.POST_NOTIFICATIONS) == true),
         request = request,
         openSystemSettings = { context.startActivity(systemSettingsIntent(context)) },
     )

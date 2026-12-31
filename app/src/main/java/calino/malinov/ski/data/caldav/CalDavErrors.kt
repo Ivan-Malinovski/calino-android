@@ -116,7 +116,7 @@ fun calDavErrorForStatus(status: Int, url: String, body: String? = null): CalDav
             CalDavErrorCode.InsufficientStorage,
             "The server is out of space for that calendar.",
         )
-        status in 500..599 -> fail(
+        status == 429 || status in 500..599 -> fail(
             CalDavErrorCode.Server,
             "The server reported an error ($status). Try again in a moment.",
         )

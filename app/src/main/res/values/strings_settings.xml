@@ -138,7 +138,7 @@
     <string name="set_default_reminder">Default reminder</string>
     <string name="set_what_a_new_event_reminds_you_with">What a new event reminds you with</string>
     <string name="set_calendars_and_accounts">Calendars and accounts</string>
-    <string name="set_manage_connected_accounts_calendars_and_address_books">Manage connected accounts, calendars, and address books</string>
+    <string name="set_manage_connected_accounts_calendars_and_address_books">Manage accounts, calendars, address books and birthdays</string>
     <string name="set_open_calendars_and_accounts">Open calendars and accounts</string>
     <string name="set_connected_accounts">Connected accounts</string>
     <string name="set_no_calendar_accounts">No calendar accounts</string>
@@ -407,7 +407,7 @@ Last successful sync: %2$s</string>
     <string name="set_search_terms_keyword_rules">auto categorize categories labels keywords</string>
     <string name="set_search_terms_reminders">notifications</string>
     <string name="set_search_terms_notification_settings">sounds</string>
-    <string name="set_search_terms_calendars_accounts">CalDAV address books</string>
+    <string name="set_search_terms_calendars_accounts">CalDAV address books birthday birthdays contacts Android DAVx5</string>
     <string name="set_search_terms_subscribed_calendars">ics</string>
     <string name="set_search_terms_background_sync">refresh frequency</string>
     <string name="set_search_terms_event_sync_range">offline search</string>
@@ -528,4 +528,13 @@ Last successful sync: %2$s</string>
     <string name="cal_color_hex_invalid">Enter six hex digits, like #2F6F4F.</string>
     <string name="cal_color_hard_to_see_light">Nearly invisible on the light theme.</string>
     <string name="cal_color_hard_to_see_dark">Nearly invisible on the dark theme.</string>
+    <string name="set_birthdays">Birthdays</string>
+    <string name="set_birthday_calino">Calino contacts</string>
+    <string name="set_birthday_calino_hint">Shows birthdays from synced CardDAV and JMAP address books.</string>
+    <string name="set_birthday_android">Android contacts</string>
+    <string name="set_birthday_android_hint">Reads contact IDs, display names and birthdays on this device, including DAVx⁵. Names stay on this phone and can appear in widgets and notifications.</string>
+    <string name="set_birthday_denied">Contacts access was denied. To try again, allow Contacts in Android app settings and turn this source on.</string>
+    <string name="set_birthday_notify">Birthday notifications</string>
+    <string name="set_birthday_time">Notify me at</string>
+    <string name="set_birthday_notify_hint">One reminder on the day, using local time. Event reminders and Android notifications must also be on.</string>
 </resources>

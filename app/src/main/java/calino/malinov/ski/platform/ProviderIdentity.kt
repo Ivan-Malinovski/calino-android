@@ -1,5 +1,6 @@
 package calino.malinov.ski.platform
 
+import calino.malinov.ski.data.model.BirthdayCalendarId
 import calino.malinov.ski.data.caldav.ICalTimezones
 import calino.malinov.ski.data.model.Availability
 import calino.malinov.ski.data.model.CalDavAccount
@@ -157,7 +158,7 @@ object ProviderIdentity {
             // own account type on the way in, and this is the same guard from
             // the other side -- stated rather than left to the incidental
             // fact that an imported calendar has no CalDAV account to map to.
-            .filterNot { AndroidCalendarId.isImported(it.id) }
+            .filterNot { it.id == BirthdayCalendarId || AndroidCalendarId.isImported(it.id) }
             .filter { it.id in optedIn && it.visible }
             .mapNotNull { calendar ->
                 val accountId = accountByCalendar[calendar.id] ?: return@mapNotNull null
@@ -195,6 +196,7 @@ object ProviderIdentity {
      * `RecurrenceEditScope.This` needs.
      */
     fun projectEvent(event: CalEvent, zone: ZoneId): ProjectedEvent? {
+        if (event.calendarId == BirthdayCalendarId) return null
         val allDay = event.allDay
         val startMillis: Long
         val endMillis: Long

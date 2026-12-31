@@ -27,3 +27,15 @@ Without `-PplayStore=true` the flag defaults to the GitHub behaviour, so
   server the person enters; AI photo import goes to the provider they pick),
   content rating, the `SCHEDULE_EXACT_ALARM` declaration (calendar reminders),
   and any closed-testing requirement for the account.
+
+## Android contact birthdays
+
+The phone currently targets SDK 36. For the SDK 37 transition, review the
+[Google Play contacts permission declaration](https://support.google.com/googleplay/android-developer/answer/16935362)
+effective January 27, 2027. The listed use case of managing all contacts’
+birthdays matches Calino's optional read-only birthday calendar. The feature
+needs to discover birthdays across the address book and follow changes after
+opt-in. A single contact selection cannot supply that view. Include the
+in-app disclosure, permission flow and [local data handling](contact-birthdays.md)
+in the policy and Data safety review before submission. No declaration has
+been submitted from this repository.

@@ -1,5 +1,6 @@
 package calino.malinov.ski.platform.assistant
 
+import calino.malinov.ski.data.model.BirthdayCalendarId
 import androidx.appfunctions.AppFunctionSerializable
 import calino.malinov.ski.data.model.CalEvent
 import calino.malinov.ski.data.model.CalTask
@@ -72,7 +73,7 @@ object AssistantCalendar {
     fun agenda(snapshot: CalinoSnapshot, startDate: LocalDate, days: Int): List<AgendaDay> {
         val count = days.coerceIn(1, MaxAgendaDays)
         val names = snapshot.calendars.associate { it.id to it.name }
-        val eventCalendars = visibleCalendarIds(snapshot.calendars)
+        val eventCalendars = visibleCalendarIds(snapshot.calendars) - BirthdayCalendarId
         val index = EventDateIndex.build(snapshot.events.filter { it.calendarId in eventCalendars })
         val taskCalendars = taskCalendarIds(snapshot.calendars)
         val tasks = snapshot.tasks.filter { it.calendarId in taskCalendars }
@@ -89,7 +90,7 @@ object AssistantCalendar {
     fun search(snapshot: CalinoSnapshot, query: String, today: LocalDate): List<CalendarItem> {
         val names = snapshot.calendars.associate { it.id to it.name }
         val groups = searchCalino(
-            snapshot = snapshot,
+            snapshot = snapshot.copy(events = snapshot.events.filterNot { it.calendarId == BirthdayCalendarId }),
             query = query,
             baseDate = today,
             limitPerGroup = MaxSearchResults,

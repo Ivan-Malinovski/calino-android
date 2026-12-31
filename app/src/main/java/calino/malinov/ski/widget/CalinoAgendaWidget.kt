@@ -10,6 +10,7 @@ import android.net.Uri
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -51,6 +52,9 @@ import androidx.glance.unit.ColorProvider
 import calino.malinov.ski.MainActivity
 import calino.malinov.ski.data.CalinoContainer
 import calino.malinov.ski.data.repository.CalinoSnapshot
+import calino.malinov.ski.data.repository.enabledBirthdayBooks
+import calino.malinov.ski.data.repository.forBirthdayDisplay
+import calino.malinov.ski.platform.AndroidBirthdays
 import calino.malinov.ski.notify.AgendaDeepLinks
 import calino.malinov.ski.notify.ReminderDeepLink
 import calino.malinov.ski.notify.ReminderDeepLinks
@@ -90,6 +94,7 @@ abstract class CalinoAgendaWidget internal constructor(
         val container = CalinoContainer.get(context)
         container.ensureCachedData()
         container.awaitImportedCalendars()
+        container.awaitBirthdays()
 
         val preferences = container.preferenceStore
         // A newly placed widget can start without going through CalinoWidgets.update.
@@ -156,7 +161,10 @@ abstract class CalinoAgendaWidget internal constructor(
             val handle = liveRepository.observe { snapshot = it }
             onDispose { handle.close() }
         }
-        return snapshot
+        val settings by container.birthdaySettings.collectAsState()
+        val context = androidx.glance.LocalContext.current
+        val books = if (settings.calino) container.accountStore.enabledBirthdayBooks() else emptySet()
+        return snapshot.forBirthdayDisplay(settings, !settings.android || AndroidBirthdays.permitted(context), books)
     }
 
     @Composable

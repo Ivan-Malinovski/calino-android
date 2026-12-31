@@ -2,7 +2,11 @@ package calino.malinov.ski.notify
 
 import calino.malinov.ski.data.model.CalEvent
 import calino.malinov.ski.data.model.CalTask
+import calino.malinov.ski.data.model.BirthdayCalendarId
+import calino.malinov.ski.data.model.BirthdaySettings
+import calino.malinov.ski.data.model.isBirthdayId
 import calino.malinov.ski.data.model.placementDate
+import calino.malinov.ski.data.repository.CalinoSnapshot
 import java.net.URI
 import java.time.LocalDate
 import java.net.URLDecoder
@@ -28,7 +32,10 @@ data class ReminderDeepLink(
     val recordId: String,
     val uid: String? = null,
     val occurrenceDay: Long? = null,
-)
+) {
+    val fallbackDate: LocalDate?
+        get() = occurrenceDay?.let { runCatching { LocalDate.ofEpochDay(it) }.getOrNull() }
+}
 
 object ReminderDeepLinks {
 
@@ -86,8 +93,16 @@ object ReminderDeepLinks {
      * caller lands them on the calendar at [ReminderDeepLink.occurrenceDay]
      * instead, which is very nearly always where they were trying to go.
      */
-    fun resolveEvent(link: ReminderDeepLink, events: List<CalEvent>): CalEvent? {
+    fun resolveEvent(
+        link: ReminderDeepLink,
+        events: List<CalEvent>,
+        birthdayVisible: Boolean = false,
+    ): CalEvent? {
         if (link.kind != ReminderKind.Event) return null
+        if (isBirthdayId(link.recordId)) {
+            if (!birthdayVisible) return null
+            return events.firstOrNull { it.id == link.recordId && it.calendarId == BirthdayCalendarId }
+        }
         events.firstOrNull { it.id == link.recordId }?.let { return it }
 
         val uid = link.uid ?: return null
@@ -102,6 +117,12 @@ object ReminderDeepLinks {
             .filter { (it.placementDate()?.toEpochDay() ?: Long.MIN_VALUE) >= day }
             .minByOrNull { it.placementDate()?.toEpochDay() ?: Long.MAX_VALUE }
     }
+
+    /** A launcher can retain an old link after opt-out or a repository swap. */
+    fun birthdaysVisible(snapshot: CalinoSnapshot, settings: BirthdaySettings, contactsPermitted: Boolean) =
+        settings.enabled && settings.visible && (!settings.android || contactsPermitted) &&
+            snapshot.birthdays?.settings == settings &&
+            snapshot.calendars.any { it.id == BirthdayCalendarId && it.visible }
 
     fun resolveTask(link: ReminderDeepLink, tasks: List<CalTask>): CalTask? {
         if (link.kind != ReminderKind.Task) return null

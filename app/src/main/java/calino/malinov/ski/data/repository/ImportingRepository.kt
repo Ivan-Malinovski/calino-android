@@ -1,5 +1,7 @@
 package calino.malinov.ski.data.repository
 
+import calino.malinov.ski.data.model.BirthdayCalendarId
+import calino.malinov.ski.data.model.isBirthdayId
 import calino.malinov.ski.data.model.CalEvent
 import calino.malinov.ski.data.model.EventAttachment
 import calino.malinov.ski.data.model.CalTask
@@ -19,7 +21,7 @@ import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.atomic.AtomicLong
 
 /**
- * A repository that shows a second provider-backed source beside the real one.
+ * Adds selected device calendars and the private birthday view to the primary snapshot.
  *
  * Calino's repository has always been a single source: fixtures when no
  * account is connected, CalDAV when one is. Showing the device's own Google
@@ -33,7 +35,8 @@ import java.util.concurrent.atomic.AtomicLong
  *
  * - **Writes stay in their store.** Primary records delegate to the primary;
  *   explicitly opted-in imported events go straight to CalendarContract.
- *   Neither route can move a record into the other store.
+ *   Neither route can move a record into the other store. Birthday IDs
+ *   and destinations have no write route, including after a source disappears.
  * - **It is only in the graph when it is earning its place.** The container
  *   unwraps it entirely when nothing is imported, so a person who never opts
  *   in pays nothing at all -- no wrapper, no observer, no provider query.
@@ -54,8 +57,10 @@ class ImportingRepository(
     private val writer: AndroidCalendarWriter? = null,
     private val writableCalendarIds: () -> Set<String> = { emptySet() },
     private val refreshImport: () -> Unit = {},
+    birthdays: BirthdayOverlay? = null,
 ) : CalinoRepository {
 
+    private var birthdays = birthdays
     private val listeners = CopyOnWriteArrayList<(CalinoSnapshot) -> Unit>()
 
     /**
@@ -77,8 +82,8 @@ class ImportingRepository(
     @Volatile
     private var current: CalinoSnapshot = merge(primary.snapshot())
 
-    private val upstream: Closeable = primary.observe { snapshot ->
-        publish(merge(snapshot))
+    private val upstream: Closeable = primary.observe {
+        republish()
     }
 
     override fun snapshot(): CalinoSnapshot = current
@@ -97,8 +102,23 @@ class ImportingRepository(
     }
 
     /** Replaces the imported half and republishes. */
+    @Synchronized
     fun setImported(next: AndroidCalendarSource.Import) {
         imported = next
+        republish()
+    }
+
+    @Synchronized
+    fun setBirthdays(next: BirthdayOverlay?) {
+        if (next == birthdays) return
+        birthdays = next
+        republish()
+    }
+
+    // A provider read and a primary publication can arrive concurrently. Re-read
+    // inside the lock so neither can bring an opted-out source back.
+    @Synchronized
+    private fun republish() {
         publish(merge(primary.snapshot()))
     }
 
@@ -106,12 +126,18 @@ class ImportingRepository(
     fun observes(candidate: CalinoRepository): Boolean = candidate === primary
 
     /** Detaches from the primary. Called when the container unwraps this. */
+    @Synchronized
     fun close() {
         upstream.close()
         listeners.clear()
+        if (birthdays != null) {
+            birthdays = null
+            current = merge(primary.snapshot())
+        }
     }
 
-    private fun merge(base: CalinoSnapshot): CalinoSnapshot {
+    private fun merge(snapshot: CalinoSnapshot): CalinoSnapshot {
+        val base = birthdays?.applyTo(snapshot) ?: snapshot
         val extra = imported
         if (extra.isEmpty) {
             // Still our own revision: the primary's numbering is not ours to
@@ -155,6 +181,7 @@ class ImportingRepository(
         }
 
     override suspend fun addEvent(input: NewEvent): WriteResult<CalEvent> {
+        if (input.calendarId == BirthdayCalendarId) return rejection()
         if (!isImported(input.calendarId)) return primary.addEvent(input)
         val calendar = imported.calendars.firstOrNull { it.id == input.calendarId }
         val source = AndroidCalendarSource.availableCalendarsFor(imported, input.calendarId)
@@ -165,6 +192,7 @@ class ImportingRepository(
     }
 
     override suspend fun updateEvent(id: String, input: NewEvent): WriteResult<CalEvent> {
+        if (isBirthdayId(id) || input.calendarId == BirthdayCalendarId) return rejection()
         val route = imported.routes[id]
         if (route != null) {
             val result = writer?.update(route, input, input.recurrenceScope, writableCalendarIds()) ?: rejection()
@@ -179,13 +207,14 @@ class ImportingRepository(
         id: String,
         status: String,
         scope: RecurrenceEditScope,
-    ): WriteResult<CalEvent> = primary.respondToEvent(id, status, scope)
+    ): WriteResult<CalEvent> = if (isBirthdayId(id)) rejection() else primary.respondToEvent(id, status, scope)
 
     override suspend fun deleteEvent(
         id: String,
         scope: RecurrenceEditScope,
         occurrenceDate: LocalDate?,
     ): WriteResult<UndoableChange?> {
+        if (isBirthdayId(id)) return rejection()
         val route = imported.routes[id]
         if (route != null) {
             val result = writer?.delete(route, scope, writableCalendarIds()) ?: rejection()
@@ -200,17 +229,20 @@ class ImportingRepository(
         return if (importedRecord(id)) rejection() else primary.deleteEvent(id, scope, occurrenceDate)
     }
 
-    override fun addLocalEvent(input: NewEvent): CalEvent = primary.addLocalEvent(input)
+    override fun addLocalEvent(input: NewEvent): CalEvent {
+        require(input.calendarId != BirthdayCalendarId)
+        return primary.addLocalEvent(input)
+    }
     override fun inlineAttachment(event: CalEvent, attachment: EventAttachment): ByteArray? =
         primary.inlineAttachment(event, attachment)
 
-    // Tasks, journals and contacts have no provider counterpart, so there is
-    // nothing to intercept -- they pass straight through.
+    // A task conversion must not copy a birthday title to a writable calendar.
 
-    override suspend fun addTask(input: NewTask): WriteResult<CalTask> = primary.addTask(input)
+    override suspend fun addTask(input: NewTask): WriteResult<CalTask> =
+        if (input.calendarId == BirthdayCalendarId) rejection() else primary.addTask(input)
 
     override suspend fun updateTask(id: String, input: NewTask, done: Boolean): WriteResult<CalTask> =
-        primary.updateTask(id, input, done)
+        if (input.calendarId == BirthdayCalendarId) rejection() else primary.updateTask(id, input, done)
 
     override suspend fun deleteTask(id: String, scope: RecurrenceEditScope): WriteResult<UndoableChange?> =
         primary.deleteTask(id, scope)
