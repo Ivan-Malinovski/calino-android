@@ -20,10 +20,13 @@ import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -39,10 +42,14 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.IconButton
@@ -78,6 +85,9 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.disabled
 import androidx.compose.ui.semantics.semantics
@@ -108,6 +118,8 @@ import calino.malinov.ski.ui.components.CategoryPicker
 import calino.malinov.ski.ui.components.CompactSegmentedControl
 import calino.malinov.ski.ui.components.AdaptiveDetailCard
 import calino.malinov.ski.ui.components.BottomDetailOverlay
+import calino.malinov.ski.ui.components.ImeResizeWhile
+import calino.malinov.ski.ui.components.imeOverlapPadding
 import calino.malinov.ski.ui.components.LocalCalinoSurfaceMode
 import calino.malinov.ski.ui.components.calinoSurfaceEdgeFade
 import calino.malinov.ski.ui.components.calinoSurfaceShadowBleed
@@ -928,6 +940,10 @@ private fun JournalEditor(
     val paging by remember(pager) {
         derivedStateOf { pager.isScrollInProgress || pager.currentPageOffsetFraction != 0f }
     }
+    // Match the shared editor: let the form handle the IME rather than
+    // letting the system pan the whole floating card.
+    ImeResizeWhile(shown && isEditing)
+
     val mode = LocalCalinoSurfaceMode.current
     val cancelEditLabel = stringResource(R.string.ed_journal_cancel_editing)
     val closeEntryLabel = stringResource(R.string.ed_journal_close_entry)
@@ -1145,7 +1161,8 @@ private fun JournalEditPane(
     val titleDescription = stringResource(R.string.ed_journal_title_semantics)
     val bodyDescription = stringResource(R.string.ed_journal_body_semantics)
     val wordCountText = pluralStringResource(R.plurals.ed_journal_words, wordCount, wordCount)
-    Column(Modifier.fillMaxSize()) {
+    val imeBottom = WindowInsets.ime.getBottom(LocalDensity.current)
+    Column(Modifier.fillMaxSize().imeOverlapPadding()) {
         Row(
             Modifier.fillMaxWidth().heightIn(min = 78.dp).background(headerTint).padding(horizontal = 20.dp),
             verticalAlignment = Alignment.CenterVertically,
@@ -1168,12 +1185,20 @@ private fun JournalEditPane(
             )
         }
 
-        LazyColumn(
-            modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 8.dp, bottom = 24.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            item(key = "editor-mode") {
+        BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
+            val pillClearance = if (imeBottom > 0 && LocalCalinoSurfaceMode.current == CalinoSurfaceMode.BottomSheet) {
+                // In short windows keep enough space for at least a line.
+                minOf(CalinoSpacing.PillClearance, maxHeight / 3)
+            } else 0.dp
+            // The form has only four sections. Keep them composed while
+            // the keyboard resizes the viewport, especially the active field.
+            Column(
+                modifier = Modifier.fillMaxSize()
+                    .padding(bottom = pillClearance)
+                    .verticalScroll(rememberScrollState())
+                    .padding(start = 20.dp, end = 20.dp, top = 8.dp, bottom = 24.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
                 // The gaps are reserved by the arrangement, not by spacers: the
                 // segmented control takes whatever width is left, so a spacer
                 // measured after it would have nothing to occupy.
@@ -1199,39 +1224,31 @@ private fun JournalEditPane(
                         maxControlWidth = 168.dp,
                     )
                 }
-            }
-            // Always offered: the "Add a tag" line is how the *first* tag on an
-            // account with no categories yet gets created, which is exactly the
-            // case a closed, list-only picker cannot serve.
-            run {
+                // Always offered: the "Add a tag" line is how the *first* tag on an
+                // account with no categories yet gets created, which is exactly the
+                // case a closed, list-only picker cannot serve.
                 // Above the body rather than under it: the tags are part of what
                 // the entry *is*, and at the bottom of a 260 dp note they would
                 // need scrolling to find.
-                item(key = "editor-categories") {
-                    CategoryPicker(
-                        categories = (knownCategories + categories).distinct(),
-                        isSelected = { it in categories },
-                        single = false,
-                        onToggle = { category ->
-                            if (category in categories) categories.remove(category) else categories.add(category)
-                        },
-                        // The web's tag editor also takes a tag that is not in the
-                        // list yet: the vocabulary is the person's, not the calendar's.
-                        onAddTag = { tag ->
-                            val exists = categories.any { it.equals(tag, ignoreCase = true) }
-                            if (!exists) categories.add(tag)
-                        },
-                    )
-                }
-            }
-            item(key = "formatting-toolbar") {
+                CategoryPicker(
+                    categories = (knownCategories + categories).distinct(),
+                    isSelected = { it in categories },
+                    single = false,
+                    onToggle = { category ->
+                        if (category in categories) categories.remove(category) else categories.add(category)
+                    },
+                    // The web's tag editor also takes a tag that is not in the
+                    // list yet: the vocabulary is the person's, not the calendar's.
+                    onAddTag = { tag ->
+                        val exists = categories.any { it.equals(tag, ignoreCase = true) }
+                        if (!exists) categories.add(tag)
+                    },
+                )
                 JournalFormattingToolbar(
                     value = body,
                     enabled = mode == 0,
                     onValueChange = onBodyChange,
                 )
-            }
-            item(key = "editor-body") {
                 Box(
                     Modifier.fillMaxWidth().heightIn(min = 260.dp)
                         .clip(RoundedCornerShape(CalinoShapes.Card)).background(CalinoColors.Panel)
@@ -1239,10 +1256,25 @@ private fun JournalEditPane(
                         .padding(18.dp),
                 ) {
                     if (mode == 0) {
+                        val caretRequester = remember { BringIntoViewRequester() }
+                        var bodyFocused by remember { mutableStateOf(false) }
+                        var textLayout by remember { mutableStateOf<TextLayoutResult?>(null) }
+                        // A note can be taller than its form viewport. Relocate the
+                        // active caret instead of the full text field when typing,
+                        // picking a line, or when the keyboard changes size.
+                        LaunchedEffect(bodyFocused, body.selection, textLayout, imeBottom) {
+                            val layout = textLayout ?: return@LaunchedEffect
+                            if (bodyFocused && imeBottom > 0 && layout.layoutInput.text.text == body.text) {
+                                caretRequester.bringIntoView(layout.getCursorRect(body.selection.end))
+                            }
+                        }
                         BasicTextField(
                             value = body,
+                            onTextLayout = { textLayout = it },
                             onValueChange = onBodyChange,
                             modifier = Modifier.fillMaxWidth().heightIn(min = 224.dp)
+                                .bringIntoViewRequester(caretRequester)
+                                .onFocusChanged { bodyFocused = it.isFocused }
                                 .semantics { contentDescription = bodyDescription },
                             textStyle = CalinoTypography.bodyLarge.copy(color = CalinoColors.Ink, lineHeight = 25.sp),
                             decorationBox = { innerTextField ->
