@@ -141,11 +141,13 @@ object CalDavAccountJson {
     }
 }
 
+internal fun Context.accountPreferences() =
+    applicationContext.getSharedPreferences("calino_caldav_accounts", Context.MODE_PRIVATE)
+
 /** Stores the account list in private SharedPreferences as JSON. */
 class SharedPreferencesAccountPersistence(context: Context) : CalDavAccountPersistence {
 
-    private val prefs = context.applicationContext
-        .getSharedPreferences("calino_caldav_accounts", Context.MODE_PRIVATE)
+    private val prefs = context.accountPreferences()
 
     override fun load(): List<CalDavAccount> =
         CalDavAccountJson.decode(prefs.getString(Key, null))
@@ -154,5 +156,30 @@ class SharedPreferencesAccountPersistence(context: Context) : CalDavAccountPersi
         prefs.edit().putString(Key, CalDavAccountJson.encode(accounts)).apply()
     }
 
+    override fun saveBatch(accounts: List<CalDavAccount>, sealedCredentials: Map<String, String>) {
+        val changes = sealedCredentials + (Key to CalDavAccountJson.encode(accounts))
+        commitAccountBatch(changes, { prefs.getString(it, null) }) { values ->
+            val editor = prefs.edit()
+            values.forEach { (key, value) -> editor.putString(key, value) }
+            editor.commit()
+        }
+    }
+
     private companion object { const val Key = "accounts" }
+}
+
+// SharedPreferences.commit updates the in-process map even when the atomic
+// disk write fails. Restore only touched keys before releasing the account lock.
+internal fun commitAccountBatch(
+    changes: Map<String, String>,
+    read: (String) -> String?,
+    write: (Map<String, String?>) -> Boolean,
+) {
+    val before = changes.keys.associateWith(read)
+    try {
+        check(write(changes))
+    } catch (failure: Exception) {
+        write(before)
+        throw failure
+    }
 }

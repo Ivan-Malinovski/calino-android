@@ -1,0 +1,28 @@
+<resources>
+    <string name="config_import">Konten importieren</string>
+    <string name="config_close">Kontoimport schließen</string>
+    <string name="config_intro">Wähle eine verschlüsselte Datei namens calino.config.json oder lade sie von deiner Calino-Instanz. Verwende eine vertrauenswürdige Quelle.</string>
+    <string name="config_pick">Datei auswählen</string>
+    <string name="config_url">HTTPS-Adresse der Instanz oder Konfigurationsdatei</string>
+    <string name="config_fetch">Konfiguration laden</string>
+    <string name="config_loading">Konfiguration wird gelesen…</string>
+    <string name="config_password">Masterpasswort</string>
+    <string name="config_local">Gefundene verschlüsselte Konten: %1$d. Dein Masterpasswort bleibt auf diesem Gerät.</string>
+    <string name="config_unlock">Konten entsperren</string>
+    <string name="config_unlocking">Konten werden entschlüsselt…</string>
+    <string name="config_review">Prüfe alle Server und Benutzernamen. Beim Hinzufügen startet die Synchronisierung mit den angezeigten Servern. Bestehende Konten bleiben unverändert.</string>
+    <string name="config_confirm">Konten hinzufügen und synchronisieren</string>
+    <string name="config_saving">Konten werden hinzugefügt…</string>
+    <string name="config_restart">Andere Konfiguration auswählen</string>
+    <string name="config_bad_url">Gib eine HTTPS-Adresse ohne Zugangsdaten, Abfrageparameter oder Fragment ein.</string>
+    <string name="config_download_failed">Datei konnte nicht geladen werden. Prüfe Adresse und Verbindung. Weiterleitungen und Anmeldung werden nicht unterstützt.</string>
+    <string name="config_read_failed">Datei konnte nicht gelesen werden. Wähle eine zugängliche JSON-Datei.</string>
+    <string name="config_large">Wähle eine Datei mit höchstens 256 KiB.</string>
+    <string name="config_invalid">Wähle eine gültige Konfiguration mit 1–16 Konten. Alle URLs, Benutzernamen und Passwörter müssen verschlüsselt sein.</string>
+    <string name="config_version">Wähle eine Calino-Konfiguration der Version 1.</string>
+    <string name="config_headers">Android unterstützt keine benutzerdefinierten HTTP-Header für Konten. Es wurden keine Konten hinzugefügt.</string>
+    <string name="config_wrong">Falsches Masterpasswort oder beschädigte Konfiguration. Versuche es erneut.</string>
+    <string name="config_bad_account">Prüfe die Kontodaten. Jedes Konto benötigt einen HTTPS-Server, einen gültigen Benutzernamen und ein Passwort.</string>
+    <string name="config_duplicate">Eine Kombination aus Server und Benutzername kommt mehrfach vor oder ist bereits verbunden. Entferne Duplikate aus der Datei und versuche es erneut.</string>
+    <string name="config_failed">Konten konnten nicht gespeichert werden. Prüfe den Gerätespeicher und versuche es erneut.</string>
+</resources>

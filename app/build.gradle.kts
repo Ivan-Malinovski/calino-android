@@ -157,6 +157,7 @@ dependencies {
     implementation("androidx.work:work-runtime-ktx:2.11.2")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.10.2")
     implementation("com.squareup.okhttp3:okhttp:4.12.0")
+    implementation("com.google.code.gson:gson:2.11.0")
     implementation("net.sf.biweekly:biweekly:0.6.8")
     // CommonMark plus the GFM extensions used by the web app through
     // react-markdown + remark-gfm. These artifacts are JVM-only, have no

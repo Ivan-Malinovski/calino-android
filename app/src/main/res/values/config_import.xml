@@ -1,0 +1,28 @@
+<resources>
+    <string name="config_import">Import accounts</string>
+    <string name="config_close">Close account import</string>
+    <string name="config_intro">Choose an encrypted calino.config.json file or load it from your Calino instance. Use a source you trust.</string>
+    <string name="config_pick">Choose file</string>
+    <string name="config_url">HTTPS instance or config URL</string>
+    <string name="config_fetch">Load configuration</string>
+    <string name="config_loading">Reading configuration…</string>
+    <string name="config_password">Master password</string>
+    <string name="config_local">Encrypted accounts found: %1$d. Your master password stays on this device.</string>
+    <string name="config_unlock">Unlock accounts</string>
+    <string name="config_unlocking">Decrypting accounts…</string>
+    <string name="config_review">Check each server and username. Adding these accounts starts sync with the listed servers. Existing accounts stay unchanged.</string>
+    <string name="config_confirm">Add and sync accounts</string>
+    <string name="config_saving">Adding accounts…</string>
+    <string name="config_restart">Choose another configuration</string>
+    <string name="config_bad_url">Enter an HTTPS address without credentials, query or fragment.</string>
+    <string name="config_download_failed">Could not load the file. Check the address and connection. Redirects and sign-in are unsupported.</string>
+    <string name="config_read_failed">Could not read the file. Choose an accessible JSON document.</string>
+    <string name="config_large">Choose a file up to 256 KiB.</string>
+    <string name="config_invalid">Choose a valid configuration with 1–16 accounts. Each URL, username and password must be encrypted.</string>
+    <string name="config_version">Choose a version 1 Calino configuration.</string>
+    <string name="config_headers">Android cannot use custom account headers. No accounts were added.</string>
+    <string name="config_wrong">Wrong master password or damaged configuration. Try again.</string>
+    <string name="config_bad_account">Check the account details. Each account needs an HTTPS server, a valid username and a password.</string>
+    <string name="config_duplicate">A server and username appear twice or are already connected. Remove duplicates from the file and try again.</string>
+    <string name="config_failed">Could not save the accounts. Check device storage and try again.</string>
+</resources>

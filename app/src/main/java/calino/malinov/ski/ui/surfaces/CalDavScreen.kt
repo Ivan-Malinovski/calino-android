@@ -56,6 +56,7 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import android.content.pm.PackageManager
 import androidx.core.content.ContextCompat
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -139,6 +140,7 @@ fun CalendarAccountsSurface(
     accounts: List<CalDavAccount>,
     client: CalDavClient,
     onAddAccount: (CalDavForm, List<CalDavCalendar>) -> Unit,
+    onImportAccounts: suspend (List<CalDavForm>) -> Unit,
     onCalendarEnabled: (accountId: String, calendarId: String, enabled: Boolean) -> Unit,
     onAddressBookEnabled: (accountId: String, addressBookId: String, enabled: Boolean) -> Unit = { _, _, _ -> },
     onRemoveAccount: (accountId: String) -> Unit,
@@ -184,6 +186,7 @@ fun CalendarAccountsSurface(
     val addAccountDescription = t(R.string.set_add_calendar_account)
     // Whether the sheet is open survives rotation; the credentials inside it
     // deliberately do not.
+    var importing by rememberSaveable { mutableStateOf(false) }
     var adding by rememberSaveable { mutableStateOf(false) }
     // Arriving from the Settings add button opens the sheet on entry. Clearing
     // the request keeps a later visit to this surface from reopening it.
@@ -340,7 +343,7 @@ fun CalendarAccountsSurface(
             }
 
             LazyColumn(
-                modifier = Modifier.fillMaxSize(),
+                modifier = Modifier.fillMaxSize().testTag("Calendar accounts"),
                 state = listState,
                 contentPadding = PaddingValues(
                     start = 20.dp,
@@ -446,6 +449,13 @@ fun CalendarAccountsSurface(
                         }
                     }
                 }
+                item(key = "import-accounts") {
+                    OutlinedButton(
+                        onClick = { importing = true },
+                        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                        shape = RoundedCornerShape(14.dp),
+                    ) { Text(t(R.string.config_import)) }
+                }
                 item {
                     Button(
                         onClick = { adding = true },
@@ -461,6 +471,9 @@ fun CalendarAccountsSurface(
             }
         }
 
+        if (importing) {
+            ConfigImportSheet(onImportAccounts, onDismiss = { importing = false })
+        }
         if (adding) {
             AddCalDavAccountSheet(
                 client = client,
@@ -1029,8 +1042,11 @@ fun AddCalDavAccountSheet(
 }
 
 @Composable
-private fun SheetHeader(title: String, onDismiss: () -> Unit) {
-    val closeDescription = t(R.string.set_close_add_calendar_account)
+internal fun SheetHeader(
+    title: String,
+    onDismiss: () -> Unit,
+    closeDescription: String = t(R.string.set_close_add_calendar_account),
+) {
     Row(
         Modifier.fillMaxWidth().padding(start = 20.dp, end = 10.dp, top = 10.dp, bottom = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
