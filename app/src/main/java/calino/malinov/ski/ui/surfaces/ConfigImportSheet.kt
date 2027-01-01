@@ -79,6 +79,9 @@ internal fun ConfigImportSheet(
         operation = scope.launch {
             try {
                 block()
+            } catch (_: TimeoutCancellationException) {
+                error = fallback
+                stage = from
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {

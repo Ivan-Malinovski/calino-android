@@ -59,7 +59,8 @@ class ConfigImportTest {
         listOf(
             "{}", "[]", raw + "{}", "{version:1}", """{"version":1,"accounts":[]}""",
             raw.replaceFirst("{", """{"version":1,"""), JSONObject(raw).put("version", "1").toString(),
-            JSONObject(raw).put("version", 2).toString(), document(wrongSalt), document(wrongIv),
+            JSONObject(raw).put("version", 2).toString(),
+            JSONObject(raw).put("credentialMode", "plaintext").toString(), document(wrongSalt), document(wrongIv),
             document(entry(), JSONObject()), document(entry().put("username", "plain")),
             document(entry().put("password", "plain").put("url", "plain").put("username", "plain")),
             document(entry().put("name", " ")), document(entry().put("headers", JSONObject().put("X", entry().get("url")))),

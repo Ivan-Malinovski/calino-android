@@ -146,6 +146,7 @@ internal class EncryptedConfig private constructor(private val entries: List<Ent
                 val root = reader.value().fields()
                 valid(reader.peek() == JsonToken.END_DOCUMENT)
                 if (root["version"] != 1) throw ConfigFailure.Version
+                valid("credentialMode" !in root)
                 val accounts = root["accounts"] as? List<*> ?: throw ConfigFailure.Invalid
                 valid(accounts.size in 1..16)
                 return EncryptedConfig(accounts.map { Entry(it.fields()) })
