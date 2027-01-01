@@ -117,6 +117,8 @@ class ConfigImportTest {
             server.useHttps(serverTls.sslSocketFactory(), false)
             server.start()
             val source = server.url("/calino/prefix").toString()
+            assertThrows(ConfigFailure.Download::class.java) { runBlocking { fetchConfig(source) } }
+            assertEquals(0, server.requestCount)
             server.enqueue(MockResponse().setBody(raw))
             assertEquals("Hjem", runBlocking { EncryptedConfig.parse(fetchConfig(source, client)).unlock(master) }.single().displayName)
             val request = server.takeRequest()
