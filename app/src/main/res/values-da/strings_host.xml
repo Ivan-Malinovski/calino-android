@@ -41,6 +41,8 @@
     <string name="host_export_calendar">Eksportér kalender</string>
     <string name="host_export_read_error">En fuldstændig kalendereksport kunne ikke læses.</string>
     <string name="host_import_photo">Importér fra foto</string>
+    <string name="host_photo_share_request">Vil du sende det delte billede til %1$s for at finde oplysninger om begivenheder eller opgaver?</string>
+    <string name="host_photo_share_send">Send billede</string>
     <string name="host_photo_source">Tag et foto, eller vælg et fra denne enhed.</string>
     <string name="host_camera">Kamera</string>
     <string name="host_photos">Fotos</string>

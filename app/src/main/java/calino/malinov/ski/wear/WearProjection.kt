@@ -1,5 +1,6 @@
 package calino.malinov.ski.wear
 
+import calino.malinov.ski.data.model.BirthdayCalendarId
 import calino.malinov.ski.data.model.occursOn
 import calino.malinov.ski.data.model.spanLengthDays
 import calino.malinov.ski.data.repository.CalinoSnapshot
@@ -30,7 +31,7 @@ object WearProjection {
     ): WearSnapshot {
         val last = today.plusDays(6)
         val calendars = snapshot.calendars.associateBy { it.id }
-        val visible = visibleCalendarIds(snapshot.calendars)
+        val visible = visibleCalendarIds(snapshot.calendars) - BirthdayCalendarId
         val taskCalendars = taskCalendarIds(snapshot.calendars)
         val events = snapshot.events.asSequence()
             .filter { it.calendarId in visible }

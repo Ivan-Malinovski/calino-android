@@ -61,6 +61,13 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import calino.malinov.ski.platform.AndroidCalendarSource
+import calino.malinov.ski.platform.AndroidBirthdays
+import calino.malinov.ski.data.model.BirthdaySettings
+import calino.malinov.ski.notify.LocalNotificationPermission
+import calino.malinov.ski.state.LocalCalinoPreferences
+import calino.malinov.ski.ui.components.EditorReveal
+import calino.malinov.ski.ui.components.EditorValueField
+import calino.malinov.ski.ui.components.rememberTimePicker
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
@@ -150,6 +157,8 @@ fun CalendarAccountsSurface(
      */
     readDeviceCalendars: () -> List<AndroidCalendarSource.ImportableCalendar> = { emptyList() },
     /** Those of them Calino shows, and those it also reminds for. */
+    birthdaySettings: BirthdaySettings = BirthdaySettings(),
+    onBirthdaysChanged: (BirthdaySettings) -> Unit = {},
     importedCalendarIds: Set<String> = emptySet(),
     onImportedCalendarsChanged: (Set<String>) -> Unit = {},
     importedReminderCalendarIds: Set<String> = emptySet(),
@@ -194,6 +203,11 @@ fun CalendarAccountsSurface(
     // launch, because until now there was nothing to publish. Refusal is a
     // supported state: the set is left alone, so the toggle springs back.
     val context = LocalContext.current
+    var contactsDenied by rememberSaveable { mutableStateOf(false) }
+    val contactPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        contactsDenied = !granted
+        if (granted) onBirthdaysChanged(birthdaySettings.copy(android = true))
+    }
     var pendingProjection by remember { mutableStateOf<Set<String>?>(null) }
     val calendarPermissions = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestMultiplePermissions(),
@@ -420,6 +434,16 @@ fun CalendarAccountsSurface(
                                 )
                             },
                         )
+                    }
+                }
+                item(key = "birthdays") {
+                    BirthdaysCard(birthdaySettings, contactsDenied, onBirthdaysChanged) {
+                        contactsDenied = false
+                        if (AndroidBirthdays.permitted(context)) {
+                            onBirthdaysChanged(birthdaySettings.copy(android = true))
+                        } else {
+                            contactPermission.launch(android.Manifest.permission.READ_CONTACTS)
+                        }
                     }
                 }
                 item {
@@ -689,6 +713,50 @@ private fun DeviceCalendarsCard(
                     modifier = Modifier.padding(start = 28.dp),
                 )
             }
+        }
+    }
+}
+
+@Composable
+internal fun BirthdaysCard(
+    settings: BirthdaySettings,
+    denied: Boolean,
+    onChange: (BirthdaySettings) -> Unit,
+    onEnableAndroid: () -> Unit,
+) = EditorSection(t(R.string.set_birthdays)) {
+    CalinoToggleRow(t(R.string.set_birthday_calino), settings.calino) {
+        onChange(settings.copy(calino = it))
+    }
+    Text(t(R.string.set_birthday_calino_hint), style = CalinoTypography.bodySmall, color = CalinoColors.Ink3)
+    HorizontalDivider(color = CalinoColors.Line)
+    CalinoToggleRow(t(R.string.set_birthday_android), settings.android) {
+        if (it) onEnableAndroid() else onChange(settings.copy(android = false))
+    }
+    Text(t(R.string.set_birthday_android_hint), style = CalinoTypography.bodySmall, color = CalinoColors.Ink3)
+    EditorReveal(denied) {
+        Text(t(R.string.set_birthday_denied), style = CalinoTypography.bodySmall, color = CalinoColors.Rose)
+    }
+    EditorReveal(settings.enabled) {
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            HorizontalDivider(color = CalinoColors.Line)
+            CalinoToggleRow(t(R.string.set_birthday_notify), settings.notify) {
+                onChange(settings.copy(notify = it))
+            }
+            EditorReveal(settings.notify && !LocalNotificationPermission.current.granted) {
+                NotificationPermissionRow()
+            }
+            val preferences = LocalCalinoPreferences.current
+            EditorReveal(settings.notify && !preferences.eventRemindersEnabled) {
+                CalinoToggleRow(t(R.string.set_event_reminders), preferences.eventRemindersEnabled) {
+                    preferences.setEventRemindersEnabled(it)
+                }
+            }
+            EditorReveal(settings.notify) {
+                val label = t(R.string.set_birthday_time)
+                val pick = rememberTimePicker({ settings.time }, label) { onChange(settings.copy(time = it)) }
+                EditorValueField(label, LocalTimeFormat.format(settings.time, LocalCalinoLocale), pick, Modifier.fillMaxWidth())
+            }
+            Text(t(R.string.set_birthday_notify_hint), style = CalinoTypography.bodySmall, color = CalinoColors.Ink3)
         }
     }
 }

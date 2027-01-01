@@ -142,6 +142,8 @@ data class CalinoSnapshot(
     val sync: SyncState = SyncState.Idle,
     /** Per-record state for writes that are waiting for, or failed against, DAV. */
     val writeStatus: Map<String, RecordWriteStatus> = emptyMap(),
+    /** In-memory only. Display deduplication and reminder eligibility differ. */
+    val birthdays: BirthdayOccurrences? = null,
 )
 
 enum class RecordWriteState { Pending, Failed }

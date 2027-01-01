@@ -1,5 +1,6 @@
 package calino.malinov.ski.ui.surfaces
 
+import calino.malinov.ski.data.model.BirthdayCalendarId
 import androidx.compose.ui.graphics.vector.ImageVector
 import calino.malinov.ski.ui.components.CategoryStyledText
 import calino.malinov.ski.ui.components.looksLikeEmail
@@ -372,6 +373,10 @@ fun EventActionMenu(
     onDismiss: () -> Unit,
     onAction: (EventMenuAction) -> Unit,
 ) {
+    if (event.calendarId == BirthdayCalendarId) {
+        LaunchedEffect(expanded) { if (expanded) onDismiss() }
+        return
+    }
     CalinoActionMenu(expanded = expanded, onDismiss = onDismiss) {
         fun run(action: EventMenuAction) {
             onDismiss()
@@ -861,7 +866,7 @@ fun EventDetailSurface(
             sizingEvent.attachments.size * 54 +
             (if (sizingEvent.recurrence != null) 54 else 0) +
             (if (sizingEvent.reminders.isNotEmpty() ||
-                (onLocalReminders != null && eventDetailReadOnly(readOnlyForEvent(sizingEvent), sizingEvent))) 54 else 0) +
+                (sizingEvent.calendarId != BirthdayCalendarId && onLocalReminders != null && eventDetailReadOnly(readOnlyForEvent(sizingEvent), sizingEvent))) 54 else 0) +
             (if (sizingEvent.travelTimeMinutes != null) 54 else 0) +
             (if (eventCalendarToName(calendars, sizingEvent.calendarId) != null) 54 else 0)
         // Matches CalinoSurfaceKind.EventPreviewCompact's own ceiling, which
@@ -1375,7 +1380,7 @@ private fun EventDetailContent(
                     onExpandedChange = { occurrencesExpanded = it },
                 )
             }
-            if (readOnly && onLocalReminders != null) item {
+            if (readOnly && event.calendarId != BirthdayCalendarId && onLocalReminders != null) item {
                 // The event cannot take a VALARM, but a reminder never needs
                 // to change the event: it is kept on this device instead.
                 val shownReminders = localReminders ?: event.reminders

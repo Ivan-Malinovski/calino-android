@@ -1,5 +1,6 @@
 package calino.malinov.ski.data.search
 
+import calino.malinov.ski.data.model.BirthdayCalendarId
 import android.content.Context
 import androidx.appsearch.app.AppSearchSchema
 import androidx.appsearch.app.AppSearchSession
@@ -54,7 +55,7 @@ fun appSearchRecords(
 
     val records = buildList {
         snapshot.events.asSequence()
-            .filter { it.calendarId in visibleCalendars }
+            .filter { it.calendarId != BirthdayCalendarId && it.calendarId in visibleCalendars }
             .forEach { event -> add(event.toIndexedRecord(calendars[event.calendarId]?.name)) }
 
         snapshot.tasks.asSequence()

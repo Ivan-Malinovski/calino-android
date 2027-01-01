@@ -55,6 +55,7 @@ import java.io.Closeable
 import java.time.Instant
 import java.time.LocalDate
 import java.time.YearMonth
+import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.CopyOnWriteArrayList
 import kotlin.coroutines.CoroutineContext
 import kotlinx.coroutines.CoroutineScope
@@ -289,6 +290,8 @@ class CalDavRepository(
 
     private var sources: List<CalDavSource> = emptyList()
     private var addressBookSources: List<CardDavSource> = emptyList()
+    // A wholly failed refresh retains the previous snapshot, even with no disk cache.
+    private val deniedBooks = ConcurrentHashMap.newKeySet<Pair<String, String>>()
     private var syncState: SyncState = SyncState.Idle
     private var drainJob: Job? = null
 
@@ -400,6 +403,16 @@ class CalDavRepository(
             return
         }
         generation++
+        // restoreQueuedOverlays can publish before loadCache, even when the
+        // denied book is the only cached data. Restore its gate first.
+        if (!sameAddressBooks) {
+            val known = this.addressBookSources.mapTo(mutableSetOf()) { it.addressBook.url }
+            for (source in addressBookSources) {
+                val url = source.addressBook.url
+                if (!known.add(url)) continue
+                cache.loadAddressBook(url)?.deniedAccounts?.forEach { deniedBooks.add(it to url) }
+            }
+        }
         this.sources = sources
         this.addressBookSources = addressBookSources
         restoreQueuedOverlays()
@@ -766,6 +779,32 @@ class CalDavRepository(
 
     private data class CacheLoad(val data: FetchedData, val fetchedAt: Instant)
 
+    private val CardDavSource.bookKey get() = accountId to addressBook.url
+
+    private fun CardDavSource.isDenied(entry: CachedAddressBook?) =
+        accountId in entry?.deniedAccounts.orEmpty() || bookKey in deniedBooks
+
+    private fun CardDavSource.denyCachedBook() {
+        deniedBooks.add(bookKey)
+        synchronized(cache) {
+            val entry = cache.loadAddressBook(addressBook.url) ?: return
+            if (accountId in entry.deniedAccounts) return
+            val denied = entry.copy(deniedAccounts = entry.deniedAccounts + accountId)
+            if (!cache.saveCompleteAddressBook(denied)) {
+                // Even a full disk must not leave the old snapshot readable on restart.
+                cache.evictAddressBook(addressBook.url)
+            }
+        }
+    }
+
+    private fun CardDavSource.cachedContacts(entry: CachedAddressBook) =
+        entry.resources.mapNotNull { resource ->
+            vCardMapper.map(
+                vcf = resource.vcf, addressBookId = addressBook.url, accountId = accountId,
+                href = resource.href, etag = resource.etag,
+            )
+        }
+
     /**
      * Maps every cached calendar against the window computed from *today*, not
      * the window the resources were fetched under. That is the point of caching
@@ -796,15 +835,8 @@ class CalDavRepository(
 
         addressBookSources.forEach { source ->
             val entry = cache.loadAddressBook(source.addressBook.url) ?: return@forEach
-            entry.resources.forEach { resource ->
-                vCardMapper.map(
-                    vcf = resource.vcf,
-                    addressBookId = source.addressBook.url,
-                    accountId = source.accountId,
-                    href = resource.href,
-                    etag = resource.etag,
-                    )?.let(contacts::add)
-            }
+            if (source.isDenied(entry)) return@forEach
+            contacts += source.cachedContacts(entry)
             oldest = oldest?.let { minOf(it, entry.fetchedAt) } ?: entry.fetchedAt
         }
 
@@ -949,11 +981,13 @@ class CalDavRepository(
             if (!isCurrent()) throw AccountSyncAbortedException()
             val name = source.addressBook.displayName
             val cached = cache.loadAddressBook(source.addressBook.url)
+            val denied = source.isDenied(cached)
             runCatching {
                 cardFetcher.fetchIncremental(
                     book = source.addressBook,
                     credentials = source.credentials,
-                    cachedResources = cached?.resources,
+                    // A denied book cannot seed a delta or a ctag skip.
+                    cachedResources = if (denied) null else cached?.resources,
                     storedCursor = source.committedCursor.takeIf { source.metadataFresh },
                 )
             }
@@ -961,8 +995,12 @@ class CalDavRepository(
                     if (!isCurrent()) throw AccountSyncAbortedException()
                     val result = incremental.fetchResult
                     anySucceeded = true
-                    if (result.partialFailure) authoritative = false
                     retryableFailure = retryableFailure || result.failures.any { it.message.isTransientSyncFailure() }
+                    if (result.partialFailure) {
+                        authoritative = false
+                        warnings += "$name -- some contacts could not be read."
+                        if (denied) return@onSuccess
+                    }
                     // A partial REPORT cannot prove that a missing card was
                     // deleted. Keep the last complete book when one exists;
                     // if this is the first read, show the usable cards but do
@@ -973,8 +1011,10 @@ class CalDavRepository(
                         cache.loadAddressBook(source.addressBook.url)?.resources
                             ?: result.resources
                     }
+                    // Stage the book until we know whether a denial can be lifted.
+                    val bookContacts = mutableListOf<Contact>()
                     var mappingFailure = false
-                    resources.forEach { resource ->
+                    for (resource in resources) {
                         val contact = vCardMapper.map(
                             vcf = resource.vcf,
                             addressBookId = source.addressBook.url,
@@ -983,9 +1023,10 @@ class CalDavRepository(
                             etag = resource.etag,
                         )
                         if (contact != null) {
-                            contacts += contact
+                            bookContacts += contact
                         } else {
                             mappingFailure = true
+                            if (denied) break
                             // An incremental response may contain a malformed
                             // replacement for a previously valid card. Keep
                             // that last good card visible, but do not save or
@@ -1000,17 +1041,19 @@ class CalDavRepository(
                                         accountId = source.accountId,
                                         href = previous.href,
                                         etag = previous.etag,
-                                    )?.let(contacts::add)
+                                    )?.let(bookContacts::add)
                                 }
                         }
                     }
-                    if (result.partialFailure) warnings += "$name -- some contacts could not be read."
                     if (mappingFailure) {
                         authoritative = false
                         warnings += "$name -- one or more contact resources could not be read safely."
+                        if (denied) return@onSuccess
                     }
+                    contacts += bookContacts
                     if (result.isAuthoritative && !mappingFailure) {
-                        if (saveAddressBookCache(source, result.resources)) {
+                        deniedBooks.remove(source.bookKey)
+                        if (saveAddressBookCache(source, result.resources, cached)) {
                             addressBookCursorUpdates += AddressBookCursorUpdate(
                                 accountId = source.accountId,
                                 addressBookUrl = source.addressBook.url,
@@ -1025,8 +1068,20 @@ class CalDavRepository(
                     if (!isCurrent()) throw AccountSyncAbortedException()
                     authoritative = false
                     lastError = error
-                    retryableFailure = retryableFailure || isTransientSyncFailure(error)
-                    warnings += "$name -- ${calDavErrorForThrowable(error, source.addressBook.url).message}"
+                    val failure = calDavErrorForThrowable(error, source.addressBook.url)
+                    if (failure.isTransientSyncFailure()) {
+                        retryableFailure = true
+                        // A successful calendar can publish this partial sync. A
+                        // timeout is no evidence this enabled book lost its cards.
+                        if (!denied && cached != null) contacts += source.cachedContacts(cached)
+                    } else if (source.addressBook.protocol == CalendarProtocol.CalDav &&
+                        (failure.code == CalDavErrorCode.Forbidden || failure.code == CalDavErrorCode.Gone)
+                    ) {
+                        // CardDavFetcher handles rejected sync tokens and individual
+                        // card errors internally. This is the full book REPORT.
+                        source.denyCachedBook()
+                    }
+                    warnings += "$name -- ${failure.message}"
                 }
         }
 
@@ -1060,12 +1115,17 @@ class CalDavRepository(
             ),
         )
 
-    private fun saveAddressBookCache(source: CardDavSource, resources: List<CardResource>): Boolean {
+    private fun saveAddressBookCache(
+        source: CardDavSource,
+        resources: List<CardResource>,
+        previous: CachedAddressBook?,
+    ): Boolean {
         return cache.saveCompleteAddressBook(
             CachedAddressBook(
                 addressBookUrl = source.addressBook.url,
                 fetchedAt = Instant.now(),
                 resources = resources,
+                deniedAccounts = previous?.deniedAccounts.orEmpty() - source.accountId,
             ),
         )
     }
@@ -4942,7 +5002,9 @@ class CalDavRepository(
         val events = overlay.applyToEvents(fetched.events + webcal.events)
         val tasks = overlay.applyToTasks(fetched.tasks)
         val journals = overlay.applyToJournals(fetched.journals)
-        val contacts = overlay.applyToContacts(fetched.contacts)
+        // Even a NOTE-only UPDATE carries the server's FN and BDAY. Keep all
+        // edits queued, including CREATEs, but hide the book until a complete read.
+        val contacts = overlay.applyToContacts(fetched.contacts, deniedBooks)
         val addressBooks = addressBookSources.map { source ->
             ContactAddressBook(
                 id = source.addressBook.url,

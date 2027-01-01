@@ -37,6 +37,10 @@ location and calendar name. Nothing else.
 - **Never journals, contacts, notes, attendees, credentials, raw iCalendar or
   vCard, server URLs or account identity.** Adding any of them needs its own
   privacy review.
+- **Virtual birthdays stay private.** `AssistantCalendar` excludes the
+  Birthdays calendar from both agenda and search even when visible. Phone
+  search shares this filter. The private AppSearch index also skips those
+  events. See [Birthdays](contact-birthdays.md).
 - **Visibility matches the calendar views.** Hidden calendars, and task lists
   kept off the views, are invisible (`AssistantCalendar` uses the same
   `visibleCalendarIds`/`taskCalendarIds`/`EventDateIndex`/`tasksDueOn` as the

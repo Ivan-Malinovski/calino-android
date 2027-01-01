@@ -115,8 +115,13 @@ internal class LocalOverlay(private val now: () -> Instant = Instant::now) {
     fun applyToJournals(base: List<JournalEntry>): List<JournalEntry> =
         merge(base, journals) { it.id }.without(deletedJournals) { it.id }
 
-    fun applyToContacts(base: List<Contact>): List<Contact> =
-        merge(base, contacts) { it.id }.without(deletedContacts) { it.id }
+    fun applyToContacts(base: List<Contact>, deniedBooks: Set<Pair<String, String>> = emptySet()): List<Contact> {
+        fun readable(contact: Contact) = (contact.accountId to contact.addressBookId) !in deniedBooks
+        // A denied edit must not displace a readable card with the same UID.
+        val edits = if (deniedBooks.isEmpty()) contacts else contacts.filterValues(::readable)
+        val merged = merge(base, edits) { it.id }.without(deletedContacts) { it.id }
+        return if (deniedBooks.isEmpty()) merged else merged.filter(::readable)
+    }
 
     /**
      * Identity matters here, not just contents. The UI caches month indices

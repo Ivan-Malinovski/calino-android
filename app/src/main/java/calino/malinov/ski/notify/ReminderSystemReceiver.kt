@@ -3,6 +3,10 @@ package calino.malinov.ski.notify
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import calino.malinov.ski.data.CalinoContainer
+import calino.malinov.ski.widget.CalinoWidgets
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 import java.time.Instant
 
 /**
@@ -11,12 +15,8 @@ import java.time.Instant
  * A reboot clears every alarm; a package replacement does too; a clock or
  * timezone change moves what the alarm should have been set for.
  *
- * There is no repository here, so this cannot re-plan -- only re-arm what the
- * app last wrote down. After a timezone change that matters: the stored anchors
- * were computed in the old zone, so the alarm is re-armed on the stored instant
- * and the plan is left marked stale for the next foreground to correct. That is
- * a real, documented limitation, not an oversight: re-planning would mean
- * constructing the data layer and going to the network from a broadcast.
+ * Re-arm regular reminders from disk. Birthdays use the local cache and a
+ * permission-checked device read to recompute wall times without a DAV sync.
  *
  * The receiver is exported because system broadcasts require it, so it accepts
  * only the actions it recognises.
@@ -30,7 +30,21 @@ class ReminderSystemReceiver : BroadcastReceiver() {
         val app = context.applicationContext
         ReminderChannels.ensure(app)
         Reminders.scheduler(app).syncNextAlarm(Instant.now())
-
+        val container = CalinoContainer.get(app)
+        if (!container.birthdaySettings.value.enabled &&
+            Reminders.scheduleStore(app).load().firings.none { it.isBirthday }
+        ) return
+        val pending = goAsync()
+        container.scope.launch {
+            try {
+                withTimeoutOrNull(8_000L) {
+                    container.refreshBirthdays()
+                    CalinoWidgets.update(app)
+                }
+            } finally {
+                pending.finish()
+            }
+        }
     }
 
     private companion object {
@@ -39,6 +53,7 @@ class ReminderSystemReceiver : BroadcastReceiver() {
             Intent.ACTION_MY_PACKAGE_REPLACED,
             Intent.ACTION_TIMEZONE_CHANGED,
             Intent.ACTION_TIME_CHANGED,
+            Intent.ACTION_DATE_CHANGED,
             "android.app.action.SCHEDULE_EXACT_ALARM_PERMISSION_STATE_CHANGED",
         )
     }

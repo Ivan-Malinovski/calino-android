@@ -1,7 +1,9 @@
 package calino.malinov.ski.notify
 
+import calino.malinov.ski.data.model.BirthdaySettings
 import calino.malinov.ski.data.repository.CalinoRepository
 import calino.malinov.ski.data.repository.CalinoSnapshot
+import calino.malinov.ski.data.repository.forBirthdayDisplay
 import calino.malinov.ski.state.CalinoPreferenceStore
 import java.io.Closeable
 import java.time.Instant
@@ -24,7 +26,10 @@ import kotlinx.coroutines.launch
 class ReminderSchedulerBridge(
     private val preferences: CalinoPreferenceStore,
     private val store: ReminderScheduleStore,
-    private val scheduler: ReminderScheduler,
+    private val syncNextAlarm: (Instant) -> Unit,
+    private val notifications: BirthdayNotifications,
+    private val contactsPermitted: () -> Boolean,
+    private val birthdayBooks: () -> Set<Pair<String, String>>,
     /**
      * The calendars currently projected into `CalendarContract`, or empty
      * when nothing is.
@@ -53,11 +58,14 @@ class ReminderSchedulerBridge(
     private val onNagResolved: (Int) -> Unit = {},
     /** No task is being nagged any more, so the "N more" summary has nothing to say. */
     private val onNagsGone: () -> Unit = {},
+    private val birthdaySettings: () -> BirthdaySettings = { BirthdaySettings() },
     private val zone: () -> ZoneId = { ZoneId.systemDefault() },
     private val now: () -> Instant = { Instant.now() },
 ) {
 
-    private val snapshots = MutableSharedFlow<CalinoSnapshot>(
+    private var source: CalinoRepository? = null
+    private var lastSettings = birthdaySettings()
+    private val snapshots = MutableSharedFlow<Unit>(
         replay = 1,
         extraBufferCapacity = 1,
         onBufferOverflow = BufferOverflow.DROP_OLDEST,
@@ -72,12 +80,14 @@ class ReminderSchedulerBridge(
      * half-finished plan and re-plans from the newest snapshot, which is both
      * cheaper and more correct than planning each one.
      */
+    @Synchronized
     fun attach(repository: CalinoRepository, scope: CoroutineScope): Closeable {
         detach()
+        source = repository
         val job = scope.launch {
-            snapshots.collectLatest { snapshot -> refresh(snapshot) }
+            snapshots.collectLatest { refresh() }
         }
-        val handle = repository.observe { snapshot -> snapshots.tryEmit(snapshot) }
+        val handle = repository.observe { snapshots.tryEmit(Unit) }
         subscription = Closeable {
             handle.close()
             job.cancel()
@@ -85,16 +95,19 @@ class ReminderSchedulerBridge(
         return Closeable { detach() }
     }
 
+    @Synchronized
     fun detach() {
+        source = null
         subscription?.close()
         subscription = null
     }
 
     /** Re-plan from [snapshot] and re-arm. Safe to call from anywhere. */
-    fun refresh(snapshot: CalinoSnapshot) {
+    private fun refresh(snapshot: CalinoSnapshot) {
         val at = now()
         val currentZone = zone()
-        val firings = ReminderPlanner.plan(
+        val firings = ReminderPlanner.planWithPending(
+            previous = store.load(),
             snapshot = snapshot,
             now = at,
             zone = currentZone,
@@ -123,8 +136,8 @@ class ReminderSchedulerBridge(
             ),
         )
         resolveNags(firings)
-        store.replace(firings, at, currentZone)
-        scheduler.syncNextAlarm(at)
+        store.replace(firings + birthdays(snapshot, at, currentZone), at, currentZone)
+        syncNextAlarm(at)
     }
 
     /**
@@ -140,19 +153,90 @@ class ReminderSchedulerBridge(
     }
 
     /** Re-plan from whatever was last observed; used when a preference changes. */
+    @Synchronized
     fun refresh() {
-        snapshots.replayCache.lastOrNull()?.let(::refresh)
+        source?.snapshot()?.let(::refresh)
+    }
+
+    private fun birthdays(snapshot: CalinoSnapshot, at: Instant, zone: ZoneId): List<ReminderFiring> {
+        val settings = birthdaySettings()
+        val old = lastSettings
+        lastSettings = settings
+        val previous = store.load().firings.filter { it.isBirthday }
+        if (!old.enabled && !settings.enabled && previous.isEmpty()) return emptyList()
+        val permitted = !settings.android || contactsPermitted()
+        val allowed = preferences.loadEventRemindersEnabled() && (settings.calino || permitted)
+        val local = localEventReminders().keys
+        val checked = snapshot.forBirthdayDisplay(settings, permitted, birthdayBooks())
+        // A notification outlives the process. Reconcile here as well as on
+        // provider callbacks, so account, book and contact removals reach it.
+        val posted = notifications.postedBirthday()
+        val sourceLost = (old.android && !settings.android) || (old.calino && !settings.calino) || !permitted
+        if (!allowed || (sourceLost && posted?.androidNames.isNullOrEmpty()) ||
+            posted?.stillCurrent(checked, settings, at, zone, local, permitted) == false
+        ) notifications.cancelBirthdays()
+        if (!allowed) return emptyList()
+        return birthdayFirings(checked, settings, at, zone, previous, local)
+    }
+
+    /** Boot, time changes and provider callbacks must leave unrelated alarms intact. */
+    @Synchronized
+    fun refreshBirthdays(snapshot: () -> CalinoSnapshot) {
+        val at = now()
+        val zone = zone()
+        val existing = store.load()
+        val next = birthdays(snapshot(), at, zone)
+        if (existing.firings.filter { it.isBirthday } != next) {
+            store.replace(existing.firings.filterNot { it.isBirthday } + next, at, zone)
+        }
+        syncNextAlarm(at)
+    }
+
+    /** Serialize the final check, post and acknowledgement with both kinds of
+     * replan and with concurrent deliveries of the same alarm. */
+    @Synchronized
+    fun deliverBirthday(
+        key: String,
+        androidReadComplete: Boolean = true,
+        snapshot: () -> CalinoSnapshot,
+    ): Boolean {
+        val at = now()
+        val slot = store.due(at, ReminderGrace).firstOrNull { it.isBirthday && it.key == key } ?: return false
+        val settings = birthdaySettings()
+        val current = snapshot()
+        val books = birthdayBooks()
+        val permitted = !settings.android || contactsPermitted()
+        val verified = if (androidReadComplete) current else
+            current.copy(birthdays = current.birthdays?.copy(androidPending = true))
+        val notification = birthdayNotification(
+            slot, verified, settings, permitted,
+            preferences.loadEventRemindersEnabled(), at, zone(), localEventReminders().keys, books,
+        ) ?: return false
+        // The primary can publish while names are being resolved. Leave the
+        // retry armed if the snapshot or consent changed under this attempt.
+        if (snapshot() !== current || settings != birthdaySettings() || books != birthdayBooks() ||
+            !preferences.loadEventRemindersEnabled() ||
+            (settings.android && contactsPermitted() != permitted)
+        ) return false
+        val posted = notifications.postBirthday(slot, notification)
+        if (posted) store.markDelivered(slot.key, at)
+        syncNextAlarm(at)
+        return posted
     }
 
     /**
      * Drop everything scheduled: no account, or reminders turned off entirely.
-     * Notifications already in the shade are left alone -- they are the user's
+     * Apart from private birthdays, notifications in the shade are the user's
      * to dismiss, and withdrawing one they have not read is worse than leaving
      * it.
      */
+    @Synchronized
     fun clear() {
+        detach()
         resolveNags(emptyList())
-        store.replace(emptyList(), now(), zone())
-        scheduler.cancel()
+        val at = now()
+        notifications.cancelBirthdays()
+        store.replace(emptyList(), at, zone())
+        syncNextAlarm(at)
     }
 }

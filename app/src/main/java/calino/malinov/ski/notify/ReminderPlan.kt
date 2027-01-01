@@ -1,5 +1,6 @@
 package calino.malinov.ski.notify
 
+import calino.malinov.ski.data.model.BirthdayCalendarId
 import calino.malinov.ski.data.model.CalEvent
 import calino.malinov.ski.data.model.CalTask
 import calino.malinov.ski.data.model.Reminder
@@ -175,6 +176,40 @@ data class ReminderPlanOptions(
 
 object ReminderPlanner {
 
+    /**
+     * A birthday publication also reaches the ordinary repository observer.
+     * Revalidate outstanding slots against current records and preferences so
+     * a replan cannot drop a late alarm or revive a deleted or moved event.
+     * Only previously scheduled keys qualify, independently of the future cap.
+     */
+    internal fun planWithPending(
+        previous: ReminderSchedule,
+        snapshot: CalinoSnapshot,
+        now: Instant,
+        zone: ZoneId,
+        options: ReminderPlanOptions,
+    ): List<ReminderFiring> {
+        val future = plan(snapshot, now, zone, options)
+        val floor = now.minus(ReminderGrace)
+        val pending = previous.firings.filter {
+            !it.isBirthday && it.at <= now && it.key !in previous.delivered &&
+                (previous.snoozed[it.key] ?: it.at) >= floor
+        }
+        if (pending.isEmpty()) return future
+        val ids = pending.mapTo(mutableSetOf()) { it.recordId }
+        val from = pending.minOf { it.at }.minusNanos(1)
+        val window = Duration.between(from, now)
+        val owed = plan(
+            events = snapshot.events.filter { it.id in ids },
+            tasks = snapshot.tasks.filter { it.id in ids },
+            visibleCalendarIds = reminderCalendarIds(snapshot.calendars),
+            now = from, zone = zone,
+            options = options.copy(horizon = window, nagHourlyHorizon = window,
+                maxFirings = Int.MAX_VALUE, maxNags = Int.MAX_VALUE),
+        ).filter { candidate -> pending.any { it.key == candidate.key && it.at == candidate.at } }
+        return owed + future
+    }
+
     /** Convenience overload: visibility and mute are read from the snapshot's calendars. */
     fun plan(
         snapshot: CalinoSnapshot,
@@ -210,6 +245,8 @@ object ReminderPlanner {
 
         if (options.eventRemindersEnabled) {
             events.asSequence()
+                // Birthday digests have their own wall time and never persist titles.
+                .filterNot { it.calendarId == BirthdayCalendarId }
                 .map { event ->
                     val local = options.localEventReminders[localReminderKey(event)]
                         ?.takeIf { event.calendarId in options.localReminderCalendarIds }

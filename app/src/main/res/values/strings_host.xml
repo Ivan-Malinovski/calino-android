@@ -41,6 +41,8 @@
     <string name="host_export_calendar">Export calendar</string>
     <string name="host_export_read_error">A complete calendar export could not be read.</string>
     <string name="host_import_photo">Import from photo</string>
+    <string name="host_photo_share_request">Send this shared photo to %1$s to extract event or task details?</string>
+    <string name="host_photo_share_send">Send photo</string>
     <string name="host_photo_source">Take a photo or choose one already on this device.</string>
     <string name="host_camera">Camera</string>
     <string name="host_photos">Photos</string>

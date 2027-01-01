@@ -32,6 +32,8 @@ import calino.malinov.ski.data.jmap.JmapClientProvider
 import calino.malinov.ski.data.jmap.JmapPushController
 import calino.malinov.ski.data.jmap.JmapDiscovery
 import calino.malinov.ski.data.jmap.ProtocolDiscovery
+import calino.malinov.ski.data.model.BirthdayCalendarId
+import calino.malinov.ski.data.model.BirthdaySettings
 import calino.malinov.ski.data.model.CalDavCalendar
 import calino.malinov.ski.data.model.CalEvent
 import calino.malinov.ski.data.model.CalendarProtocol
@@ -51,6 +53,8 @@ import calino.malinov.ski.data.repository.SharedPreferencesWebcalPersistence
 import calino.malinov.ski.data.repository.SyncState
 import calino.malinov.ski.data.repository.WebcalSubscriptionStore
 import calino.malinov.ski.data.repository.WriteResult
+import calino.malinov.ski.data.repository.enabledBirthdayBooks
+import calino.malinov.ski.data.repository.observeBirthdayBooks
 import calino.malinov.ski.data.repository.visibleCalendarIds
 import calino.malinov.ski.data.sync.BackgroundSyncCadence
 import calino.malinov.ski.data.sync.BackgroundSyncScheduler
@@ -64,6 +68,8 @@ import calino.malinov.ski.notify.LocalReminderStore
 import calino.malinov.ski.notify.ReminderActions
 import calino.malinov.ski.notify.ReminderSchedulerBridge
 import calino.malinov.ski.notify.Reminders
+import calino.malinov.ski.notify.isBirthday
+import calino.malinov.ski.platform.AndroidBirthdays
 import calino.malinov.ski.platform.KeyChainClientCertificates
 import calino.malinov.ski.platform.AndroidCalendarSource
 import calino.malinov.ski.platform.AndroidCalendarWriter
@@ -99,6 +105,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 
@@ -129,7 +136,10 @@ internal fun writableImportsAfterSelection(
  * re-arm an alarm reads a JSON file and goes back to sleep; [ensureConnected]
  * is what a caller that genuinely needs the server calls, and it is idempotent.
  */
-class CalinoContainer private constructor(context: Context) {
+class CalinoContainer @androidx.annotation.VisibleForTesting internal constructor(
+    context: Context,
+    birthdayMonitor: (ContentObserver, Boolean) -> Unit,
+) {
 
     private data class SearchIndexRequest(
         val repository: CalinoRepository,
@@ -333,6 +343,10 @@ class CalinoContainer private constructor(context: Context) {
 
     val hasAccounts: Boolean get() = accountStore.accounts().isNotEmpty()
 
+    private val birthdays = BirthdaySource(application, scope, ::birthdaysChanged, monitor = birthdayMonitor)
+    val birthdaySettings get() = birthdays.settings
+    private fun birthdayBooks() = if (birthdaySettings.value.calino) accountStore.enabledBirthdayBooks() else emptySet()
+
     /**
      * Whether the person's own data is being shown rather than the frozen
      * sample. The clock, the starting date, search, the widget and the reminder
@@ -343,7 +357,7 @@ class CalinoContainer private constructor(context: Context) {
         get() = LiveDataSource.isLive(
             hasAccounts = hasAccounts,
             hasWebcalSubscriptions = webcalStore.subscriptions().isNotEmpty(),
-            hasImportedCalendars = importedCalendarIds.isNotEmpty(),
+            hasImportedCalendars = importedCalendarIds.isNotEmpty() || birthdaySettings.value.android,
         )
 
     @Volatile
@@ -372,6 +386,9 @@ class CalinoContainer private constructor(context: Context) {
      * observer, and no provider query at all.
      */
     private var importedCalendarIds: Set<String> = emptySet()
+
+    var importedReminderCalendarIds: Set<String> = emptySet()
+        private set
 
     var writableImportedCalendarIds: Set<String> = emptySet()
         private set
@@ -408,9 +425,13 @@ class CalinoContainer private constructor(context: Context) {
 
     val reminderBridge = ReminderSchedulerBridge(
         preferences = preferenceStore,
+        birthdaySettings = { birthdaySettings.value },
+        birthdayBooks = ::birthdayBooks,
         localEventReminders = { localReminderStore.all() },
         store = Reminders.scheduleStore(application),
-        scheduler = Reminders.scheduler(application),
+        syncNextAlarm = Reminders.scheduler(application)::syncNextAlarm,
+        notifications = Reminders.notifier(application),
+        contactsPermitted = { AndroidBirthdays.permitted(application) },
         projectedCalendarIds = { projectedCalendars() },
         importedCalendarsRemindedElsewhere = { importedCalendarsRemindedElsewhere() },
         onNagResolved = { id -> Reminders.notifier(application).cancel(id) },
@@ -422,7 +443,13 @@ class CalinoContainer private constructor(context: Context) {
         calDavRepository.onPendingChangeEnqueued = {
             backgroundSyncScheduler.enqueueImmediate(hasAccounts, backgroundSyncStore.cadence())
         }
+        // A birthday overlay can create the shared wrapper on the very first
+        // pass. Its first provider read must already know all three selections.
+        restoreImport()
         updateActiveRepository()
+        accountStore.observeBirthdayBooks {
+            if (birthdaySettings.value.calino) birthdaysChanged()
+        }
     }
 
     /** Notified when the connected/fixture swap happens. */
@@ -444,7 +471,6 @@ class CalinoContainer private constructor(context: Context) {
         cacheRestored = true
         connections.restoreFromCache()
         webcal.restore()
-        restoreImport()
         updateActiveRepository()
         startSearchIndexing()
         restoreProjection()
@@ -469,8 +495,11 @@ class CalinoContainer private constructor(context: Context) {
         cacheRestored = true
         connections.restoreFromCache()
         webcal.restoreFromCache()
-        restoreImport()
+        birthdays.refresh()
         updateActiveRepository()
+        if (birthdaySettings.value.enabled || Reminders.scheduleStore(application).load().firings.any { it.isBirthday }) {
+            reminderBridge.refreshBirthdays { activeRepository.snapshot() }
+        }
         startSearchIndexing()
     }
 
@@ -619,6 +648,7 @@ class CalinoContainer private constructor(context: Context) {
         connections.onAccountRemoved(accountId)
         jmapPush.reconcile()
         updateActiveRepository()
+        if (birthdaySettings.value.calino) reminderBridge.refreshBirthdays { activeRepository.snapshot() }
         syncAndroidAccounts()
         reconcileBackgroundSchedule()
         if (hasAccounts) {
@@ -885,6 +915,7 @@ class CalinoContainer private constructor(context: Context) {
 
     /** Set or clear this device's reminder on an event Calino cannot write to. */
     fun setLocalReminders(event: CalEvent, reminders: List<Reminder>) {
+        if (event.calendarId == BirthdayCalendarId) return
         localReminderStore.set(event, reminders)
         reminderBridge.refresh()
     }
@@ -995,7 +1026,6 @@ class CalinoContainer private constructor(context: Context) {
             cacheRestored = true
             connections.restoreFromCache()
             webcal.restoreFromCache()
-            restoreImport()
             updateActiveRepository()
             restoreProjection()
         }
@@ -1083,9 +1113,6 @@ class CalinoContainer private constructor(context: Context) {
      * reminds for.
      */
     val importedCalendars: Set<String> get() = importedCalendarIds
-
-    var importedReminderCalendarIds: Set<String> = emptySet()
-        private set
 
     /**
      * Choose which of the device's calendars Calino shows.
@@ -1184,7 +1211,51 @@ class CalinoContainer private constructor(context: Context) {
      * so this is not work for a frame.
      */
     /** Revalidate provider access and runtime permissions on foreground entry. */
-    fun refreshImportedCalendars() = refreshImport()
+    fun refreshImportedCalendars() {
+        refreshImport()
+        birthdays.refresh()
+        updateActiveRepository()
+    }
+
+    fun setBirthdays(settings: BirthdaySettings) = birthdays.set(settings)
+
+    private fun birthdaysChanged() {
+        updateActiveRepository()
+        reminderBridge.refreshBirthdays { activeRepository.snapshot() }
+        if (!widgetUpdating) scope.launch { calino.malinov.ski.widget.CalinoWidgets.update(application) }
+    }
+
+    /** Local only, including when a receiver starts a cold process. */
+    suspend fun refreshBirthdays() {
+        birthdays.refreshAndAwait()
+        updateActiveRepository()
+        reminderBridge.refreshBirthdays { activeRepository.snapshot() }
+    }
+
+    /** Resolve fresh names only at delivery. An old alarm is never consent. */
+    suspend fun deliverBirthdays(key: String) {
+        val settings = birthdaySettings.value
+        if (settings.calino && settings.android) {
+            // Leave room inside the receiver budget to deliver a verified
+            // Calino birthday even if the device query has stalled. The
+            // process-owned read continues for Android and the worker.
+            if (withTimeoutOrNull(5_000L) { refreshBirthdays() } == null) {
+                val posted = synchronized(birthdays) {
+                    reminderBridge.deliverBirthday(key, androidReadComplete = false) { activeRepository.snapshot() }
+                }
+                if (posted) return
+                birthdays.awaitRead()
+            }
+        } else refreshBirthdays()
+        synchronized(birthdays) {
+            reminderBridge.deliverBirthday(key) { activeRepository.snapshot() }
+        }
+    }
+
+    suspend fun awaitBirthdays() {
+        if (birthdaySettings.value.android && !AndroidBirthdays.permitted(application)) birthdays.refresh()
+        birthdays.awaitRead()
+    }
 
     /** Let local readers wait for the provider snapshot that is being loaded. */
     suspend fun awaitImportedCalendars() {
@@ -1202,7 +1273,8 @@ class CalinoContainer private constructor(context: Context) {
         val writable = writableImportedCalendarIds
         val generation = importGeneration.incrementAndGet()
         importRefresh = scope.launch(Dispatchers.IO) {
-            val read = AndroidCalendarSource.read(application, wanted, writable)
+            val read = if (wanted.isEmpty()) AndroidCalendarSource.Import()
+                else AndroidCalendarSource.read(application, wanted, writable)
             // Both opt-in sets and the generation must still match. A read
             // started before a provider write must never overwrite the
             // canonical post-write refresh, even when both used the same ids.
@@ -1241,12 +1313,16 @@ class CalinoContainer private constructor(context: Context) {
         }
     }
 
+    @Synchronized
     private fun updateActiveRepository() {
         // hasLiveData, not hasAccounts: a subscription or an imported device
         // calendar with no account behind it is still live data, and the
         // fixtures would be drawn over it.
         val base: CalinoRepository = if (hasLiveData) calDavRepository else fixtureRepository
-        val next: CalinoRepository = if (importedCalendarIds.isEmpty()) {
+        val overlay = if (birthdaySettings.value.android || (birthdaySettings.value.calino && hasAccounts)) {
+            birthdays.overlay()?.copy(enabledBooks = birthdayBooks())
+        } else null
+        val next: CalinoRepository = if (importedCalendarIds.isEmpty() && overlay == null) {
             importing?.close()
             importing = null
             base
@@ -1256,13 +1332,14 @@ class CalinoContainer private constructor(context: Context) {
             // wrapper holds one subscription to the primary for its lifetime,
             // and moving that is more machinery than dropping the wrapper.
             if (existing != null && existing.observes(base)) {
-                existing
+                existing.apply { setBirthdays(overlay) }
             } else {
                 // Carry the last read across a rebuild, so swapping fixture
                 // for CalDAV does not blank the imported events for as long
                 // as the re-read takes.
                 ImportingRepository(
                     primary = base,
+                    birthdays = overlay,
                     imported = existing?.imported ?: AndroidCalendarSource.Import(),
                     writer = androidCalendarWriter,
                     writableCalendarIds = { writableImportedCalendarIds },
@@ -1290,7 +1367,10 @@ class CalinoContainer private constructor(context: Context) {
 
         fun get(context: Context): CalinoContainer =
             instance ?: synchronized(this) {
-                instance ?: CalinoContainer(context).also { instance = it }
+                val app = context.applicationContext
+                instance ?: CalinoContainer(app) { observer, enable ->
+                    monitorBirthdays(app, observer, enable)
+                }.also { instance = it }
             }
     }
 }

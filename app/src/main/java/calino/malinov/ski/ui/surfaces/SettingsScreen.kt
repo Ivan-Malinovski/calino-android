@@ -1370,6 +1370,18 @@ private fun <T> AnimatedSettingRows(items: List<T>, keyOf: (T) -> String, row: @
 }
 
 @Composable
+internal fun NotificationPermissionRow() {
+    val permission = LocalNotificationPermission.current
+    SettingActionRow(
+        title = t(R.string.set_notifications_are_off),
+        description = t(R.string.set_calino_cannot_deliver_a_reminder_until_android_allows_it),
+        action = if (permission.requestable) t(R.string.set_allow) else t(R.string.set_settings),
+        enabled = true,
+        onClick = if (permission.requestable) permission.request else permission.openSystemSettings,
+    )
+}
+
+@Composable
 private fun NotificationSettings(onOpenPreview: () -> Unit) {
     val preferences = LocalCalinoPreferences.current
     val permission = LocalNotificationPermission.current
@@ -1377,15 +1389,7 @@ private fun NotificationSettings(onOpenPreview: () -> Unit) {
     Column(verticalArrangement = Arrangement.spacedBy(SettingsGroupSpacing)) {
         if (!permission.granted) {
             SettingsGroup(t(R.string.set_permission)) {
-                SettingActionRow(
-                    title = t(R.string.set_notifications_are_off),
-                    description = t(R.string.set_calino_cannot_deliver_a_reminder_until_android_allows_it),
-                    action = if (permission.requestable) t(R.string.set_allow) else t(R.string.set_settings),
-                    enabled = true,
-                    onClick = {
-                        if (permission.requestable) permission.request() else permission.openSystemSettings()
-                    },
-                )
+                NotificationPermissionRow()
             }
         }
         SettingsGroup(t(R.string.set_events)) {

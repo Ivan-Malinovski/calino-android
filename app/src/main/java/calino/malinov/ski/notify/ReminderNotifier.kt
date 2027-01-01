@@ -1,18 +1,22 @@
 package calino.malinov.ski.notify
 
 import android.Manifest
+import android.app.Notification
+import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
+import android.os.Bundle
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
 import calino.malinov.ski.MainActivity
 import calino.malinov.ski.R
 import calino.malinov.ski.ui.components.eventLocationIntent
+import java.time.Instant
 
 /**
  * Posting a reminder, and taking it away again.
@@ -22,11 +26,16 @@ import calino.malinov.ski.ui.components.eventLocationIntent
  * the "confirmation" path -- the notification a completed task is replaced by
  * -- look like the original rather than like a second, unrelated notification.
  */
-class ReminderNotifier(private val context: Context) {
+class ReminderNotifier(private val context: Context) : BirthdayNotifications {
 
     private val manager = NotificationManagerCompat.from(context)
 
-    fun post(firing: ReminderFiring) {
+    override fun postBirthday(firing: ReminderFiring, digest: PostedBirthday): Boolean =
+        post(firing.copy(title = digest.title), digest.androidNames)
+
+    fun post(firing: ReminderFiring): Boolean = post(firing, emptyList())
+
+    private fun post(firing: ReminderFiring, androidNames: List<Boolean>): Boolean {
         ReminderChannels.ensure(context)
         val builder = NotificationCompat.Builder(context, ReminderChannels.channelFor(firing.kind))
             .setSmallIcon(R.mipmap.ic_launcher)
@@ -44,7 +53,16 @@ class ReminderNotifier(private val context: Context) {
             )
             .setAutoCancel(true)
             .setContentIntent(openIntent(firing))
-            .addAction(0, context.getString(R.string.sys_snooze), actionIntent(firing, ReminderActions.Snooze))
+
+        if (firing.isBirthday) {
+            // Only source flags for the displayed names. No contact identifiers
+            // and no changes to the durable, date-only alarm schedule.
+            builder.addExtras(Bundle().apply { putBooleanArray(AndroidBirthdayNames, androidNames.toBooleanArray()) })
+                .setLocalOnly(true).setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
+                .setTimeoutAfter(24 * 60 * 60 * 1000L)
+        } else {
+            builder.addAction(0, context.getString(R.string.sys_snooze), actionIntent(firing, ReminderActions.Snooze))
+        }
 
         joinIntent(firing)?.let { intent ->
             builder.addAction(0, context.getString(R.string.sys_join), intent)
@@ -60,7 +78,7 @@ class ReminderNotifier(private val context: Context) {
                 .addAction(0, context.getString(R.string.sys_tomorrow), actionIntent(firing, ReminderActions.Tomorrow))
         }
 
-        notify(firing.notificationId, builder)
+        return notify(if (firing.isBirthday) BirthdayId else firing.notificationId, builder)
     }
 
     /**
@@ -114,6 +132,17 @@ class ReminderNotifier(private val context: Context) {
         return listOfNotNull(head, time, firing.displayCategory).joinToString(" · ")
     }
 
+    override fun postedBirthday(): PostedBirthday? {
+        val current = manager.activeNotifications.firstOrNull { it.id == BirthdayId }?.notification ?: return null
+        return PostedBirthday(
+            Instant.ofEpochMilli(current.`when`),
+            current.extras.getCharSequence(Notification.EXTRA_TITLE)?.toString().orEmpty(),
+            current.extras.getBooleanArray(AndroidBirthdayNames)?.toList().orEmpty(),
+        )
+    }
+
+    override fun cancelBirthdays() = manager.cancel(BirthdayId)
+
     fun cancel(notificationId: Int) = manager.cancel(notificationId)
 
     /**
@@ -121,8 +150,8 @@ class ReminderNotifier(private val context: Context) {
      * It has a fixed id, so the next slot's summary replaces this one, and it
      * opens the Tasks list, where the Overdue group is.
      */
-    fun postNagSummary(count: Int) {
-        if (count <= 0) return
+    fun postNagSummary(count: Int): Boolean {
+        if (count <= 0) return false
         ReminderChannels.ensure(context)
         val intent = Intent(context, MainActivity::class.java).apply {
             action = Intent.ACTION_VIEW
@@ -143,7 +172,7 @@ class ReminderNotifier(private val context: Context) {
             .setPriority(NotificationCompat.PRIORITY_DEFAULT)
             .setAutoCancel(true)
             .setContentIntent(open)
-        notify(NagSummaryId, builder)
+        return notify(NagSummaryId, builder)
     }
 
     fun cancelNagSummary() = manager.cancel(NagSummaryId)
@@ -157,7 +186,7 @@ class ReminderNotifier(private val context: Context) {
      * Notifications screen reports. The catch is belt and braces for a
      * receiver: a `SecurityException` here would take the whole broadcast down.
      */
-    private fun notify(id: Int, builder: NotificationCompat.Builder) {
+    private fun notify(id: Int, builder: NotificationCompat.Builder): Boolean {
         // The check is inline rather than in a helper so lint can see it, and
         // it is a check rather than a try because the framework drops the post
         // silently -- making the "scheduled but not permitted" state explicit
@@ -166,18 +195,24 @@ class ReminderNotifier(private val context: Context) {
             ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) !=
             PackageManager.PERMISSION_GRANTED
         ) {
-            return
+            return false
         }
-        if (!manager.areNotificationsEnabled()) return
-        // Belt and braces for a receiver: a SecurityException here would take
-        // the whole broadcast down with it.
-        runCatching { manager.notify(id, builder.build()) }
+        return runCatching {
+            if (!manager.areNotificationsEnabled()) return false
+            val notification = builder.build()
+            val channel = manager.getNotificationChannel(notification.channelId) ?: return false
+            if (channel.importance == NotificationManager.IMPORTANCE_NONE) return false
+            manager.notify(id, notification)
+        }.isSuccess
     }
 
     private fun openIntent(firing: ReminderFiring): PendingIntent {
         val intent = Intent(context, MainActivity::class.java).apply {
             action = Intent.ACTION_VIEW
-            data = Uri.parse(ReminderDeepLinks.uri(firing))
+            data = Uri.parse(
+                if (firing.isBirthday && firing.displayDate != null) AgendaDeepLinks.uri(firing.displayDate)
+                else ReminderDeepLinks.uri(firing),
+            )
             flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
         }
         return PendingIntent.getActivity(
@@ -233,6 +268,8 @@ class ReminderNotifier(private val context: Context) {
     }
 
     private companion object {
+        const val AndroidBirthdayNames = "calino.birthday.androidNames"
+        const val BirthdayId = -0x42444159
         const val ConfirmationTimeoutMillis = 8_000L
         const val NagSummaryId = 0x4e414753
         const val DirectionsRequestKey = "directions"
