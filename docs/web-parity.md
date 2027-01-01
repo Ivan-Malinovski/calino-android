@@ -140,6 +140,7 @@ URLs are not imported. The master password never leaves the device.
 
 Review the servers before choosing **Add and sync accounts**. This starts the
 usual account discovery and sync. An existing or repeated server and username
-rejects the whole batch. Rotation discards the draft. A confirmed save finishes
+rejects the whole batch. The draft stays only in memory and is discarded if the Activity is recreated
+or the process dies. A confirmed save finishes
 in the application scope. Keystore ciphertext and account metadata commit in
 one preference file, under separate keys. Older credentials remain readable.

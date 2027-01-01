@@ -56,9 +56,9 @@ internal val configClient by lazy {
         .build()
 }
 
-internal suspend fun fetchConfig(input: String): ByteArray =
+internal suspend fun fetchConfig(input: String, client: OkHttpClient = configClient): ByteArray =
     // Also cover time queued for a dispatcher thread or a blocked DNS lookup.
-    withTimeoutOrNull(16_000) { download(configRequest(input)) } ?: throw ConfigFailure.Download
+    withTimeoutOrNull(16_000) { download(configRequest(input), client) } ?: throw ConfigFailure.Download
 
 internal fun configRequest(input: String): Request =
     Request.Builder().url(configUrl(input))
@@ -66,9 +66,9 @@ internal fun configRequest(input: String): Request =
         .header("Cache-Control", "no-store")
         .build()
 
-private suspend fun download(request: Request): ByteArray =
+private suspend fun download(request: Request, client: OkHttpClient): ByteArray =
     suspendCancellableCoroutine { result ->
-        val call = configClient.newCall(request)
+        val call = client.newCall(request)
         result.invokeOnCancellation { call.cancel() }
         call.enqueue(object : Callback {
             override fun onFailure(call: Call, e: IOException) = result.resumeWithException(ConfigFailure.Download)

@@ -8,6 +8,10 @@ import calino.malinov.ski.data.model.CalDavForm
 import calino.malinov.ski.data.repository.CalDavAccountPersistence
 import calino.malinov.ski.data.repository.CalDavAccountStore
 import kotlinx.coroutines.runBlocking
+import okhttp3.mockwebserver.MockResponse
+import okhttp3.mockwebserver.MockWebServer
+import okhttp3.tls.HandshakeCertificates
+import okhttp3.tls.HeldCertificate
 import org.json.JSONObject
 import org.junit.Assert.*
 import org.junit.Test
@@ -102,6 +106,32 @@ class ConfigImportTest {
         assertTrue(configClient.callTimeoutMillis in 1..15_000)
         assertTrue(configClient.connectTimeoutMillis in 1..5_000)
         assertTrue(configClient.readTimeoutMillis in 1..5_000)
+    }
+
+    @Test fun actualTlsFetchRejectsRedirectUnauthorizedAndOversize() {
+        val cert = HeldCertificate.Builder().addSubjectAlternativeName("localhost").build()
+        val serverTls = HandshakeCertificates.Builder().heldCertificate(cert).build()
+        val clientTls = HandshakeCertificates.Builder().addTrustedCertificate(cert.certificate).build()
+        val client = configClient.newBuilder().sslSocketFactory(clientTls.sslSocketFactory(), clientTls.trustManager).build()
+        MockWebServer().use { server ->
+            server.useHttps(serverTls.sslSocketFactory(), false)
+            server.start()
+            val source = server.url("/calino/prefix").toString()
+            server.enqueue(MockResponse().setBody(raw))
+            assertEquals("Hjem", runBlocking { EncryptedConfig.parse(fetchConfig(source, client)).unlock(master) }.single().displayName)
+            val request = server.takeRequest()
+            assertEquals("/calino/prefix/calino.config.json", request.path)
+            assertNull(request.getHeader("Authorization"))
+            assertNull(request.getHeader("Cookie"))
+            server.enqueue(MockResponse().setResponseCode(302).setHeader("Location", server.url("/steal")))
+            assertThrows(ConfigFailure.Download::class.java) { runBlocking { fetchConfig(source, client) } }
+            assertEquals(2, server.requestCount)
+            server.enqueue(MockResponse().setResponseCode(401))
+            assertThrows(ConfigFailure.Download::class.java) { runBlocking { fetchConfig(source, client) } }
+            server.enqueue(MockResponse().setChunkedBody("x".repeat(MaxConfigBytes + 1), 1024))
+            assertThrows(ConfigFailure.TooLarge::class.java) { runBlocking { fetchConfig(source, client) } }
+            assertEquals(4, server.requestCount)
+        }
     }
 
     @Test fun failedPreferenceCommitRestoresOldValuesAndRemovesNewKeys() {
