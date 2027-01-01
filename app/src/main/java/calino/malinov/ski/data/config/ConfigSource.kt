@@ -56,9 +56,12 @@ internal val configClient by lazy {
         .build()
 }
 
-internal suspend fun fetchConfig(input: String, client: OkHttpClient = configClient): ByteArray =
+internal suspend fun fetchConfig(input: String, client: OkHttpClient? = null): ByteArray {
+    // Validate before creating an HTTP client (and initializing platform TLS).
+    val request = configRequest(input)
     // Also cover time queued for a dispatcher thread or a blocked DNS lookup.
-    withTimeoutOrNull(16_000) { download(configRequest(input), client) } ?: throw ConfigFailure.Download
+    return withTimeoutOrNull(16_000) { download(request, client ?: configClient) } ?: throw ConfigFailure.Download
+}
 
 internal fun configRequest(input: String): Request =
     Request.Builder().url(configUrl(input))
