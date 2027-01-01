@@ -134,7 +134,9 @@ Use a file up to 256 KiB with 1–16 accounts. Each URL, username and password
 needs its own encrypted envelope. Both web setup Base64 and CLI Base64URL work.
 The source and account servers require HTTPS without embedded credentials,
 query strings or fragments. The source request follows no redirects and has
-no sign-in step. The master password never leaves the device.
+no sign-in step; authenticated/per-user configuration endpoints are unsupported.
+LAN deployments need a normally trusted TLS certificate, and HTTP DAV account
+URLs are not imported. The master password never leaves the device.
 
 Review the servers before choosing **Add and sync accounts**. This starts the
 usual account discovery and sync. An existing or repeated server and username

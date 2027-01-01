@@ -98,6 +98,7 @@ import java.util.concurrent.atomic.AtomicLong
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.CancellationException
+import calino.malinov.ski.state.accountId
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
@@ -611,18 +612,27 @@ class CalinoContainer @androidx.annotation.VisibleForTesting internal constructo
     // Once confirmed, finish the disk transaction and activation even if the
     // sheet's Activity is recreated while Keystore is working.
     suspend fun importAccounts(forms: List<CalDavForm>) = scope.async(Dispatchers.IO) {
-        accountStore.importAccounts(forms, credentialStore::seal)
-        withContext(Dispatchers.Main.immediate) { activateAccounts() }
+        val sealed = credentialStore.seal(forms.associate { accountId(it) to it.credentials() })
+        withContext(Dispatchers.Main.immediate) {
+            accountStore.importAccounts(forms) { sealed }
+            activateAccounts(waitForPreviousSync = true)
+        }
     }.await()
 
-    private fun activateAccounts() {
+    private fun activateAccounts(waitForPreviousSync: Boolean = false) {
         connected = true
         jmapPush.reconcile()
         updateActiveRepository()
         syncAndroidAccounts()
         reconcileBackgroundSchedule()
         enqueueImmediateBackgroundSync()
-        scope.launch { syncConnectedAccounts() }
+        val previous = if (waitForPreviousSync) synchronized(syncRequestLock) {
+            sharedSync?.takeIf { it.isActive }
+        } else null
+        scope.launch {
+            previous?.join()
+            syncConnectedAccounts()
+        }
     }
 
     /**

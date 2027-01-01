@@ -12,6 +12,8 @@ import calino.malinov.ski.state.accountId
 import calino.malinov.ski.state.defaultDisplayName
 import calino.malinov.ski.state.normalizeServerUrl
 import java.io.Closeable
+import java.util.Locale
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import java.util.concurrent.CopyOnWriteArrayList
 
 /**
@@ -220,18 +222,24 @@ class CalDavAccountStore(
             CalDavAccount(accountId(it), it.displayName, it.serverUrl, it.username, emptyList())
         }
         val ids = additions.map { it.id }.toSet()
-        if (ids.size != forms.size) throw ConfigFailure.Duplicate
+        val canonicalIds = additions.map(::importIdentity).toSet()
+        if (ids.size != forms.size || canonicalIds.size != forms.size) throw ConfigFailure.Duplicate
         val credentials = seal(forms.associate { accountId(it) to it.credentials() })
         // Recheck after encryption. A concurrent sync may have refreshed the
         // existing collection lists, or a manual connection may have won.
         synchronized(this) {
             val current = accounts()
-            if (current.any { it.id in ids }) throw ConfigFailure.Duplicate
+            if (current.any { it.id in ids || importIdentity(it) in canonicalIds }) throw ConfigFailure.Duplicate
             val next = current + additions
             persistence.saveBatch(next, credentials)
             state.value = next
             listeners.forEach { it(next) }
         }
+    }
+
+    private fun importIdentity(account: CalDavAccount): String {
+        val normalized = account.serverUrl.toHttpUrlOrNull()?.toString() ?: account.serverUrl
+        return normalized.trimEnd('/').lowercase(Locale.US) + "|" + account.username.trim().lowercase(Locale.US)
     }
 
     @Synchronized

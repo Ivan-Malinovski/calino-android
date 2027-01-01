@@ -143,7 +143,7 @@ class ConfigImportTest {
         val disk = Disk()
         val store = CalDavAccountStore(disk)
         val forms = listOf("one", "two").map { CalDavForm("https://dav.invalid", it, "sensitive", it) }
-        val old = store.addAccount(forms.first().copy(username = "old"), emptyList())
+        val old = store.addAccount(forms.first().copy(serverUrl = "https://dav.invalid:443", username = "old"), emptyList())
         val notifications = mutableListOf<Int>()
         store.observe { notifications.add(it.size) }
         fun save(batch: List<CalDavForm>) = store.importAccounts(batch) { it.mapValues { "sealed" } }
