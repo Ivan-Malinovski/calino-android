@@ -44,6 +44,7 @@ is the way between them.
 | `commandPalette` | the search sheet (`ui/surfaces/SearchSheet.kt`) plus named commands and the pill's view menu | `SearchCommandsTest`, `SearchCommandsUiTest`, `SearchQualityTest` |
 | `onboarding` | the first-run tour (`state/CalinoTour.kt`, `ui/tour/`) | `CalinoTourTest`, `TourTest`, `TourOfferFromRangeTest` |
 | `settings` | `ui/surfaces/SettingsScreen.kt` and its sub-screens | `SettingsRetentionTest`, `NavigationDestinationsTest` |
+| Encrypted `calino.config.json` v1 | Calendars & sync → Open calendars and accounts → Import accounts | Choose a file or enter an HTTPS instance prefix or exact config URL. Android unlocks locally and adds all accounts only after review. It ignores browser proxies, sign-in hints and unrelated fields. Custom headers are rejected because the native credential store has no header support. |
 | `setup` (accounts) | the account sheet in `ui/surfaces/CalDavScreen.kt`, plus the account authenticator | live suite, manual against Radicale |
 | `webcal` | `ui/surfaces/WebcalSubscribe.kt` + `data/sync` | unit suite |
 | `aiVision` | `data/ai/` (photo import; key in Android Keystore) | unit suite, manual |
@@ -126,3 +127,20 @@ These are decisions, not omissions:
   are the same object changing shape, with gestures for the frequent ones.
 - **The tour teaches gestures the web does not have** (hold to create, slide the
   time, swipe or hold the pill), so it has no web equivalent to copy.
+
+### Android account import
+
+Use a file up to 256 KiB with 1–16 accounts. Each URL, username and password
+needs its own encrypted envelope. Both web setup Base64 and CLI Base64URL work.
+The source and account servers require HTTPS without embedded credentials,
+query strings or fragments. The source request follows no redirects and has
+no sign-in step; authenticated/per-user configuration endpoints are unsupported.
+LAN deployments need a normally trusted TLS certificate, and HTTP DAV account
+URLs are not imported. The master password never leaves the device.
+
+Review the servers before choosing **Add and sync accounts**. This starts the
+usual account discovery and sync. An existing or repeated server and username
+rejects the whole batch. The draft stays only in memory and is discarded if the Activity is recreated
+or the process dies. A confirmed save finishes
+in the application scope. Keystore ciphertext and account metadata commit in
+one preference file, under separate keys. Older credentials remain readable.

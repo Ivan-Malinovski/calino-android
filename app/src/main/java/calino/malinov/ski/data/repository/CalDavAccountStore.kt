@@ -1,6 +1,8 @@
 package calino.malinov.ski.data.repository
 
 import androidx.compose.runtime.mutableStateOf
+import calino.malinov.ski.data.caldav.DavCredentials
+import calino.malinov.ski.data.config.ConfigFailure
 import calino.malinov.ski.data.model.CalDavAccount
 import calino.malinov.ski.data.model.CalDavCalendar
 import calino.malinov.ski.data.model.CalDavForm
@@ -10,6 +12,8 @@ import calino.malinov.ski.state.accountId
 import calino.malinov.ski.state.defaultDisplayName
 import calino.malinov.ski.state.normalizeServerUrl
 import java.io.Closeable
+import java.util.Locale
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import java.util.concurrent.CopyOnWriteArrayList
 
 /**
@@ -23,6 +27,9 @@ import java.util.concurrent.CopyOnWriteArrayList
 interface CalDavAccountPersistence {
     fun load(): List<CalDavAccount>
     fun save(accounts: List<CalDavAccount>)
+
+    fun saveBatch(accounts: List<CalDavAccount>, sealedCredentials: Map<String, String>): Unit =
+        error("Atomic account import unavailable")
 
     /** Keeps the store in-memory, as it was before accounts persisted. */
     object None : CalDavAccountPersistence {
@@ -206,6 +213,36 @@ class CalDavAccountStore(
         update { accounts -> accounts.filterNot { it.id == accountId } }
     }
 
+    internal fun importAccounts(
+        forms: List<CalDavForm>,
+        seal: (Map<String, DavCredentials>) -> Map<String, String>,
+    ) {
+        require(forms.isNotEmpty())
+        val additions = forms.map {
+            CalDavAccount(accountId(it), it.displayName, it.serverUrl, it.username, emptyList())
+        }
+        val ids = additions.map { it.id }.toSet()
+        val canonicalIds = additions.map(::importIdentity).toSet()
+        if (ids.size != forms.size || canonicalIds.size != forms.size) throw ConfigFailure.Duplicate
+        val credentials = seal(forms.associate { accountId(it) to it.credentials() })
+        // Recheck after encryption. A concurrent sync may have refreshed the
+        // existing collection lists, or a manual connection may have won.
+        synchronized(this) {
+            val current = accounts()
+            if (current.any { it.id in ids || importIdentity(it) in canonicalIds }) throw ConfigFailure.Duplicate
+            val next = current + additions
+            persistence.saveBatch(next, credentials)
+            state.value = next
+            listeners.forEach { it(next) }
+        }
+    }
+
+    private fun importIdentity(account: CalDavAccount): String {
+        val normalized = account.serverUrl.toHttpUrlOrNull()?.toString() ?: account.serverUrl
+        return normalized.trimEnd('/').lowercase(Locale.US) + "|" + account.username.trim().lowercase(Locale.US)
+    }
+
+    @Synchronized
     private fun update(transform: (List<CalDavAccount>) -> List<CalDavAccount>) {
         state.value = transform(state.value)
         persistence.save(state.value)

@@ -52,25 +52,39 @@ class InMemoryCredentialStore : CredentialStore {
  */
 class KeystoreCredentialStore(context: Context) : CredentialStore {
 
-    private val prefs: SharedPreferences =
+    // Imported ciphertext shares the account preference file so a batch can be
+    // committed in one disk transaction. Existing installs still read the old file.
+    private val prefs = context.accountPreferences()
+    private val legacy: SharedPreferences =
         context.applicationContext.getSharedPreferences(PrefsName, Context.MODE_PRIVATE)
+
+    internal fun seal(credentials: Map<String, DavCredentials>): Map<String, String> = buildMap {
+        credentials.forEach { (id, login) ->
+            put(userKey(id), login.username)
+            put(passwordKey(id), checkNotNull(encrypt(login.password)))
+        }
+    }
 
     override fun save(accountId: String, credentials: DavCredentials) {
         val encrypted = encrypt(credentials.password) ?: return
-        prefs.edit()
+        // Reconnecting an imported login must replace its imported password.
+        val target = if (prefs.contains(passwordKey(accountId))) prefs else legacy
+        target.edit()
             .putString(userKey(accountId), credentials.username)
             .putString(passwordKey(accountId), encrypted)
             .apply()
     }
 
     override fun load(accountId: String): DavCredentials? {
-        val username = prefs.getString(userKey(accountId), null) ?: return null
-        val stored = prefs.getString(passwordKey(accountId), null) ?: return null
+        val source = if (prefs.contains(passwordKey(accountId))) prefs else legacy
+        val username = source.getString(userKey(accountId), null) ?: return null
+        val stored = source.getString(passwordKey(accountId), null) ?: return null
         val password = decrypt(stored) ?: return null
         return DavCredentials(username, password)
     }
 
     override fun clear(accountId: String) {
+        legacy.edit().remove(userKey(accountId)).remove(passwordKey(accountId)).apply()
         prefs.edit().remove(userKey(accountId)).remove(passwordKey(accountId)).apply()
     }
 
@@ -95,6 +109,7 @@ class KeystoreCredentialStore(context: Context) : CredentialStore {
         String(cipher.doFinal(Base64.getDecoder().decode(bodyPart)), Charsets.UTF_8)
     }.getOrNull()
 
+    @Synchronized
     private fun secretKey(): SecretKey {
         val keyStore = KeyStore.getInstance(AndroidKeyStore).apply { load(null) }
         (keyStore.getEntry(KeyAlias, null) as? KeyStore.SecretKeyEntry)?.let { return it.secretKey }

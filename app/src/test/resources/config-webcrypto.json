@@ -1,0 +1,30 @@
+{
+  "version": 1,
+  "unlockWithSignIn": true,
+  "future": {
+    "enabled": true
+  },
+  "accounts": [
+    {
+      "name": "Hjem",
+      "url": {
+        "salt": "W9hDYZAQS1GDWq58Vf7xVg",
+        "iv": "LIL2R1AYCw6lk5AR",
+        "ciphertext": "_kiJT4Akxl8y6RGqsKRqqEXMWkoQI1tuL_8QdZdMXLYwXlXeN8pBEytVYZcF7lSZm-rY"
+      },
+      "username": {
+        "salt": "JHEP91Per0X1NGdNjmfMYA",
+        "iv": "AwNAADgEJG9vPthZ",
+        "ciphertext": "9gy6r9tdfrIgcqnkHyjp4xVahBNNqQ"
+      },
+      "password": {
+        "salt": "YuVkqgMz97StNaML-LtFrg",
+        "iv": "pTGaOx485UxYfXjW",
+        "ciphertext": "_9phgvy5Flp5jdlBBhGV-GhmHAm19PJPQQ"
+      },
+      "headers": {},
+      "proxyUrl": "https://ignored.invalid",
+      "extension": 42
+    }
+  ]
+}

@@ -17,7 +17,6 @@ import calino.malinov.ski.data.caldav.ProtocolContactFetcher
 import calino.malinov.ski.data.caldav.ProtocolContactWriter
 import calino.malinov.ski.data.caldav.ProtocolCalendarWriter
 import calino.malinov.ski.data.caldav.CardDavWriter
-import calino.malinov.ski.data.caldav.CredentialStore
 import calino.malinov.ski.data.caldav.DavHttp
 import calino.malinov.ski.data.caldav.FileCalendarCache
 import calino.malinov.ski.data.caldav.KeystoreCredentialStore
@@ -99,12 +98,14 @@ import java.util.concurrent.atomic.AtomicLong
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.CancellationException
+import calino.malinov.ski.state.accountId
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -173,7 +174,7 @@ class CalinoContainer @androidx.annotation.VisibleForTesting internal constructo
             SharedPreferencesPreferenceStore(context).loadSampleChoice() == SampleCalendarChoice.Skip,
     )
 
-    private val credentialStore: CredentialStore = KeystoreCredentialStore(application)
+    private val credentialStore = KeystoreCredentialStore(application)
 
     val accountStore = CalDavAccountStore(SharedPreferencesAccountPersistence(application))
 
@@ -604,14 +605,34 @@ class CalinoContainer @androidx.annotation.VisibleForTesting internal constructo
 
     fun onAccountConnected(form: CalDavForm, calendars: List<CalDavCalendar>) {
         val account = accountStore.addAccount(form, calendars)
-        connected = true
         connections.onAccountConnected(account, form.password)
+        activateAccounts()
+    }
+
+    // Once confirmed, finish the disk transaction and activation even if the
+    // sheet's Activity is recreated while Keystore is working.
+    suspend fun importAccounts(forms: List<CalDavForm>) = scope.async(Dispatchers.IO) {
+        val sealed = credentialStore.seal(forms.associate { accountId(it) to it.credentials() })
+        withContext(Dispatchers.Main.immediate) {
+            accountStore.importAccounts(forms) { sealed }
+            activateAccounts(waitForPreviousSync = true)
+        }
+    }.await()
+
+    private fun activateAccounts(waitForPreviousSync: Boolean = false) {
+        connected = true
         jmapPush.reconcile()
         updateActiveRepository()
         syncAndroidAccounts()
         reconcileBackgroundSchedule()
         enqueueImmediateBackgroundSync()
-        scope.launch { syncConnectedAccounts() }
+        val previous = if (waitForPreviousSync) synchronized(syncRequestLock) {
+            sharedSync?.takeIf { it.isActive }
+        } else null
+        scope.launch {
+            previous?.join()
+            syncConnectedAccounts()
+        }
     }
 
     /**

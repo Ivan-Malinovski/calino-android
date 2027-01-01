@@ -1,0 +1,28 @@
+<resources>
+    <string name="config_import">Importér konti</string>
+    <string name="config_close">Luk kontoimport</string>
+    <string name="config_intro">Vælg en krypteret calino.config.json-fil, eller hent den fra din Calino-server. Brug en kilde, du har tillid til.</string>
+    <string name="config_pick">Vælg fil</string>
+    <string name="config_url">HTTPS-adresse til Calino eller konfigurationsfil</string>
+    <string name="config_fetch">Hent konfiguration</string>
+    <string name="config_loading">Læser konfiguration…</string>
+    <string name="config_password">Hovedadgangskode</string>
+    <string name="config_local">Antal krypterede konti: %1$d. Din hovedadgangskode bliver på denne enhed.</string>
+    <string name="config_unlock">Lås konti op</string>
+    <string name="config_unlocking">Dekrypterer konti…</string>
+    <string name="config_review">Kontrollér hver server og hvert brugernavn. Når du tilføjer kontiene, starter synkroniseringen med de viste servere. Eksisterende konti forbliver uændrede.</string>
+    <string name="config_confirm">Tilføj og synkroniser konti</string>
+    <string name="config_saving">Tilføjer konti…</string>
+    <string name="config_restart">Vælg en anden konfiguration</string>
+    <string name="config_bad_url">Indtast en HTTPS-adresse uden loginoplysninger, forespørgselsparametre eller fragment.</string>
+    <string name="config_download_failed">Filen kunne ikke hentes. Kontrollér adressen og forbindelsen. Omdirigeringer og login understøttes ikke.</string>
+    <string name="config_read_failed">Filen kunne ikke læses. Vælg et tilgængeligt JSON-dokument.</string>
+    <string name="config_large">Vælg en fil på højst 256 KiB.</string>
+    <string name="config_invalid">Vælg en gyldig konfiguration med 1–16 konti. Alle adresser, brugernavne og adgangskoder skal være krypterede.</string>
+    <string name="config_version">Vælg en Calino-konfiguration i version 1.</string>
+    <string name="config_headers">Android understøtter ikke tilpassede HTTP-headere til konti. Ingen konti blev tilføjet.</string>
+    <string name="config_wrong">Forkert hovedadgangskode eller beskadiget konfiguration. Prøv igen.</string>
+    <string name="config_bad_account">Kontrollér kontooplysningerne. Hver konto kræver en HTTPS-server, et gyldigt brugernavn og en adgangskode.</string>
+    <string name="config_duplicate">Samme server og brugernavn forekommer to gange eller er allerede tilsluttet. Fjern dubletter fra filen, og prøv igen.</string>
+    <string name="config_failed">Kontiene kunne ikke gemmes. Kontrollér ledig plads på enheden, og prøv igen.</string>
+</resources>

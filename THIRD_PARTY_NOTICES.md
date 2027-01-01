@@ -11,6 +11,11 @@ Copyright (C) 2019 Square, Inc.
 OkHttp is licensed under the Apache License, Version 2.0. A copy is available
 at <https://www.apache.org/licenses/LICENSE-2.0>.
 
+## Gson — 2.11.0
+
+Gson is licensed under the Apache License, Version 2.0. The project license
+is available at <https://github.com/google/gson/blob/main/LICENSE>.
+
 ## biweekly — 0.6.8
 
 Copyright (c) 2014-2020 Marten Gajda.

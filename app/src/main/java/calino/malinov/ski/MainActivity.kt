@@ -853,6 +853,11 @@ class PocRepositoryViewModel(application: Application) : AndroidViewModel(applic
         backgroundSyncSubscription.close()
     }
 
+    suspend fun importAccounts(forms: List<CalDavForm>) {
+        container.importAccounts(forms)
+        syncState()
+    }
+
     fun onAccountConnected(form: CalDavForm, calendars: List<CalDavCalendar>) {
         container.onAccountConnected(form, calendars)
         syncState()
@@ -2908,6 +2913,7 @@ private fun CalinoAppContent(pocViewModel: PocRepositoryViewModel) {
                             pocViewModel.onImportedReminderCalendarsChanged(it)
                         },
                         client = pocViewModel.calDavClient,
+                        onImportAccounts = pocViewModel::importAccounts,
                         onAddAccount = { form, calendars -> pocViewModel.onAccountConnected(form, calendars) },
                         onCalendarEnabled = { accountId, calendarId, enabled ->
                             pocViewModel.onCalendarEnabled(accountId, calendarId, enabled)
